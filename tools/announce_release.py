@@ -46,13 +46,13 @@ def main():
         return
     commits = json.loads(os.environ.get("COMMITS") or "[]")
     payload = {
-        "username": "Card Scanner",
+        "username": "SkanR TCG",
         "avatar_url": SITE + "icons/icon-192.png",
         "embeds": [{
             "title": f"🚀 Version {new}",
             "url": SITE,
             "description": notes(commits)[:3900] + f"\n\n📱 Ferme puis rouvre l'appli pour avoir la mise à jour (Réglages → « Version {new} »).",
-            "color": 0xE2B04A,
+            "color": 0x1FD3F0,
             "thumbnail": {"url": SITE + "icons/icon-192.png"},
         }],
         "allowed_mentions": {"parse": []},
