@@ -1204,7 +1204,10 @@ async function scanVisualArt() {
     const key = artKey(g, card);
     if (!key) return false;
     // cards: the exact print of the artwork (One Piece: base, alternate art and SP share one code)
-    const it = makeItem({ key, code: key, region: "", game: g, cards: [card] }, guess ? { edGuess: true } : {});
+    // One Piece artwork close to another print of the same card (base / alternate art): no guess, the close
+    // pictures are offered ("Quelle rareté ?"); other games keep the chosen print, to check
+    const opAsk = g === "op" && guess && same.every((c) => artKey(g, c) === key);
+    const it = makeItem({ key, code: key, region: "", game: g, cards: opAsk ? same : [card] }, guess && !opAsk ? { edGuess: true } : {});
     const shot = camMode === "photo" ? capturePhoto(result.rect, result.source) : null;
     commit(it, "scan");
     if (shot) attachPhoto(shot, it, lastAdded?.id, scanSession);
