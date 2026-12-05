@@ -1,0 +1,108 @@
+"""Serveur de test de l'appli avec le mode « annotation ».
+
+    python tools/dev_server.py [--port 8777]
+
+Sert le dossier app/ comme http.server, avec trois différences :
+- index.html reçoit le script tools/annotate.js (bouton crayon pour noter ce qu'il faut changer) ;
+- sw.js est remplacé par un service worker vide : on voit toujours la dernière version des fichiers ;
+- /__notes lit / écrit les notes dans feedback/ui-notes.json (+ feedback/ui-notes.md, lisible).
+Rien de tout ça n'est publié : l'appli en ligne ne change pas.
+"""
+import argparse
+import json
+import time
+import uuid
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "app"
+ANNOTATE = ROOT / "tools" / "annotate.js"
+NOTES = ROOT / "feedback" / "ui-notes.json"
+NOTES_MD = ROOT / "feedback" / "ui-notes.md"
+EMPTY_SW = b"self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));"
+
+
+def load():
+    try:
+        return json.loads(NOTES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def save(notes):
+    NOTES.parent.mkdir(exist_ok=True)
+    NOTES.write_text(json.dumps(notes, ensure_ascii=False, indent=1), encoding="utf-8")
+    lines = ["# Notes d'interface (mode annotation)", ""]
+    for n in notes:
+        box = "x" if n.get("done") else " "
+        where = n.get("viewLabel") or n.get("view") or "?"
+        target = n.get("elText") or n.get("selector") or "toute la page"
+        lines.append(f"- [{box}] **{where}** · « {target} » — {n.get('comment', '').strip()}")
+        lines.append(f"  <sub>{n.get('id')} · {n.get('selector', '')} · {time.strftime('%d/%m %H:%M', time.localtime(n.get('ts', 0) / 1000))}</sub>")
+    NOTES_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=str(APP), **k)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def send_bytes(self, body, ctype, code=200):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            html = (APP / "index.html").read_text(encoding="utf-8")
+            html = html.replace("</body>", '<script src="/__annotate.js"></script>\n</body>')
+            return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
+        if path == "/sw.js":
+            return self.send_bytes(EMPTY_SW, "text/javascript")
+        if path == "/__annotate.js":
+            return self.send_bytes(ANNOTATE.read_bytes(), "text/javascript; charset=utf-8")
+        if path == "/__notes":
+            return self.send_bytes(json.dumps(load(), ensure_ascii=False).encode("utf-8"), "application/json")
+        return super().do_GET()
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/__notes":
+            return self.send_error(404)
+        try:
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        except ValueError:
+            return self.send_error(400)
+        notes = load()
+        if data.get("action") == "delete":
+            notes = [n for n in notes if n.get("id") != data.get("id")]
+        elif data.get("action") == "done":
+            for n in notes:
+                if n.get("id") == data.get("id"):
+                    n["done"] = not n.get("done")
+        else:
+            keep = ("view", "viewLabel", "selector", "elText", "comment", "rect", "vw", "vh", "ts")
+            note = {k: data.get(k) for k in keep}
+            note["id"] = uuid.uuid4().hex[:8]
+            note["done"] = False
+            notes.append(note)
+        save(notes)
+        return self.send_bytes(json.dumps(notes, ensure_ascii=False).encode("utf-8"), "application/json")
+
+    def log_message(self, fmt, *args):
+        if "/__notes" in (args[0] if args else ""):
+            super().log_message(fmt, *args)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8777)
+    port = ap.parse_args().port
+    print(f"Appli + mode annotation : http://localhost:{port}  (notes : {NOTES_MD})")
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

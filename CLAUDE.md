@@ -17,6 +17,8 @@ il demande « commit » quand il valide.
   (chaque nuit dans le workflow : remet les numéros de cartes en face de la base et ajoute les nouvelles cartes).
 - Serveur local : `python -m http.server 8766 --directory app` (config `card-scanner` de
   `.claude/launch.json`), puis http://localhost:8766.
+- Mode annotation (retours d'interface de l'utilisateur) : `python tools/dev_server.py` (config `skanr-annotation`,
+  http://localhost:8777) ; crayon orange à droite → notes dans `feedback/ui-notes.md` (lire ce fichier, puis cocher « fait »).
 - Retours des testeurs : `python tools/discord_feedback.py [--since AAAA-MM-JJ]` → `feedback/discord.md`.
 - **Git** n'est pas dans le PATH : utiliser celui de GitHub Desktop
   `(Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cmd\git.exe" | Select-Object -Last 1).FullName`.

@@ -88,7 +88,7 @@ select option{background:#0e1522;color:var(--ink)}
 .hub-stats{margin:2px 0 4px;font-size:14px;color:var(--muted)}
 .hub-stats b{color:var(--ink);font-weight:600}
 .hub-stats b.val{color:var(--price)}
-.band{--bc:var(--steel);display:flex;align-items:center;gap:14px;width:86%;height:clamp(64px,10.4vh,86px);padding:0 46px 0 18px;margin-left:-14px;border:0;border-radius:0;
+.band{--bc:var(--steel);display:flex;align-items:center;gap:14px;width:86%;height:clamp(64px,10.4vh,86px);flex-shrink:1;padding:0 46px 0 18px;margin-left:-14px;border:0;border-radius:0;
   background:var(--bc);color:var(--ink);text-align:left;text-decoration:none;font:inherit;box-sizing:border-box;
   clip-path:polygon(0 0,91% 0,100% 12.5%,91% 25%,100% 37.5%,91% 50%,100% 62.5%,91% 75%,100% 87.5%,91% 100%,0 100%);
   animation:bandInL .6s cubic-bezier(.16,.84,.3,1) both}
@@ -114,3 +114,14 @@ select option{background:#0e1522;color:var(--ink)}
 @keyframes bandOutL{from{transform:none}to{transform:translateX(-105%)}}
 @keyframes bandOutR{from{transform:none}to{transform:translateX(105%)}}
 @media (prefers-reduced-motion:reduce){.band,.home.leaving .band,.view:not([hidden]){animation:none}}
+
+/* ----- écran fixe : la page générale ne défile jamais ; seules les pages longues défilent à l'intérieur ----- */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+main{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;max-width:640px;padding:0;overflow:hidden}
+main > .view{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 16px);scrollbar-width:none}
+main > .view::-webkit-scrollbar{display:none}
+main > .view > *{flex-shrink:0}
+/* accueil : tout tient dans l'écran, les bandeaux se resserrent sur les petits téléphones */
+main > .home.view{overflow:hidden;padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 22px)}
+.home .band{flex:1 1 0;height:auto;min-height:48px;max-height:86px}

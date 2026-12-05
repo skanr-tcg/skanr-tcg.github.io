@@ -2808,7 +2808,7 @@ const LIST_MODE_NAMES = { session: "Session", collection: "Ma Collection", histo
 function setListMode(m) {
   listMode = m; openId = null; selecting = false; selected.clear(); showMax = PAGE;
   setListHub(false); $("listModeName").textContent = LIST_MODE_NAMES[m] || "";
-  renderList(); window.scrollTo(0, 0);
+  renderList(); $("view-list").scrollTop = 0;
 }
 /** "Liste" page: 3 big buttons (Sessions / Ma Collection / Historique) before the list itself. */
 function setListHub(on) {
@@ -2819,7 +2819,7 @@ function setListHub(on) {
     $("hubSessionSub").textContent = `« ${current.name} » · ${n} carte${n > 1 ? "s" : ""}`;
     $("hubCollSub").textContent = `${coll} carte${coll > 1 ? "s" : ""} au total`;
     $("hubHistSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
-    window.scrollTo(0, 0);
+    $("view-list").scrollTop = 0;
   }
 }
 $("listHub").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setListMode(b.dataset.mode); });
@@ -2838,7 +2838,7 @@ function openCardInSession(s, key) {
   openId = target.id; renderList();
   const row = $("list").querySelector(`[data-id="${CSS.escape(target.id)}"]`); if (!row) return;
   // on phones a scroll made in the same frame as the re-render can be lost: do it again once laid out
-  const go = () => { if (!row.isConnected) return; const r = row.getBoundingClientRect(); window.scrollTo(0, Math.max(0, window.scrollY + r.top - Math.max(80, (innerHeight - r.height) / 3))); };
+  const go = () => { if (!row.isConnected) return; const sc = $("view-list"), r = row.getBoundingClientRect(); sc.scrollTop = Math.max(0, sc.scrollTop + r.top - Math.max(80, (innerHeight - r.height) / 3)); };
   go(); requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 250);
   row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1600);
 }
@@ -2849,14 +2849,14 @@ function openCardPage(colId) {
   const key = colId.slice(4);
   const s = sessions.find((x) => x === current && x.items.some((y) => colKey(y) === key)) || sessions.find((x) => x.items.some((y) => colKey(y) === key));
   if (!s) return;
-  collScroll = window.scrollY;
+  collScroll = $("view-list").scrollTop;
   cardPg = { sid: s.id, id: s.items.find((y) => colKey(y) === key).id, key };
   showView("card"); renderCardPage();
 }
 function cardCtx() { const s = sessions.find((x) => x.id === cardPg?.sid); return { s, it: s?.items.find((x) => x.id === cardPg.id) }; }
 function closeCardPage() {
   cardPg = null; showView("list", true); renderList();
-  window.scrollTo(0, collScroll); requestAnimationFrame(() => window.scrollTo(0, collScroll));
+  const sc = $("view-list"); sc.scrollTop = collScroll; requestAnimationFrame(() => (sc.scrollTop = collScroll));
 }
 function renderCardPage() {
   const { s, it } = cardCtx();
@@ -3335,7 +3335,7 @@ function showView(v, keepList = false) {
   for (const n of VIEWS) $("view-" + n).hidden = v !== n;
   $("tabs").hidden = v === "auth";
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.view === (v === "card" ? "list" : v)));
-  window.scrollTo(0, 0);
+  $("view-" + v).scrollTop = 0; // each page scrolls inside itself, never the whole app
   if (v !== "scan" && (scanning || (camMode === "photo" && liveTrack()))) pauseScan();
   else if (v !== "scan" && visualWarmup) releaseVisualScanner();
   if (v === "scan") warmVisualScanner();
@@ -4146,6 +4146,6 @@ bindSettings(); renderList(); renderSessionBar(); renderLast(); renderAccount();
 if (!sb) route();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 window.__cs = { // debug helpers
-  binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },
+  binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, commit, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },
   async testStream(s) { stream = s; video.srcObject = s; await video.play(); await getEngine(); scanning = wantScan = true; reads = []; changed = true; loop(); },
 };
