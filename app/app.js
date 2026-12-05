@@ -1,5 +1,5 @@
 /* Card Scanner — reconnaissance du code de set sur le téléphone (PaddleOCR + ONNX Runtime), sans serveur. */
-import { createOfflineGames } from "./offline-games.js?v=1";
+import { createOfflineGames } from "./offline-games.js?v=2";
 const APP_VERSION = "69";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -126,6 +126,14 @@ const offline = createOfflineGames({
   onChange: () => offline.summary().then((t) => { $("offlineInfo").textContent = t; }),
 });
 $("offlineOpen").addEventListener("click", () => offline.open());
+$("offlineScanBtn").addEventListener("click", () => offline.open());
+/** Switching to a game not kept on the phone: offer to download it (once per game, only when online). */
+async function offerOffline(g) {
+  const asked = store.get("cs-offline-offered", []);
+  if (asked.includes(g) || !navigator.onLine || (await offline.isOnPhone(g)) || g !== game) return;
+  store.set("cs-offline-offered", [...asked, g]);
+  offline.open(`${GAME_NAME[g]} n'est pas encore sur ton téléphone. Télécharge-le pour le scanner plus vite, même sans réseau. Tu retrouveras cette fenêtre avec le bouton de téléchargement du scanner.`);
+}
 $("offlineClose").addEventListener("click", () => offline.close());
 $("offlineSheet").addEventListener("click", (e) => { if (e.target === $("offlineSheet")) offline.close(); else offline.click(e); });
 const EXTRA = {}; // game -> loaded database
@@ -3343,7 +3351,7 @@ function showView(v, keepList = false) {
   if (v === "scan") autoStartCamera(); // the camera starts by itself when the Scanner opens
   if (v === "scan" && !store.get("cs-offline-asked", false)) { // first visit: which games to keep on the phone
     store.set("cs-offline-asked", true);
-    offline.open("Choisis les jeux à garder sur ton téléphone : ils se scanneront même sans réseau. Tu pourras changer ça dans les Réglages.");
+    offline.open("Choisis les jeux à garder sur ton téléphone : ils se scanneront même sans réseau. Tu pourras changer ça avec le bouton de téléchargement du scanner ou dans les Réglages.");
   }
   if (v === "settings") offline.summary().then((t) => { $("offlineInfo").textContent = t; });
   if (v === "home") renderHome();
@@ -3453,6 +3461,7 @@ $("gameMode").addEventListener("click", (e) => {
   reads = []; last = null; changed = true; failStreak = 0; showHint(null);
   renderGame();
   toast(`Jeu : ${GAME_NAME[game]}`);
+  offerOffline(game);
   if (!scanning) setStatus(`${GAME_NAME[game]} — touche ici pour lancer la caméra`);
 });
 let camMode = settings.camMode === "photo" ? "photo" : "scan";

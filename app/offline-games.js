@@ -153,6 +153,11 @@ export function createOfflineGames({ games, icon, gpuOk, toast, onChange }) {
       const b = e.target.closest("[data-og]"); if (!b) return;
       if (b.dataset.og === "get") download(b.dataset.g); else remove(b.dataset.g);
     },
+    /** Is this game's database kept on the phone? */
+    async isOnPhone(g) {
+      if (!state[g]) await refresh().catch(() => {});
+      return !!state[g]?.have || !!state[g]?.busy;
+    },
     /** One line for the Réglages panel. */
     async summary() {
       if (!keys.some((g) => state[g])) await refresh().catch(() => {});
