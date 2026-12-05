@@ -9,7 +9,10 @@ Sources (downloaded fresh unless --cache is given):
 
 Output: app/data/onepiece.json, same shape as cards.json:
   {"v", "img": picture address prefix, "cards": [[name, "", picture]], "sets": [...],
-   "prints": {"OP12-118": [[cardIdx, setIdx, rarity, cmId, cmVersions]]}, "prices": {"cmId": [trend, low, avg7]}}
+   "prints": {"OP12-118": [[cardIdx, setIdx, rarity, cmId, 1]]}, "prices": {"cmId": [trend, low, avg7]},
+   "exp": {"cmId": Cardmarket idExpansion}}
+Every version points to exactly one Cardmarket product: the versions of a code are paired with the products
+expansion by expansion (a card-list set -> the Cardmarket expansion sharing the most codes with it).
 """
 import argparse, collections, datetime, json, os, re, sys, urllib.request
 
@@ -19,7 +22,7 @@ CM_SINGLES = "https://downloads.s3.cardmarket.com/productCatalog/productList/pro
 CM_SEALED = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_18.json"
 CM_PRICES = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_18.json"
 HERE = os.path.dirname(os.path.abspath(__file__))
-CODE = re.compile(r"\(((?:[A-Z]{1,4}\d{0,2})-\d{3})\)")
+CODE = re.compile(r"\(\s*((?:[A-Z]{1,4}\d{0,2})-\d{3})\s*\)")   # Cardmarket also writes "Uta ( ST11-001)"
 VARIANT = [("manga", "Manga"), ("sp", "SP"), ("reprint", "Réimpression"), ("parallel", "Parallèle"), ("alternate art", "Illustration alternative"), ("gold", "Gold")]
 
 
@@ -99,8 +102,32 @@ def main():
         seen.add(key)
         by_code[e["card_set_id"].strip().upper()].append(e)
 
+    # Each card-list set (where a version was printed) -> the Cardmarket expansion that shares the most codes with it.
+    # Cardmarket product names never say "Parallel" / "SP" / "Manga": only the expansion tells the versions apart,
+    # so the versions of a code are paired with the Cardmarket products expansion by expansion.
+    set_codes = collections.defaultdict(set)
+    for code, es in by_code.items():
+        for e in es:
+            set_codes[e["set_name"]].add(code)
+    exp_codes = collections.defaultdict(set)
+    for code, exps in cm.items():
+        for x in exps:
+            exp_codes[x].add(code)
+    set_exp = {}
+    for sn, codes in set_codes.items():
+        shared = collections.Counter(x for c in codes for x in cm.get(c, {}))
+        if shared:
+            x = max(shared, key=lambda x: (shared[x] / len(codes | exp_codes[x]), -x))
+            if shared[x] >= max(2, len(codes) // 3):
+                set_exp[sn] = x
+    exp_label = {}
+    for sn, x in sorted(set_exp.items(), key=lambda kv: (-len(set_codes[kv[0]]), kv[0])):
+        exp_label.setdefault(x, sn)
+    def exp_title(x):
+        return exp_label.get(x) or exp_name(x)
+
     cards, card_idx, setnames, set_idx, prints = [], {}, [], {}, {}
-    linked = ambiguous = 0
+    linked = unlinked = 0
     def add_set(name):
         if name not in set_idx:
             set_idx[name] = len(setnames); setnames.append(name)
@@ -111,17 +138,10 @@ def main():
         # promo codes (P-xxx) are reprinted in many products the card list does not tell apart:
         # offer the Cardmarket products themselves, named after their expansion
         es = [] if prefix == "P" else by_code.get(code, [])
-        # main set first (the one named after the code), then reprints / special sets
-        es.sort(key=lambda e: (re.sub(r"[^A-Z0-9]", "", e["set_id"].upper()) != prefix, variant(e)[0]))
         exps = cm.get(code, {})
-        main_exp = max(exps, key=lambda x: (exp_prefix[x].most_common(1)[0][0] == prefix, len(exps[x]), -x), default=None)
-        main_ps = exps.get(main_exp, [])
-        other_ps = [p for x, ps in exps.items() if x != main_exp for p in ps]
-        main_es = [e for e in es if re.sub(r"[^A-Z0-9]", "", e["set_id"].upper()) == prefix] or es[:len(main_ps)]
-        other_es = [e for e in es if e not in main_es]
-        lst = []
-        def put(e, cmid, n, setname=None, label=None, picture=None):
-            nonlocal linked, ambiguous
+        lst, used = [], set()
+        def put(e, cmid, setname, label=None, picture=None, x=None):
+            nonlocal linked, unlinked
             name = clean_name(e["card_name"]) if e else cm_name.get(code, code)
             img = (e.get("card_image") or "") if e else (picture or "")
             img = img[len(IMG):] if img.startswith(IMG) else ""
@@ -131,37 +151,41 @@ def main():
             rarity = (e.get("rarity") or "") if e else ""
             lab = variant(e)[1] if e else ""
             rar = label or (f"{rarity} {lab}".strip() if rarity else lab) or "Carte"
-            si = add_set(setname or (e["set_name"] if e else prefix))
-            if isinstance(cmid, list): ambiguous += 1
-            elif cmid: linked += 1
-            lst.append([card_idx[ck], si, rar, cmid, n])
+            if cmid: linked += 1; used.add(cmid)
+            else: unlinked += 1
+            lst.append([card_idx[ck], add_set(setname), rar, cmid, 1 if cmid else 0])
+        pics = [e for e in by_code.get(code, []) if e.get("card_image")]
+        def pic_for(x):  # a picture for a Cardmarket product the card list does not name: same expansion, else the plain one
+            hit = next((e for e in pics if set_exp.get(e["set_name"]) == x), None)
+            base = next((e for e in pics if "_" not in (e.get("card_image_id") or "_")), None)
+            return (hit or base or (pics[0] if pics else {})).get("card_image")
         if es:
-            for group_es, group_ps in ((main_es, main_ps), (other_es, other_ps)):
-                for i, e in enumerate(group_es):
-                    if len(group_ps) == len(group_es):
-                        put(e, group_ps[i]["idProduct"], len(group_ps))
-                    elif len(group_ps) == 1:
-                        put(e, group_ps[0]["idProduct"], 1)
-                    elif group_ps:
-                        put(e, [p["idProduct"] for p in group_ps][:8], len(group_ps))
+            # the card-list versions of each expansion, in print order, take that expansion's products in id order
+            by_exp = collections.defaultdict(list)
+            for e in sorted(es, key=lambda e: variant(e)[0]):
+                by_exp[set_exp.get(e["set_name"])].append(e)
+            left = []
+            for x, group in by_exp.items():
+                ps = exps.get(x, []) if x is not None else []
+                for i, e in enumerate(group):
+                    if i < len(ps):
+                        put(e, ps[i]["idProduct"], e["set_name"], x=x)
                     else:
-                        put(e, 0, 0)
-        else:  # promos and cards missing from optcgapi: Cardmarket alone (name, no picture), named after their expansion
-            # a picture from the card list when it has one for this code: the one of the same expansion, else the first
-            pics = [e for e in by_code.get(code, []) if e.get("card_image")]
-            def pic_for(x):
-                n = re.sub(r"[^a-z0-9]", "", exp_name(x).lower())
-                hit = next((e for e in pics if re.sub(r"[^a-z0-9]", "", (e.get("set_name") or "").lower()) == n), None)
-                base = next((e for e in pics if "_" not in (e.get("card_image_id") or "_")), None)  # plain version first
-                return (hit or base or (pics[0] if pics else {})).get("card_image")
-            for i, p in enumerate(main_ps + other_ps):
-                put(None, p["idProduct"], 1, exp_name(p["idExpansion"]), f"Version · {exp_name(p['idExpansion'])}", pic_for(p["idExpansion"]))
-        # versions sold on Cardmarket that the card list does not know (e.g. the same code in "Promos"): offered too
-        used = {i for e in lst for i in (e[3] if isinstance(e[3], list) else [e[3]])}
-        for x, ps in exps.items():
+                        left.append(e)
+            # versions Cardmarket does not sell apart (same picture reprinted): the product of their code when
+            # there is only one, else they are left out (they cannot be listed on their own)
+            for e in left:
+                free = [p for ps in exps.values() for p in ps if p["idProduct"] not in used]
+                if len(free) == 1 and not any(r[3] == free[0]["idProduct"] for r in lst):
+                    put(e, free[0]["idProduct"], e["set_name"])
+                elif not exps:
+                    put(e, 0, e["set_name"])
+        # every Cardmarket product not paired yet: offered too, named after its expansion
+        for x, ps in sorted(exps.items(), key=lambda kv: min(p["idProduct"] for p in kv[1])):
             for p in ps:
                 if p["idProduct"] not in used:
-                    put(None, p["idProduct"], 1, exp_name(x), f"Autre version · {exp_name(x)}")
+                    t = exp_title(x)
+                    put(None, p["idProduct"], t, f"{'Autre version' if es else 'Version'} · {t}", pic_for(x), x)
         # the app tells versions apart by their label: number the ones that share a label
         seen_lab = collections.Counter(e[2] for e in lst)
         nth = collections.Counter()
@@ -180,11 +204,18 @@ def main():
                 if g:
                     prices[str(pid)] = [g.get("trend") or g.get("trend-foil"), g.get("low") or g.get("low-foil"), g.get("avg7") or g.get("avg7-foil"), g.get("avg1") or g.get("avg1-foil")]
 
-    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "prints": prints, "prices": prices}
+    # Cardmarket expansion of every product: written in the CSV export, so the listing tool opens the right expansion
+    exp_of = {str(p["idProduct"]): p["idExpansion"] for p in singles}
+    exp = {str(e[3]): exp_of[str(e[3])] for lst in prints.values() for e in lst if e[3] and str(e[3]) in exp_of}
+    # check: every version offered must point to exactly one Cardmarket product
+    bad = [f"{code} {e[2]}" for code, lst in prints.items() for e in lst if not isinstance(e[3], int) or not e[3]]
+    if bad:
+        print(f"ATTENTION : {len(bad)} version(s) sans produit Cardmarket : {', '.join(bad[:30])}", file=sys.stderr)
+    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "prints": prints, "prices": prices, "exp": exp}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     total = sum(len(l) for l in prints.values())
-    print(f"onepiece: codes {len(prints)} | prints {total} | cards {len(cards)} | linked {linked} | multi-version {ambiguous} | "
+    print(f"onepiece: codes {len(prints)} | prints {total} | cards {len(cards)} | linked {linked} | without product {unlinked} | "
           f"prices {len(prices)} | asian expansions skipped {len(asian)} | {os.path.getsize(a.out)//1024} KB")
 
 

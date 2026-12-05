@@ -3214,7 +3214,7 @@ $("sessionTitle").addEventListener("change", (e) => {
 });
 
 /* ================= export ================= */
-const HEAD = ["cardmarketId", "quantity", "name", "set", "setCode", "cn", "condition", "language", "isFirstEd", "isSigned", "price", "comment", "nameDE", "nameES", "nameFR", "nameIT", "rarity", "listedAt"];
+const HEAD = ["cardmarketId", "quantity", "name", "set", "setCode", "cn", "condition", "language", "isFirstEd", "isSigned", "price", "comment", "nameDE", "nameES", "nameFR", "nameIT", "rarity", "listedAt", "idExpansion"];
 const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
 /** The Cardmarket product id of an item, or "" when it is not known. With the rarity chosen, the current
     database is asked again: cards saved before it could tell the versions apart get their id at export. */
@@ -3223,7 +3223,9 @@ function cmIdOf(it) {
   if (Array.isArray(it.cm) && it.cm.length === 1) return it.cm[0];
   if (!it.rarity || isSealed(it)) return "";
   const D = dataFor(gameOf(it)), rows = D?.prints?.[it.key] || [];
-  const row = rows.find((r) => r[0] === it.card && r[2] === it.rarity);
+  // same card and rarity; else the rarity alone when a single row has it (card number saved by older data)
+  const sameRar = rows.filter((r) => r[2] === it.rarity);
+  const row = rows.find((r) => r[0] === it.card && r[2] === it.rarity) || (sameRar.length === 1 ? sameRar[0] : undefined);
   if (row && typeof row[3] === "number" && row[3]) { it.cm = row[3]; return row[3]; }
   if (row && Array.isArray(row[3]) && row[3].length === 1) return row[3][0];
   // version not chosen (original / reprint, alternate artworks): the default edition setting
@@ -3249,19 +3251,24 @@ function buildCsv(list = listSource()) {
     const r = rows.get(k);
     if (r) r.qty += it.qty; else rows.set(k, { it, id, price, qty: it.qty });
   }
+  // cards Cardmarket cannot recognise (no product id): counted, so the export can warn about them
+  const missing = [...rows.values()].filter((r) => !r.id && !isSealed(r.it)).reduce((n, r) => n + r.qty, 0);
   // Riftbound exports use the "isFoil" column instead of "isFirstEd"
   const rb = list.length && list.every((it) => gameOf(it) === "rb");
   const lines = [(rb ? HEAD.map((h) => h === "isFirstEd" ? "isFoil" : h) : HEAD).map(q).join(",")];
   for (const { it, id, price, qty } of rows.values())
-    lines.push([id, qty, it.nameEN, it.set, it.prefix, it.cn, it.condition, it.lang, (rb ? it.foil : it.firstEd) ? "true" : "", "", price, it.comment, "", "", it.nameFR, "", isSealed(it) ? "" : it.rarity, ""].map(q).join(","));
-  return { csv: lines.join("\r\n") + "\r\n", count: rows.size };
+    lines.push([id, qty, it.nameEN, it.set, it.prefix, it.cn, it.condition, it.lang, (rb ? it.foil : it.firstEd) ? "true" : "", "", price, it.comment, "", "", it.nameFR, "", isSealed(it) ? "" : it.rarity, "",
+      // Cardmarket expansion of the product (One Piece data): the listing tool opens it directly, whatever the set name
+      (id && dataFor(gameOf(it))?.exp?.[id]) || ""].map(q).join(","));
+  return { csv: lines.join("\r\n") + "\r\n", count: rows.size, missing };
 }
 $("exportBtn").addEventListener("click", async () => {
   // a Cardmarket export holds one game: with "Tous" and several games in the list, ask which one
   const games = new Set(listSource().map(gameOf));
   if (games.size > 1) { toast("Cette liste mélange plusieurs jeux : choisis un jeu avec les logos en haut, puis exporte."); bump($("listGames")); return; }
-  const { csv, count } = buildCsv();
+  const { csv, count, missing } = buildCsv();
   if (!count) { toast("Rien à exporter (choisis la rareté des cartes en orange)."); return; }
+  if (missing && !confirm(`${missing} carte(s) sans identifiant Cardmarket : elles ne pourront pas être mises en vente automatiquement. Exporter quand même ?`)) return;
   const slug = (listMode === "collection" ? "ma collection" : current.name).normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
   const gname = games.size === 1 ? GAMES[[...games][0]].name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + "-" : "";
   const name = `cardmarket-${gname}${slug || "scan"}.csv`;
