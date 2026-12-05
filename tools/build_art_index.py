@@ -1,0 +1,151 @@
+"""Keep an artwork index (app/models/index-<game>.*) in step with the game's card base, for Riftbound, One Piece, Pokémon.
+(Yu-Gi-Oh has its own script, build_visual_index.py: its index is keyed by card id, not by image.)
+
+The app looks a recognised artwork up by its card index in the base ("ids"). The base is rebuilt each night and
+sorted by name, so a new set shifts the indexes of the cards after its new ones. Each vector of the index is
+therefore stored with its card image file name ("keys", unique per card); each run this script:
+  - gives every vector the index its card has in tonight's base (cards gone from the base are dropped),
+  - computes the fingerprint of the cards that are not in the index yet: card image from the base's image site,
+    art area cut (GAMES[game]["art"]), model app/models/card-embed-ygo.onnx (the Yu-Gi-Oh model works as is on
+    these artworks). The cut artworks are kept in --art (a folder of the card-images branch): downloaded once.
+With no index yet (or another art box) the whole index is built: run it once on the PC, then commit the index.
+The index carries a short hash in index-<game>.json: phones download index-<game>.bin again only when it changed.
+If an image cannot be downloaded, the card is left out and tried again on the next run.
+
+Usage: python tools/build_art_index.py --game rb|op|pk --data app/data/riftbound.json --models app/models --art imgrepo/art-rb
+       [--no-download] [--max N] [--full DIR (also keep the whole card images, for tests)]
+Needs: numpy, pillow, onnxruntime.
+"""
+import argparse, hashlib, io, json, os, re, sys, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+from PIL import Image
+
+GAMES = {
+    # art: artwork inside the card (x, y, width, height), fractions; query: added to the image address
+    "rb": {"art": [0.08, 0.12, 0.84, 0.40], "query": "?w=512&fm=jpg&q=90", "threads": 4},
+    # One Piece: the images carry a big "SAMPLE" across 40–58 % of the height: the box stays above it
+    "op": {"art": [0.05, 0.08, 0.88, 0.32], "query": "", "threads": 3},
+    "pk": {"art": [0.10, 0.12, 0.80, 0.38], "query": "/high.jpg", "threads": 4},   # image keys are paths: en/base/base4/1
+    # NARUTO Mythos: a big "SAMPLE" across 44–56 % of the height: the box stays between the name and it.
+    # Landscape cards (Missions, some Attachments) do not fit a portrait box: left out for now.
+    # alt: column of the card row with another picture of the same card (French), tried when the first one is missing
+    "nm": {"art": [0.12, 0.17, 0.76, 0.26], "query": "", "threads": 4, "portrait_only": True, "alt": 5},
+}
+MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+STD = np.array([0.229, 0.224, 0.225], np.float32)
+
+
+def fname(key):
+    """File name for an image key (a file name, or a path for Pokémon)."""
+    return re.sub(r"\.(jpe?g|png|webp)$", "", re.sub(r"[^\w.-]", "_", key)) + ".jpg"
+
+
+def fetch(key, url, a, art, alt=None):
+    """The card's cut artwork (PIL image) or None. alt: another address of the same card, if the first one is missing."""
+    path = os.path.join(a.art, fname(key))
+    if os.path.exists(path):
+        return Image.open(path).convert("RGB")
+    if a.no_download:
+        return None
+    full = os.path.join(a.full, fname(key)) if a.full else None
+    try:
+        if full and os.path.exists(full):
+            img = Image.open(full).convert("RGB")
+        else:
+            req = urllib.request.Request(url, headers={"User-Agent": "card-scanner-index/1.0 (one-time download, self-hosted)"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                img = Image.open(io.BytesIO(r.read())).convert("RGB")
+            if img.width > 512:
+                img = img.resize((512, round(img.height * 512 / img.width)), Image.BICUBIC)
+            if full:
+                img.save(full, quality=90)
+            time.sleep(0.1)
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and alt:
+            a.missing.add(key + "|alt")      # the other picture is tried once only
+            return fetch(key, alt, a, art)
+        if e.code == 404:                    # no image on the site: not asked again (list kept in --art)
+            a.missing.add(key)
+        print("téléchargement impossible", key, e)
+        return None
+    except Exception as e:  # network hiccup: tried again on the next run
+        print("téléchargement impossible", key, e)
+        return None
+    w, h = img.size
+    if w > h and GAMES[a.game].get("portrait_only"):   # landscape card: not indexed (kept in the missing list)
+        a.missing.update((key, key + "|alt"))
+        return None
+    cut = img.crop((w * art[0], h * art[1], w * (art[0] + art[2]), h * (art[1] + art[3])))
+    cut.save(path, quality=92)
+    return cut
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--game", required=True, choices=sorted(GAMES))
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--models", required=True)
+    ap.add_argument("--art", required=True)
+    ap.add_argument("--full")
+    ap.add_argument("--max", type=int, default=1000, help="downloads per run at most")
+    ap.add_argument("--no-download", action="store_true")
+    a = ap.parse_args()
+    g = GAMES[a.game]; art = g["art"]
+    a.art = os.path.join(a.art, "box-" + hashlib.sha1(json.dumps(art).encode()).hexdigest()[:6])  # crops of this box
+    os.makedirs(a.art, exist_ok=True)
+    if a.full:
+        os.makedirs(a.full, exist_ok=True)
+
+    jpath, bpath = os.path.join(a.models, f"index-{a.game}.json"), os.path.join(a.models, f"index-{a.game}.bin")
+    meta = json.load(open(jpath)) if os.path.exists(jpath) else {}
+    dim = meta.get("dim", 256)
+    keys = meta.get("keys", []) if meta.get("art") == art else []    # another art box: build it all again
+    vecs = np.fromfile(bpath, dtype=np.float16).reshape(-1, dim)[: len(keys)] if keys else np.zeros((0, dim), np.float16)
+    data = json.load(open(a.data, encoding="utf-8"))
+    pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
+    ac = g.get("alt")
+    alt = {c[2]: data["img"] + c[ac] + g["query"] for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}
+
+    keep = [k for k, key in enumerate(keys) if key in pos]
+    gone = len(keys) - len(keep)
+    keys, vecs = [keys[k] for k in keep], vecs[keep]
+    known = set(keys)
+    missing_log = os.path.join(a.art, "missing.txt")
+    a.missing = set(open(missing_log, encoding="utf-8").read().split()) if os.path.exists(missing_log) else set()
+    # a missing picture with another one not tried yet (built before the alt column existed): tried again
+    new = [key for key in pos if key not in known and (key not in a.missing or (key in alt and key + "|alt" not in a.missing))]
+    print(f"{len(keys)} cartes gardées dans l'index ({gone} retirées), {len(new)} nouvelles")
+
+    if new:
+        import onnxruntime as ort
+        sess = ort.InferenceSession(os.path.join(a.models, "card-embed-ygo.onnx"), providers=["CPUExecutionProvider"])
+        todo = [k for k in new if os.path.exists(os.path.join(a.art, fname(k)))]
+        todo += [k for k in new if k not in set(todo)][: a.max]           # downloads: --max per run
+        added = []
+        for s in range(0, len(todo), 64):
+            part = todo[s: s + 64]
+            with ThreadPoolExecutor(g["threads"]) as ex:
+                imgs = list(ex.map(lambda k: fetch(k, data["img"] + k + g["query"], a, art, alt.get(k)), part))
+            batch = [((np.asarray(im.resize((224, 224), Image.BILINEAR), np.float32) / 255.0 - MEAN) / STD).transpose(2, 0, 1)
+                     for im in imgs if im is not None]
+            if batch:
+                v = sess.run(None, {"image": np.stack(batch)})[0]
+                added.append((v / np.linalg.norm(v, axis=1, keepdims=True)).astype(np.float16))
+                keys.extend(k for k, im in zip(part, imgs) if im is not None)
+            print(f"  {min(s + 64, len(todo))}/{len(todo)}", flush=True)
+        if added:
+            vecs = np.concatenate([vecs] + added)
+
+    open(missing_log, "w", encoding="utf-8").write("\n".join(sorted(a.missing)))
+    index = vecs.astype(np.float16)
+    raw = index.tobytes()
+    index.tofile(bpath)
+    out = {"dim": dim, "ids": [pos[k] for k in keys], "keys": keys, "art": art, "hash": hashlib.sha1(raw).hexdigest()[:10]}
+    json.dump(out, open(jpath, "w"))
+    print(f"index {a.game} : {len(keys)} cartes sur {len(pos)}, {len(raw) / 1e6:.1f} Mo, version {out['hash']}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
