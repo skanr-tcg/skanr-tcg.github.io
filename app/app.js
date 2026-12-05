@@ -3329,6 +3329,7 @@ const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card"];
 let view = null;
 /** keepList: back to the list as it was (from a product page), not to the 3-button "Liste" page. */
 function showView(v, keepList = false) {
+  if (hubLeaving) { clearTimeout(hubLeaving); hubLeaving = 0; $("view-home").classList.remove("leaving"); }
   view = v;
   if (v !== "card") cardPg = null;
   for (const n of VIEWS) $("view-" + n).hidden = v !== n;
@@ -3351,7 +3352,14 @@ function showView(v, keepList = false) {
 }
 $("scanBackBtn").addEventListener("click", () => showView("home"));
 $("tabs").addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) showView(b.dataset.view); });
-$("view-home").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) showView(b.dataset.go); });
+/* Home hub: the bands slide back to their side, then the chosen page fades in. */
+var hubLeaving = 0; // var: showView may run before this line
+$("view-home").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-go]"); if (!b || hubLeaving) return;
+  const go = () => { $("view-home").classList.remove("leaving"); hubLeaving = 0; showView(b.dataset.go); if (b.dataset.mode) setListMode(b.dataset.mode); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
+  $("view-home").classList.add("leaving"); hubLeaving = setTimeout(go, 560);
+});
 function renderHome() {
   const md = user?.user_metadata || {};
   const name = (md.full_name || md.name || md.custom_claims?.global_name || "").split(" ")[0] || (user?.email ? user.email.split("@")[0] : "");

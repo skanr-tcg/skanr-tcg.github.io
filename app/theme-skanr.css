@@ -1,0 +1,116 @@
+/* Thème « SkanR » : couleurs et formes du logo (marine profond, cyan des coins de scan,
+   rouge-orange de la carte). Boutons « aileron » penchés, titres en Saira italique.
+   Se charge après style.css (remplace theme-galaxy.css). */
+@font-face{font-family:"Saira";font-style:italic;font-weight:600 800;font-display:swap;src:url(fonts/saira-italic-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Saira";font-style:italic;font-weight:600 800;font-display:swap;src:url(fonts/saira-italic-latin-ext.woff2) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{
+  --bg:#060a12; --surface:#0e1522; --surface-2:#152033; --line:#1d2a40; --line-2:#2e3f5c;
+  --ink:#eef3fa; --muted:#8a9ab5; --faint:#5d6e8c;
+  --cyan:#2fd3ff; --orange:#ff5b3a; --price:#ff7a57; --steel:#1a2740;
+  --gold:#2fd3ff; --gold-ink:#03141c; --gold-soft:rgba(47,211,255,.14);
+  --r-lg:8px; --r-md:6px; --r-sm:4px;
+  --f-title:"Saira",var(--f-display);
+}
+html,body{background:var(--bg)}
+select option{background:#0e1522;color:var(--ink)}
+
+/* ----- titres : Saira grasse italique (comme « SkanR » du logo) ----- */
+.page-title,.brand h1,.sheet-card h2,.list-back-title,.title-input.static,.stat-v,.panel-title{font-family:var(--f-title);font-style:italic;font-weight:800;letter-spacing:-.01em}
+.page-title{font-size:30px}
+.price{color:var(--price)}
+
+/* ----- boutons « aileron » : le fond est penché, le texte reste droit ----- */
+.view:not(#view-scan) .btn,.sheet .btn,.view:not(#view-scan) .icon-btn{--bb:var(--surface-2);position:relative;isolation:isolate;background:transparent;border-color:transparent;border-radius:0;box-shadow:none}
+.view:not(#view-scan) .btn::before,.sheet .btn::before,.view:not(#view-scan) .icon-btn::before{content:"";position:absolute;inset:0 5px;z-index:-1;pointer-events:none;background:var(--bb);border-radius:4px;transform:skewX(-12deg)}
+.view:not(#view-scan) .btn.primary,.sheet .btn.primary{--bb:var(--cyan);color:var(--gold-ink)}
+.view:not(#view-scan) .btn.danger,.sheet .btn.danger{--bb:var(--bad-soft)}
+.view:not(#view-scan) .btn.ghost-btn,.sheet .btn.ghost-btn{--bb:var(--surface)}
+.view:not(#view-scan) .icon-btn{--bb:var(--surface)}
+#exportBtn{--bb:var(--orange)!important;color:#1e0802!important}
+.seg.on{position:relative;isolation:isolate;background:transparent!important;box-shadow:none!important;color:var(--gold-ink)!important}
+.seg.on::before{content:"";position:absolute;inset:0 3px;z-index:-1;background:var(--cyan);border-radius:4px;transform:skewX(-12deg)}
+#view-scan .seg.on{color:var(--gold-ink)!important}
+.segmented{border-radius:6px}
+.btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
+
+/* ----- panneaux : angles presque droits, pas de halo ----- */
+.panel,.tile,.stat,.row,.session-chip,.sync-pill{box-shadow:none}
+.sheet-card{background:#0b111c;border-color:var(--line);border-radius:10px 10px 0 0;border-top:2px solid var(--cyan)}
+
+/* ----- scanner : coins cyan nets, sans lueur ----- */
+.stage{background:#0b111b;border:1px solid var(--line)}
+.corner{border-color:var(--cyan)}
+.scanline{background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
+.shutter span{background:var(--cyan)}
+.status{background:rgba(6,10,18,.8);border-color:var(--line)}
+.status .code{color:var(--cyan)}
+
+/* ----- barre d'icônes du bas ----- */
+.tabs{background:#080d16;border-top:1px solid #16213a;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:visible}
+.tab{color:var(--faint);position:relative}
+.tab .ico{width:27px;height:27px;stroke-width:1.8}
+.tab.on{color:var(--cyan)}
+.tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tab .fan{width:34px;height:30px;opacity:.55;transition:opacity .2s}
+.tab.on .fan{opacity:1}
+.tab.tab-scan{color:var(--gold-ink)}
+.tab.tab-scan::before{content:"";position:absolute;left:50%;top:-14px;width:62px;height:54px;margin-left:-31px;background:var(--cyan);border-radius:4px;transform:skewX(-12deg);box-shadow:0 0 0 5px var(--bg);z-index:-1}
+.tab.tab-scan{isolation:isolate}
+.tab.tab-scan .ico{width:30px;height:30px;margin-top:-26px;stroke-width:2;color:var(--gold-ink)}
+.tab .badge{background:var(--orange);color:#1e0802}
+
+/* ----- bulles et messages ----- */
+.fly{background:#0e1522;color:#fff;border:1px solid rgba(79,209,139,.6);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.fly:not(.gem) .code{color:#6fe3a6}
+.fly-stock{background:rgba(255,255,255,.1);color:#cfe6ff}
+.toast{background:#0e1522;color:var(--ink);border:1px solid var(--line-2);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.fly-prices{margin-top:4px;font:600 12px var(--f-mono);color:#cfe6ff;white-space:nowrap}.fly-prices b{font-weight:700;color:#8fb4ff}
+.fly.gem .fly-prices{color:#2a1d02}.fly.gem .fly-prices b{color:#5a3d00}
+.bulkbar{background:#0e1522;border-color:var(--line-2)}
+.rar{background:#1c2238}
+.rar.r-c{color:#f1f4fa;background:linear-gradient(160deg,#5a6580,#3b4459);border-color:#7a86a3}
+.rar.r-r{color:#fff;background:linear-gradient(160deg,#3f6db3,#294a7e);border-color:#5f8fd6}
+
+/* ----- fondu léger à chaque changement de page ----- */
+@keyframes viewIn{from{opacity:0}to{opacity:1}}
+.view:not([hidden]){animation:viewIn .22s ease-out both}
+
+/* ----- accueil : hub à bandeaux ----- */
+.home.view{gap:12px;overflow-x:hidden;padding-bottom:12px}
+.hub-head{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid #16213a}
+.hub-head .logo{width:44px;height:44px;border-radius:10px;flex:none}
+.hub-brand{flex:1;min-width:0}
+.hub-brand strong{display:block;font:800 italic 26px/1.05 var(--f-title)}
+.hub-brand strong em{font-style:inherit;color:var(--cyan)}
+.hub-brand span{display:block;font-size:13px;color:var(--muted)}
+.hub-stats{margin:2px 0 4px;font-size:14px;color:var(--muted)}
+.hub-stats b{color:var(--ink);font-weight:600}
+.hub-stats b.val{color:var(--price)}
+.band{--bc:var(--steel);display:flex;align-items:center;gap:14px;width:86%;height:clamp(64px,10.4vh,86px);padding:0 46px 0 18px;margin-left:-14px;border:0;border-radius:0;
+  background:var(--bc);color:var(--ink);text-align:left;text-decoration:none;font:inherit;box-sizing:border-box;
+  clip-path:polygon(0 0,91% 0,100% 12.5%,91% 25%,100% 37.5%,91% 50%,100% 62.5%,91% 75%,100% 87.5%,91% 100%,0 100%);
+  animation:bandInL .6s cubic-bezier(.16,.84,.3,1) both}
+.band.r{align-self:flex-end;margin:0 -14px 0 0;padding:0 18px 0 46px;justify-content:flex-end;text-align:right;
+  clip-path:polygon(9% 0,100% 0,100% 100%,9% 100%,0 87.5%,9% 75%,0 62.5%,9% 50%,0 37.5%,9% 25%,0 12.5%);animation-name:bandInR}
+.band:active{transform:none;filter:brightness(1.1)}
+.band .ico{width:32px;height:32px;stroke-width:1.8;color:var(--cyan);flex:none}
+.band .fan{width:40px;height:36px;flex:none}
+.band-txt{min-width:0}
+.band-txt strong{display:block;font:800 italic clamp(20px,5.8vw,24px)/1.05 var(--f-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.band-txt span{display:block;margin-top:3px;font-size:12px;font-weight:600;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.band.b-scan{--bc:var(--cyan);color:var(--gold-ink)} .band.b-scan .ico{color:var(--gold-ink)}
+.band.b-coll{--bc:var(--orange);color:#1e0802}
+.band.b-lists{--bc:#1a2740} .band.b-photos{--bc:#22324f} .band.b-set{--bc:#121b2b}
+.band.b-discord{--bc:#5865f2;color:#fff} .band.b-discord .ico{color:#fff}
+.band.b-scan{animation-delay:0.04s}.band.b-coll{animation-delay:0.10s}.band.b-lists{animation-delay:0.16s}.band.b-photos{animation-delay:0.22s}.band.b-set{animation-delay:0.28s}.band.b-discord{animation-delay:0.34s}
+.home.leaving .band{animation:bandOutL .34s cubic-bezier(.6,0,.9,.4) both}
+.home.leaving .band.r{animation-name:bandOutR}
+.home.leaving .band.b-scan{animation-delay:0.25s}.home.leaving .band.b-coll{animation-delay:0.20s}.home.leaving .band.b-lists{animation-delay:0.15s}.home.leaving .band.b-photos{animation-delay:0.10s}.home.leaving .band.b-set{animation-delay:0.05s}.home.leaving .band.b-discord{animation-delay:0.00s}
+.home.leaving .hub-stats{transition:opacity .3s;opacity:0}
+@keyframes bandInL{from{transform:translateX(-105%)}to{transform:none}}
+@keyframes bandInR{from{transform:translateX(105%)}to{transform:none}}
+@keyframes bandOutL{from{transform:none}to{transform:translateX(-105%)}}
+@keyframes bandOutR{from{transform:none}to{transform:translateX(105%)}}
+@media (prefers-reduced-motion:reduce){.band,.home.leaving .band,.view:not([hidden]){animation:none}}

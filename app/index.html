@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SkanR TCG</title>
 <meta name="description" content="Scanne tes cartes Yu-Gi-Oh au téléphone et exporte un CSV pour Cardmarket.">
-<meta name="theme-color" content="#04050c">
+<meta name="theme-color" content="#060a12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css?v=86">
-<link rel="stylesheet" href="theme-galaxy.css?v=78">
+<link rel="stylesheet" href="theme-skanr.css?v=1">
 </head>
 <body>
 
@@ -22,7 +22,10 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
-  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-fan" viewBox="0 0 34 30"><g transform="rotate(-22 17 28)"><rect x="11" y="6" width="12" height="17" rx="1.6" fill="#7a1a14" stroke="#eef3fa" stroke-width="1"/><circle cx="17" cy="14.5" r="3.2" fill="none" stroke="#e0a93e" stroke-width="1.2"/><path d="M17 11.3v6.4M13.8 14.5h6.4" stroke="#e0a93e" stroke-width=".9"/></g><g><rect x="11" y="5" width="12" height="17" rx="1.6" fill="#2457b0" stroke="#eef3fa" stroke-width="1"/><path d="M13.6 13.5a3.4 3.4 0 0 1 6.8 0z" fill="#e3350d"/><path d="M13.6 13.5a3.4 3.4 0 0 0 6.8 0z" fill="#fff"/><path d="M13.6 13.5h6.8" stroke="#16181d" stroke-width=".8"/><circle cx="17" cy="13.5" r="1" fill="#fff" stroke="#16181d" stroke-width=".7"/></g><g transform="rotate(22 17 28)"><rect x="11" y="6" width="12" height="17" rx="1.6" fill="#8b5a2b" stroke="#eef3fa" stroke-width="1"/><ellipse cx="17" cy="14.5" rx="3.6" ry="5" fill="#2e1a0c"/><ellipse cx="17" cy="14.5" rx="1.6" ry="2.4" fill="none" stroke="#c98a3a" stroke-width=".8"/></g></symbol>
   <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
   <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M8 16h8M10 13h4"/></symbol>
@@ -87,55 +90,44 @@
 
   <!-- ===== Accueil ===== -->
   <section id="view-home" class="view home" hidden>
-    <header class="home-head">
-      <div>
-        <p class="muted small" id="homeHello">Bonjour</p>
-        <h1 class="page-title">Que veux-tu faire&nbsp;?</h1>
-      </div>
+    <header class="hub-head">
+      <img class="logo" src="icons/logo.png" alt="" width="44" height="44">
+      <div class="hub-brand"><strong>SkanR <em>TCG</em></strong><span id="homeHello">Bonjour</span></div>
       <span class="sync-pill" id="homeSync"><span class="cloud-dot"></span><span id="homeSyncTxt">Hors compte</span></span>
     </header>
+    <p class="hub-stats"><b id="homeCards">0</b> cartes · <b class="val" id="homeValue">—</b> de cote estimée</p>
 
-    <button class="tile tile-scan" data-go="scan">
-      <span class="tile-ico"><svg class="ico"><use href="#i-scan"/></svg></span>
-      <span class="tile-txt">
-        <strong>Scanner des cartes</strong>
-        <span id="homeScanSub">Reprendre la session en cours</span>
-      </span>
-      <svg class="ico chev"><use href="#i-chev"/></svg>
+    <button class="band b-scan" type="button" data-go="scan">
+      <svg class="ico"><use href="#i-scan"/></svg>
+      <span class="band-txt"><strong>Reprendre le scan</strong><span id="homeScanSub">Session en cours</span></span>
     </button>
-
-    <div class="tiles-2">
-      <button class="tile" data-go="list">
-        <span class="tile-ico"><svg class="ico"><use href="#i-list"/></svg></span>
-        <span class="tile-txt"><strong>Mes listes</strong><span id="homeListSub">0 session</span></span>
-      </button>
-      <button class="tile" data-go="photos">
-        <span class="tile-ico"><svg class="ico"><use href="#i-camera"/></svg></span>
-        <span class="tile-txt"><strong>Mes photos</strong><span id="homePhotoSub">Pour tes annonces</span></span>
-      </button>
-    </div>
-    <button class="tile tile-row" data-go="settings">
-      <span class="tile-ico"><svg class="ico"><use href="#i-gear"/></svg></span>
-      <span class="tile-txt"><strong>Réglages</strong><span>Compte, préférences, stock Cardmarket</span></span>
-      <svg class="ico chev"><use href="#i-chev"/></svg>
+    <button class="band r b-coll" type="button" data-go="list" data-mode="collection">
+      <span class="band-txt"><strong>Ma collection</strong><span>Toutes tes cartes</span></span>
+      <svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg>
     </button>
-    <a class="tile tile-row discord-tile" href="https://discord.gg/VTV9D6Bwb3" target="_blank" rel="noopener">
-      <span class="tile-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#logo-discord"/></svg></span>
-      <span class="tile-txt"><strong>Nous rejoindre sur Discord</strong><span>Bugs, idées et nouveautés de l'appli</span></span>
-      <svg class="ico chev"><use href="#i-chev"/></svg>
+    <button class="band b-lists" type="button" data-go="list">
+      <svg class="ico"><use href="#i-list"/></svg>
+      <span class="band-txt"><strong>Mes listes</strong><span id="homeListSub">0 session</span></span>
+    </button>
+    <button class="band r b-photos" type="button" data-go="photos">
+      <span class="band-txt"><strong>Mes photos</strong><span id="homePhotoSub">Pour tes annonces</span></span>
+      <svg class="ico"><use href="#i-camera"/></svg>
+    </button>
+    <button class="band b-set" type="button" data-go="settings">
+      <svg class="ico"><use href="#i-gear"/></svg>
+      <span class="band-txt"><strong>Réglages</strong><span>Compte, jeux, stock Cardmarket</span></span>
+    </button>
+    <a class="band r b-discord" href="https://discord.gg/VTV9D6Bwb3" target="_blank" rel="noopener">
+      <span class="band-txt"><strong>Discord</strong><span>Bugs, idées et nouveautés</span></span>
+      <svg class="ico" viewBox="0 0 24 24"><use href="#logo-discord"/></svg>
     </a>
-
-    <div class="home-stats">
-      <div class="stat"><span class="stat-v" id="homeCards">0</span><span class="stat-l">cartes au total</span></div>
-      <div class="stat"><span class="stat-v" id="homeValue">—</span><span class="stat-l">cote estimée</span></div>
-    </div>
   </section>
 
   <!-- ===== Scanner ===== -->
   <section id="view-scan" class="view" hidden>
     <div class="scan-screen">
     <div class="topbar">
-      <button class="icon-btn" id="scanBackBtn" type="button" aria-label="Retour à l'accueil" title="Accueil"><svg class="ico back-chev"><use href="#i-chev"/></svg></button>
+      <button class="icon-btn" id="scanBackBtn" type="button" aria-label="Retour à l'accueil" title="Accueil"><svg class="ico"><use href="#i-back"/></svg></button>
       <button class="session-chip" id="sessionBar" type="button" aria-label="Voir mes sessions">
         <span class="sc-dot" aria-hidden="true"></span>
         <span class="sc-name" id="sessionName">—</span>
@@ -253,7 +245,7 @@
       </button>
     </div>
     <div class="list-back" id="listBack">
-      <button class="btn small" id="listBackBtn" type="button" aria-label="Retour aux listes"><svg class="ico sm back-chev"><use href="#i-chev"/></svg> Listes</button>
+      <button class="btn small icon-only" id="listBackBtn" type="button" aria-label="Retour aux listes" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button>
       <span class="list-back-title" id="listModeName">Session</span>
     </div>
     <div class="segmented list-games" id="listGames" role="tablist" aria-label="Jeu affiché">
@@ -347,7 +339,7 @@
   <!-- ===== Page d'un produit (depuis Ma collection) ===== -->
   <section id="view-card" class="view" hidden>
     <div class="list-back">
-      <button class="btn small" id="cardBackBtn" type="button" aria-label="Retour à Ma Collection"><svg class="ico sm back-chev"><use href="#i-chev"/></svg> Ma Collection</button>
+      <button class="btn small icon-only" id="cardBackBtn" type="button" aria-label="Retour à Ma Collection" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button>
     </div>
     <div class="card-page" id="cardPage"></div>
   </section>
@@ -455,16 +447,17 @@
 </main>
 
 <nav class="tabs" id="tabs" hidden>
-  <button class="tab" data-view="home"><svg class="ico"><use href="#i-home"/></svg><span>Accueil</span></button>
-  <button class="tab" data-view="scan"><svg class="ico"><use href="#i-scan"/></svg><span>Scanner</span></button>
-  <button class="tab" data-view="list"><svg class="ico"><use href="#i-list"/></svg><span>Liste</span><b id="tabCount" class="badge">0</b></button>
-  <button class="tab" data-view="settings"><svg class="ico"><use href="#i-gear"/></svg><span>Réglages</span></button>
+  <button class="tab" data-view="home" aria-label="Accueil"><svg class="ico"><use href="#i-home"/></svg><span class="tab-label">Accueil</span></button>
+  <button class="tab" data-view="list" aria-label="Mes listes et ma collection"><svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg><span class="tab-label">Listes</span><b id="tabCount" class="badge">0</b></button>
+  <button class="tab tab-scan" data-view="scan" aria-label="Scanner"><svg class="ico"><use href="#i-scan"/></svg><span class="tab-label">Scanner</span></button>
+  <button class="tab" data-view="photos" aria-label="Mes photos"><svg class="ico"><use href="#i-camera"/></svg><span class="tab-label">Photos</span></button>
+  <button class="tab" data-view="settings" aria-label="Réglages"><svg class="ico"><use href="#i-gear"/></svg><span class="tab-label">Réglages</span></button>
 </nav>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-card" role="dialog" aria-label="Mes sessions">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2>Mes sessions</h2><button class="btn small" id="sheetClose">Fermer</button></header>
+    <header><h2>Mes sessions</h2><button class="btn small icon-only" id="sheetClose" type="button" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="sessionList" class="slist"></div>
     <button class="btn primary wide" id="sheetNew"><svg class="ico sm"><use href="#i-plus"/></svg> Nouvelle session</button>
   </div>
@@ -494,7 +487,7 @@
     <div id="binderCamInfo" class="small">Aligne les cartes sur la grille, à plat, sans reflet</div>
   </div>
   <div class="binder-cam-bar">
-    <button class="btn small" type="button" id="binderCamClose">Annuler</button>
+    <button class="btn small icon-only" type="button" id="binderCamClose" aria-label="Annuler"><svg class="ico"><use href="#i-x"/></svg></button>
     <button class="shutter" type="button" id="binderShot" aria-label="Prendre la photo"><span></span></button>
     <span style="width:84px"></span>
   </div>
@@ -503,7 +496,7 @@
 <div class="sheet" id="binderSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="binderTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="binderTitle">Page de classeur</h2><button class="btn small" type="button" id="binderClose">Fermer</button></header>
+    <header><h2 id="binderTitle">Page de classeur</h2><button class="btn small icon-only" type="button" id="binderClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="binderBody" class="bulk-body"></div>
     <button class="btn primary" type="button" id="binderAdd" hidden>Ajouter</button>
   </div>
@@ -512,7 +505,7 @@
 <div class="sheet" id="bulkSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="bulkTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="bulkTitle">Modifier</h2><button class="btn small" type="button" id="bulkClose">Fermer</button></header>
+    <header><h2 id="bulkTitle">Modifier</h2><button class="btn small icon-only" type="button" id="bulkClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="bulkBody" class="bulk-body"></div>
   </div>
 </div>
@@ -520,7 +513,7 @@
 <div class="sheet" id="offlineSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="offlineTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="offlineTitle">Jeux hors connexion</h2><button class="btn small" type="button" id="offlineClose">Fermer</button></header>
+    <header><h2 id="offlineTitle">Jeux hors connexion</h2><button class="btn small icon-only" type="button" id="offlineClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <p class="muted small" id="offlineIntro" hidden></p>
     <div id="offlineBody" class="bulk-body"></div>
   </div>
@@ -529,7 +522,7 @@
 <div class="sheet" id="pwSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="pwTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="pwTitle">Nouveau mot de passe</h2><button class="btn small" type="button" id="pwClose">Fermer</button></header>
+    <header><h2 id="pwTitle">Nouveau mot de passe</h2><button class="btn small icon-only" type="button" id="pwClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <form id="pwForm" class="pw-form">
       <p class="muted small" id="pwHint"></p>
       <input id="pwUser" type="email" autocomplete="username" hidden>
@@ -566,6 +559,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=115"></script>
+<script type="module" src="app.js?v=116"></script>
 </body>
 </html>
