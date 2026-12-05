@@ -155,10 +155,11 @@ def main():
             else: unlinked += 1
             lst.append([card_idx[ck], add_set(setname), rar, cmid, 1 if cmid else 0])
         pics = [e for e in by_code.get(code, []) if e.get("card_image")]
-        def pic_for(x):  # a picture for a Cardmarket product the card list does not name: same expansion, else the plain one
+        def pic_for(x):  # a picture for a Cardmarket product the card list does not name: the plain one (a reprint
+            # looks like the original), else one of the same expansion, else the first
             hit = next((e for e in pics if set_exp.get(e["set_name"]) == x), None)
             base = next((e for e in pics if "_" not in (e.get("card_image_id") or "_")), None)
-            return (hit or base or (pics[0] if pics else {})).get("card_image")
+            return (base or hit or (pics[0] if pics else {})).get("card_image")
         if es:
             # the card-list versions of each expansion, in print order, take that expansion's products in id order
             by_exp = collections.defaultdict(list)
@@ -167,6 +168,12 @@ def main():
             left = []
             for x, group in by_exp.items():
                 ps = exps.get(x, []) if x is not None else []
+                # a reprint set with more products than the card list names: the card list only knows its special
+                # versions, Cardmarket lists the plain reprint (same picture as the original) first, so the
+                # special versions take the last products and the plain reprints stay "Autre version" (original picture)
+                plain = any("_" not in (e.get("card_image_id") or "_") for e in group)
+                if not plain and len(ps) > len(group):
+                    ps = ps[len(ps) - len(group):]
                 for i, e in enumerate(group):
                     if i < len(ps):
                         put(e, ps[i]["idProduct"], e["set_name"], x=x)

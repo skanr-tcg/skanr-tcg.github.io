@@ -258,6 +258,16 @@ function candidatesFor(key, g = "ygo") {
   }
   return out;
 }
+/** One Piece card saved with fewer versions than the current data knows (older scan): the versions of its code
+    with the same picture as the chosen one (reprints, promos; not the alternate artworks), to choose from on the card. */
+function refreshCands(it) {
+  if (gameOf(it) !== "op" || isSealed(it) || !dataFor("op")) return;
+  // the picture of the chosen version, read again from the current data (its number may have changed since)
+  const all = candidatesFor(it.key, "op"), ref = (all.find((c) => c.rarity === it.rarity) || it).card;
+  const same = all.filter((c) => c.card === ref);
+  const c = it.rarity && same.length ? same : all;
+  if (c.length > (it.cands || []).length) it.cands = c;
+}
 function applyCandidate(it, c) {
   const D = dataFor(gameOf(it));
   it.card = c.card; it.nameEN = D.cards[c.card][0]; it.nameFR = D.cards[c.card][1] || it.nameEN;
@@ -293,14 +303,22 @@ function makeItem(m, extra = {}) {
   const g = GAMES[m.game] ? m.game : "ygo";
   let cands = candidatesFor(m.key, g);
   if (m.cards) { const f = cands.filter((c) => m.cards.includes(c.card)); if (f.length) cands = f; }
+  // One Piece: the same picture is often sold as several products (reprint in another set, promos) that a scan
+  // cannot tell apart. Take the version of the card list (not a Cardmarket-only "Autre version") without asking;
+  // the card keeps only the versions with the recognised picture (no alternate artworks), to choose from on the card.
+  let pick = cands.length === 1 ? cands[0] : null;
+  if (g === "op" && !pick) {
+    const main = cands.filter((c) => !/^(Autre version|Version) · /.test(c.rarity));
+    if (main.length === 1) pick = main[0];
+  }
   const it = {
     id: uid(), createdAt: Date.now(), key: m.key, code: m.code, prefix: m.key.split("-")[0], cn: m.key.split("-")[1],
     // Riftbound cards are printed in English unless the code line says otherwise
     lang: REGION[m.region] || GAMES[g].lang || settings.lang, firstEd: false, condition: settings.cond, comment: settings.comment,
     qty: 1, price: "", cands, ...(g !== "ygo" ? { game: g } : {}), ...(g === "rb" && scanFoil ? { foil: true } : {}), ...extra,
   };
-  applyCandidate(it, cands[0]);
-  if (cands.length > 1) { it.rarity = ""; it.cm = [...new Set(cands.flatMap((c) => Array.isArray(c.cm) ? c.cm : c.cm ? [c.cm] : []))]; }
+  applyCandidate(it, pick || cands[0]);
+  if (!pick && cands.length > 1) { it.rarity = ""; it.cm = [...new Set(cands.flatMap((c) => Array.isArray(c.cm) ? c.cm : c.cm ? [c.cm] : []))]; }
   return it;
 }
 
@@ -2490,6 +2508,7 @@ function renderLast() {
   const box = $("last");
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
   if (!it) { box.hidden = true; return; }
+  refreshCands(it);
   const fresh = box.dataset.id !== it.id + ":" + it.qty;
   box.dataset.id = it.id + ":" + it.qty;
   box.hidden = false; box.className = "last" + (it.rarity ? "" : " todo") + (fresh ? " enter" : "");
@@ -2752,6 +2771,7 @@ function sealedPanel(it) {
 }
 function editPanel(it) {
   if (isSealed(it)) return sealedPanel(it);
+  refreshCands(it);
   return `<div class="edit">
     ${it.cands.length > 1 ? `<label class="full">Rareté<select data-f="rarity">${it.rarity ? "" : `<option value="">À choisir…</option>`}${it.cands.map((c) => `<option ${c.rarity === it.rarity ? "selected" : ""}>${esc(c.rarity)}</option>`).join("")}</select></label>` : ""}
     ${(() => { const row = versionRow(it); if (!row) return ""; const l = versionLabels(row);
