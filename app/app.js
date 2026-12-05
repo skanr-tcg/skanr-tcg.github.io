@@ -3364,8 +3364,10 @@ $("tabs").addEventListener("click", (e) => { const b = e.target.closest(".tab");
    leaves an empty strip under the bottom bar. Only in that case (installed app, portrait, gap of a status bar),
    the fixed frame and the bottom bar are pushed down by the missing height. */
 function fixIosViewport() {
-  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-  const gap = standalone && innerWidth < innerHeight ? screen.height - innerHeight : 0;
+  // iPhone/iPad only (navigator.standalone exists only there): on Android screen.height also counts the system
+  // bars, so the same difference is normal and must not move anything
+  const iosApp = navigator.standalone === true && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const gap = iosApp && innerWidth < innerHeight ? screen.height - innerHeight : 0;
   document.documentElement.style.setProperty("--vp-gap", (gap >= 15 && gap <= 80 ? gap : 0) + "px");
 }
 fixIosViewport(); addEventListener("resize", fixIosViewport); visualViewport?.addEventListener("resize", fixIosViewport);
