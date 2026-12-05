@@ -3352,6 +3352,35 @@ function showView(v, keepList = false) {
 }
 $("scanBackBtn").addEventListener("click", () => showView("home"));
 $("tabs").addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) showView(b.dataset.view); });
+/* iOS 26, app on the home screen: the page can believe the screen is shorter by the status bar height, which
+   leaves an empty strip under the bottom bar. Only in that case (installed app, portrait, gap of a status bar),
+   the fixed frame and the bottom bar are pushed down by the missing height. */
+function fixIosViewport() {
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const gap = standalone && innerWidth < innerHeight ? screen.height - innerHeight : 0;
+  document.documentElement.style.setProperty("--vp-gap", (gap >= 15 && gap <= 80 ? gap : 0) + "px");
+}
+fixIosViewport(); addEventListener("resize", fixIosViewport); visualViewport?.addEventListener("resize", fixIosViewport);
+/* Screen diagnostic: tap the logo of the home page 5 times, take a screenshot, send it. */
+let logoTaps = 0, logoT = 0;
+document.querySelector("#view-home .hub-head .logo")?.addEventListener("click", () => {
+  clearTimeout(logoT); logoT = setTimeout(() => (logoTaps = 0), 1500);
+  if (++logoTaps < 5) return; logoTaps = 0;
+  const probe = (css) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;top:0;left:0;width:1px;visibility:hidden;${css}`; document.body.appendChild(d); const h = d.getBoundingClientRect().height; d.remove(); return Math.round(h); };
+  const tb = $("tabs").getBoundingClientRect(), vv = window.visualViewport;
+  const lines = [
+    `écran ${screen.width}×${screen.height} · fenêtre ${innerWidth}×${innerHeight} · outer ${outerHeight}`,
+    `html ${document.documentElement.clientHeight} · visualViewport ${vv ? Math.round(vv.height) + " (décalage " + Math.round(vv.offsetTop) + ")" : "—"}`,
+    `100vh ${probe("height:100vh")} · 100lvh ${probe("height:100lvh")} · 100svh ${probe("height:100svh")} · 100dvh ${probe("height:100dvh")}`,
+    `zone sûre haut ${probe("height:env(safe-area-inset-top)")} · bas ${probe("height:env(safe-area-inset-bottom)")}`,
+    `barre du bas ${Math.round(tb.top)} → ${Math.round(tb.bottom)} · compensation ${getComputedStyle(document.documentElement).getPropertyValue("--vp-gap") || "0"}`,
+    `installée ${navigator.standalone ? "oui" : "non"} · ${navigator.userAgent.match(/OS [\d_]+/)?.[0] || ""}`,
+  ];
+  const box = document.createElement("pre");
+  box.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:99;margin:0;padding:12px;background:#0e1522;color:#eef3fa;border:1px solid #2fd3ff;border-radius:6px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap";
+  box.textContent = lines.join("\n") + "\n\n(touche pour fermer)";
+  box.onclick = () => box.remove(); document.body.appendChild(box);
+});
 /* Home hub: the bands slide back to their side, then the chosen page fades in. */
 var hubLeaving = 0; // var: showView may run before this line
 $("view-home").addEventListener("click", (e) => {

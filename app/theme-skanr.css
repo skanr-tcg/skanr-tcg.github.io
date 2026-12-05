@@ -128,3 +128,6 @@ main > .view > *{flex-shrink:0}
 /* accueil : tout tient dans l'écran, les bandeaux se resserrent sur les petits téléphones */
 main > .home.view{overflow:hidden;padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 22px)}
 .home .band{flex:1 1 0;height:auto;min-height:48px;max-height:86px}
+/* compensation du bug iOS 26 (écran raccourci de la barre d'état, voir fixIosViewport dans app.js) */
+main{bottom:calc(-1 * var(--vp-gap,0px))}
+.tabs{bottom:calc(-1 * var(--vp-gap,0px))}
