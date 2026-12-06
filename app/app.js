@@ -1,5 +1,6 @@
 /* Card Scanner — reconnaissance du code de set sur le téléphone (PaddleOCR + ONNX Runtime), sans serveur. */
 import { createOfflineGames } from "./offline-games.js?v=2";
+import { pickCard } from "./core/cardpick.js?v=2";
 const APP_VERSION = "70";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2625,11 +2626,8 @@ const ico = (id) => `<svg class="ico"><use href="#i-${id}"/></svg>`;
 /** YGOPRODeck id of the item's card (its thumbnail is img/<id>.webp). */
 function cardImgId(it) {
   if (!DATA) return 0;
-  const c = DATA.cards[it.card];
-  if (c && c[0] === it.nameEN && c[2]) return c[2];
-  const list = DATA.prints[it.key] || [];
-  const e = list.find((x) => DATA.cards[x[0]][0] === it.nameEN) || list[0];
-  return e ? DATA.cards[e[0]][2] || 0 : 0;
+  const k = pickCard(DATA, it);   // même règle que le site sur ordinateur (core/cardpick.js)
+  return k != null ? DATA.cards[k][2] || 0 : 0;
 }
 /** First photo taken of this card line, if it is on this phone. */
 const itemPhoto = (it) => { if (!it.photos?.length || !photoCache) return null; for (const id of it.photos) { const p = photoCache.find((x) => x.id === id); if (p) return p; } return null; };
@@ -2639,13 +2637,8 @@ const altImgOf = (g, c) => (g === "nm" && c?.[5] ? GAMES[g].img(dataFor(g).img +
 const IMG_FALLBACK = `onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.remove()"`;
 function rbImg(it, alt = false) {
   const g = gameOf(it), D = dataFor(g); if (!D) { ensureGame(g); return ""; } // e.g. Pokémon cards synced from another device
-  // the database is rebuilt every night and its card numbers can move: trust the stored number only when that
-  // card is still one of this code's versions, else take the version of the same name and rarity (then name, then first)
-  const list = D.prints[it.key] || [];
-  const e = list.find((x) => x[0] === it.card && D.cards[x[0]][0] === it.nameEN)
-    || list.find((x) => D.cards[x[0]][0] === it.nameEN && x[2] === it.rarity && D.cards[x[0]][2])
-    || list.find((x) => D.cards[x[0]][0] === it.nameEN && D.cards[x[0]][2]) || list.find((x) => D.cards[x[0]][2]);
-  const c = e && D.cards[e[0]];
+  // the database is rebuilt every night and its card numbers can move: core/cardpick.js (shared with the desktop site)
+  const k = pickCard(D, it), c = k != null && D.cards[k];
   if (alt) return altImgOf(g, c);
   return c && c[2] ? GAMES[g].img(D.img + c[2]) : "";
 }

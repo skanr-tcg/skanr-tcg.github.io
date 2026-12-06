@@ -9,40 +9,7 @@
 <link rel="preconnect" href="https://skanr-tcg.github.io" crossorigin>
 <link rel="preload" href="../fonts/saira-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="pc.css">
-<style>
-[hidden]{display:none!important}
-/* ---- connexion ---- */
-#login{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(900px 500px at 70% 0%,#0c1a2e,transparent 60%),var(--bg);z-index:20}
-.lg{width:400px;max-width:92vw;background:var(--surface);border-top:3px solid var(--o);padding:26px 28px;position:relative}
-.lg .brand{padding:0 0 20px}
-.lg h2{margin:0 0 6px;font:800 24px var(--ft);font-style:italic;text-transform:uppercase}
-.lg p{margin:0 0 16px;color:var(--muted);font-size:13px}
-.lg .fld input{background:var(--bg)}
-.lg .oauth{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
-.lg .err{color:#ff8fa3;font-size:12.5px;min-height:18px;margin:6px 0}
-.lg .sep{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11px;text-transform:uppercase;font-weight:700;margin:14px 0 4px}
-.lg .sep::before,.lg .sep::after{content:"";flex:1;height:1px;background:var(--line)}
-/* ---- page ---- */
-.nav a.soon{opacity:.45;cursor:default}
-.nav a.soon::after{content:"bientôt";margin-left:auto;font:600 10px var(--f);text-transform:none;color:var(--faint)}
-.banner{display:flex;align-items:center;gap:14px;background:var(--surface);border-left:3px solid var(--o);padding:12px 16px;margin:18px 0 0}
-.banner b{font-size:13.5px}
-.banner small{display:block;color:var(--muted);font-size:12.5px}
-.banner .btn{margin-left:auto}
-.empty{padding:50px 20px;text-align:center;color:var(--muted)}
-.empty b{display:block;font:800 20px var(--ft);font-style:italic;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
-td .qty button{visibility:visible}
-.stsel{background:var(--bg);border:0;border-bottom:2px solid var(--field-line);color:var(--ink);font-size:12px;padding:3px 4px}
-.who{display:flex;align-items:center;gap:10px;margin-left:auto;color:var(--muted);font-size:12.5px}
-.who .avatar{margin-left:0}
-.loadbar{height:3px;background:linear-gradient(90deg,transparent,var(--o),transparent);background-size:200% 100%;animation:lb 1.1s linear infinite}
-@keyframes lb{to{background-position:-200% 0}}
-.sess-pick{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:10px 0}
-.sess-pick label{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface);padding:9px 12px;cursor:pointer}
-.sess-pick input{accent-color:var(--o)}
-.sess-pick small{color:var(--muted)}
-.sess-pick .done{color:var(--ok);font-size:12px;font-weight:700}
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <!-- ===== connexion (même compte que l'appli) ===== -->
@@ -68,45 +35,102 @@ td .qty button{visibility:visible}
     <div class="brand"><img src="../icons/icon-192.png" alt=""><b>Skan<span>R</span></b></div>
     <nav class="nav">
       <a class="soon">Accueil</a>
-      <a href="./" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>Collection<span class="n" id="navCount">0</span></a>
-      <a class="soon">Import / Export</a>
+      <a href="#collection" data-v="collection"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>Collection</a>
+      <a href="#io/export" data-v="io"><svg viewBox="0 0 24 24"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Import / Export</a>
       <a class="soon">Ventes</a>
       <a class="soon">Photos</a>
       <a class="soon">Listes</a>
       <a class="soon">Sessions de scan</a>
-      <a class="soon">Réglages</a>
+      <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Réglages</a>
     </nav>
-    <div class="side-foot"><span id="syncTxt">Connexion…</span></div>
+    <div class="side-foot"><span id="syncTxt">Connexion…</span> · <button class="lnk" id="reload" title="Recharger les données">↻</button></div>
   </aside>
   <div class="main">
     <header class="top">
-      <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" placeholder="Nom, code de set, extension…"></label>
+      <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" placeholder="Nom, code de set, extension…"><span class="kbd">Ctrl K</span></label>
       <div class="games" id="games"></div>
       <div class="who"><span id="who"></span><button class="btn ghost sm" id="logout">Se déconnecter</button></div>
     </header>
-    <div class="loadbar" id="loadbar"></div>
+    <div class="loadbar" id="loadbar" hidden></div>
     <div class="content" id="content">
-      <div class="head">
-        <h1>Ma collection</h1>
-        <div class="stats">
-          <div class="stat"><small>Cartes</small><b id="sCards">0</b></div>
-          <div class="stat"><small>Valeur (cote)</small><b id="sValue">—</b></div>
-          <div class="stat"><small>À vendre</small><b id="sSale">0</b></div>
+
+      <!-- ===== Collection ===== -->
+      <section id="view-collection" hidden>
+        <div class="head">
+          <h1>Ma collection</h1>
+          <div class="stats">
+            <div class="stat"><small>Cartes</small><b id="sCards">0</b></div>
+            <div class="stat"><small>Valeur (cote)</small><b id="sValue">—</b></div>
+            <div class="stat"><small>À vendre / en vente</small><b id="sSale">0</b></div>
+          </div>
+          <div class="acts" style="margin-left:auto;display:flex;gap:4px"><a class="btn ghost" href="#io/import" style="text-decoration:none">Importer</a><a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div>
         </div>
-      </div>
-      <div class="banner" id="banner" hidden><div><b id="bTitle"></b><small id="bSub"></small></div><button class="btn primary sm" id="bGo">Choisir les sessions</button></div>
-      <div class="status-tabs" id="tabs"></div>
-      <div class="toolbar">
-        <label class="find comf" title="« CM1 » montre CM1, CM12, « CM1 classeur A »…"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="fcom" list="comlist" placeholder="Commentaire… (ex. CM1)"></label><datalist id="comlist"></datalist>
-        <span class="spacer"></span>
-        <select class="tsel" id="sort"><option value="add">Ajout récent</option><option value="trend">Cote décroissante</option><option value="name">Nom A→Z</option><option value="set">Extension</option><option value="com">Commentaire</option></select>
-      </div>
-      <section id="list"></section>
+        <div class="banner" id="banner" hidden><div><b id="bTitle"></b><small>Les cartes scannées dans l'appli sont copiées ici ; les sessions restent dans l'appli.</small></div><button class="btn primary sm" id="bGo">Choisir les sessions</button></div>
+        <div class="status-tabs" id="tabs"></div>
+        <div class="toolbar">
+          <button class="tbtn" id="ftoggle"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Filtres <span class="badge" id="fcount" hidden>0</span></button>
+          <label class="find comf" title="« CM1 » montre CM1, CM12, « CM1 classeur A »…"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="fcom" list="comlist" placeholder="Commentaire… (ex. CM1)"></label><datalist id="comlist"></datalist>
+          <span class="spacer"></span>
+          <div class="seg" id="viewseg"><button data-v="table" title="Tableau"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Tableau</button><button data-v="grid" title="Grille"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Grille</button><button data-v="binder" title="Classeur"><svg viewBox="0 0 24 24"><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 8h8M8 12h8"/></svg>Classeur</button></div>
+          <select class="tsel" id="sort"><option value="add">Ajout récent</option><option value="trend">Cote décroissante</option><option value="name">Nom A→Z</option><option value="set">Extension</option><option value="com">Commentaire A→Z</option></select>
+        </div>
+        <div class="body nofilters" id="cbody"><aside class="filters" id="filters"></aside><section id="list"></section></div>
+      </section>
+
+      <!-- ===== Import / Export ===== -->
+      <section id="view-io" hidden>
+        <div class="head"><h1>Import / Export</h1></div>
+        <div class="status-tabs" id="ioTabs"><button data-sub="export">Exporter</button><button data-sub="import">Importer</button></div>
+        <div id="ioBody"></div>
+      </section>
+
+      <!-- ===== Réglages ===== -->
+      <section id="view-reglages" hidden>
+        <div class="head"><h1>Réglages</h1><small class="faint" id="rgSaved" style="margin-left:auto"></small></div>
+        <section class="sec2"><h2>Emplacements</h2><p>Tes boîtes, classeurs et racks : proposés dans la fiche de chaque carte, les filtres et la vue Classeur. Le préfixe d'un classeur est celui de tes commentaires Cardmarket (CM5 → pages CM5-01, CM5-02…). Glisse une ligne pour changer l'ordre.</p>
+          <div class="rgdet" id="rgDet" hidden></div>
+          <div class="locs" id="rgLocs"></div>
+          <div class="ctl" style="margin-top:10px"><button class="btn ghost sm" id="rgAdd">+ Ajouter un emplacement</button><button class="btn primary sm" id="lblBtn">Imprimer des étiquettes</button></div>
+          <div class="lbl" id="lbl" hidden>
+            <div class="lblh"><b>Étiquettes de rangement</b><label class="paper">Papier <select class="in2" id="lbPaper"><optgroup label="Rouleaux continus (longueur libre)"><option value="62:0" selected>62 mm continu (DK-22205)</option><option value="50:0">50 mm continu (DK-22223)</option><option value="38:0">38 mm continu (DK-22225)</option><option value="29:0">29 mm continu (DK-22210)</option><option value="12:0">12 mm continu (DK-22214)</option></optgroup><optgroup label="Étiquettes prédécoupées"><option value="62:100">62 × 100 mm (DK-11202)</option><option value="38:90">38 × 90 mm (DK-11208)</option><option value="29:90">29 × 90 mm (DK-11201)</option><option value="29:62">29 × 62 mm (DK-11209)</option><option value="17:54">17 × 54 mm (DK-11204)</option></optgroup></select></label></div>
+            <div class="lblf">
+              <label>Classeur<select class="in2" id="lbBinder"></select></label>
+              <label>Préfixe (commentaire)<input class="in2 mono" id="lbPre" value="CM1"></label>
+              <label>Pages de<input class="in2" id="lbFrom" type="number" min="1" value="1"></label>
+              <label>à<input class="in2" id="lbTo" type="number" min="1" value="20"></label>
+              <label>Numéro<select class="in2" id="lbDig"><option value="1">Sans zéro (1)</option><option value="2" selected>2 chiffres (01)</option><option value="3">3 chiffres (001)</option></select></label>
+              <label>Par étiquette<select class="in2" id="lbPer"><option>1</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option><option>18</option></select></label>
+              <label>Texte<select class="in2" id="lbSize"><option value="4">Petit (4 mm)</option><option value="6" selected>Moyen (6 mm)</option><option value="8">Grand (8 mm)</option></select></label>
+            </div>
+            <p class="faint" style="font-size:12px;margin:8px 0">Chaque commentaire correspond à une page : <b class="mono" style="color:var(--o)" id="lbEx"></b>. Plusieurs commentaires par étiquette, séparés par des traits de coupe : tu découpes et tu colles un morceau par page.</p>
+            <div class="lblprev" id="lblPrev"></div>
+            <div class="ctl" style="margin-top:10px"><span id="lbSum" class="faint" style="font-size:12.5px"></span><span style="flex:1"></span><button class="btn ghost sm" id="lbClose">Fermer</button><button class="btn primary sm" id="lbPrint">Imprimer</button></div>
+          </div>
+        </section>
+        <section class="sec2"><h2>Prix</h2><p>La règle de prix (base, pourcentage, arrondi, minimum par rareté) se règle dans <a href="#io/export">Export</a> et sert à chaque export. L'Auto-Pricing de BetterCardMarket garde ses propres réglages.</p></section>
+      </section>
     </div>
   </div>
 </div>
 
-<!-- ===== ranger les sessions de scan ===== -->
+<!-- barre de sélection (Collection) -->
+<div class="selbar" id="selbar">
+  <div class="info"><b id="selN">0</b><small id="selV"></small></div>
+  <select class="tsel" data-bulk="status"><option value="">Statut…</option><option value="collection">Collection</option><option value="avendre">À vendre</option><option value="cm">En vente · Cardmarket</option><option value="ebay">En vente · eBay</option><option value="vinted">En vente · Vinted</option><option value="vendu">Vendue</option></select>
+  <select class="tsel" data-bulk="cond"><option value="">État…</option><option value="-">Aucun</option><option>MT</option><option>NM</option><option>EX</option><option>GD</option><option>LP</option><option>PL</option><option>PO</option></select>
+  <select class="tsel" data-bulk="lang"><option value="">Langue…</option><option value="French">FR</option><option value="English">EN</option><option value="German">DE</option><option value="Italian">IT</option><option value="Spanish">ES</option><option value="Portuguese">PT</option></select>
+  <select class="tsel" data-bulk="loc" id="bulkLoc"></select>
+  <button class="btn sm ghost" data-b="comment">Commentaire</button>
+  <button class="btn sm export" data-b="export">Exporter</button>
+  <button class="btn sm ghost" data-b="delete">Retirer</button>
+  <button class="x" id="selX" title="Tout décocher">✕</button>
+</div>
+
+<!-- fiche carte -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer"><div class="dh"><button class="nav2" id="dPrev" title="Carte précédente (←)">‹</button><button class="nav2" id="dNext" title="Carte suivante (→)">›</button><small id="dPos"></small><button class="close" id="dClose">×</button></div><div class="db" id="dBody"></div></aside>
+
+<!-- ranger les sessions de scan -->
 <div class="modal" id="mSess"><div class="mbox">
   <h3>Ranger mes sessions</h3>
   <p>Les cartes des sessions choisies sont copiées dans ta collection. Les sessions restent intactes dans l'appli.</p>

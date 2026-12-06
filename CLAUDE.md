@@ -13,6 +13,8 @@ il demande « commit » quand il valide.
 - Données : `python tools/build_data.py` (et `build_onepiece.py`, `build_pokemon.py`, `build_riftbound.py`).
 - Identifiants Cardmarket exacts (Yu-Gi-Oh) : `python tools/import_cm_catalog.py <catalogue.csv>` →
   `tools/cardmarket_ids.json` (commité, lu par `build_data.py`) ; à refaire avec un catalogue à jour de temps en temps.
+- Identifiants Cardmarket Pokémon (vérifie / corrige ceux de TCGdex) : `python tools/import_pk_catalog.py <export-Pokemon.csv>` →
+  `tools/pokemon_cm_ids.json` (commité, lu par `build_pokemon.py` ; éditions asiatiques écartées) ; à refaire de temps en temps.
 - Index d'illustrations Riftbound / One Piece : `python tools/build_art_index.py --game rb|op --data app/data/<base>.json --models app/models --art <dossier>`
   (chaque nuit dans le workflow : remet les numéros de cartes en face de la base et ajoute les nouvelles cartes).
 - Serveur local : `python -m http.server 8766 --directory app` (config `card-scanner` de

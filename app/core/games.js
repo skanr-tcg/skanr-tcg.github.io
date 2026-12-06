@@ -57,11 +57,14 @@ export function cmPrice(cm) {
   return t.length ? { lo: Math.min(...t), hi: Math.max(...t) } : null;
 }
 
-/** Image d'une carte (index dans la base du jeu) ; chaîne vide si inconnue. */
-export function cardImage(g, card) {
+/** Image d'une carte (index dans la base du jeu) ; chaîne vide si inconnue.
+    hd = grande image (grille, fiche, classeur). Yu-Gi-Oh : vignette 112 px hébergée par SkanR, ou grande image de YGOPRODeck.
+    À FAIRE plus tard : héberger nous-mêmes les grandes images Yu-Gi-Oh (YGOPRODeck demande de ne pas afficher ses images directement). */
+export function cardImage(g, card, hd = false) {
   const D = DB[g], f = D?.cards?.[card]?.[2];
   if (!f) return "";
-  return g === "ygo" ? IMG_BASE + f + ".webp" : GAMES[g].img((D.img || "") + f);
+  if (g === "ygo") return hd ? `https://images.ygoprodeck.com/images/cards/${f}.jpg` : IMG_BASE + f + ".webp";
+  return GAMES[g].img((D.img || "") + f);
 }
 
 /** Image de secours (Naruto Mythos : version française, quand l'anglaise a disparu du site officiel) ; chaîne vide sinon. */

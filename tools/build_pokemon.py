@@ -5,6 +5,10 @@ Sources (downloaded fresh unless --cache is given):
     names, rarity, set code ("PAL", French "EAP"…), set size (the number after the slash) and the
     Cardmarket product id of every card
   - Cardmarket price guide for Pokémon (idGame 6)
+  - tools/pokemon_cm_ids.json (from a Cardmarket catalogue export, tools/import_pk_catalog.py): checks the
+    Cardmarket id given by TCGdex (some are wrong: EX Sandstorm ids on EX Team Magma vs Team Aqua cards, the two
+    halves of a trainer kit…) and finds the right one by expansion, number and name; a wrong id it cannot replace
+    is dropped (no id rather than another card's page and price)
 
 Output: app/data/pokemon.json
   {"v", "img": picture address prefix, "cards": [[nameEN, nameFR, picture]], "sets": [...],
@@ -13,7 +17,7 @@ Output: app/data/pokemon.json
 A card printed with its set code ("PBL FR 071/084", 2023 onwards) is found by "PBL-071"; older cards
 only show "21/149": several sets can share that, the app then compares the name it reads.
 """
-import argparse, collections, datetime, io, json, os, re, sys, tarfile, urllib.request
+import argparse, collections, datetime, difflib, io, json, os, re, sys, tarfile, unicodedata, urllib.request
 
 DB = "https://codeload.github.com/tcgdex/cards-database/tar.gz/refs/heads/master"
 CM_PRICES = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json"
@@ -53,6 +57,80 @@ def number(src, path):
     return int(m.group(1)) if m else 0
 
 
+def norm_name(s):
+    s = (s or "").replace("δ", " delta species").replace("♀", "f").replace("♂", "m")
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    s = re.sub(r"\s*\(V\.\d+.*?\)\s*$", "", s)
+    s = re.sub(r"\s+lv\.?\s*\d+$", "", s, flags=re.I)                      # Cardmarket: "Golduck Lv.47"
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def similar(a, b):
+    """same card name, written differently ("Powerful Colorless Energy" / "Powerful C Energy")"""
+    return a == b or (min(len(a), len(b)) >= 4 and (a in b or b in a)) or difflib.SequenceMatcher(None, a, b).ratio() >= 0.75
+
+
+def norm_num(s):
+    return re.sub(r"^0+(?=\d)", "", re.sub(r"[^A-Z0-9]", "", (s or "").upper()))
+
+
+def same_num(local, cm):
+    """"SWSH178" (TCGdex promo) and "178" (Cardmarket) are the same number"""
+    return local == cm or (cm.isdigit() and re.fullmatch(r"[A-Z]+0*" + cm, local) is not None)
+
+
+def check_cardmarket_ids(recs, cat):
+    """recs: [(entry, set id, set abbreviations, card number, English name (else French), has an English name)] ; entry[3] is the Cardmarket id (0 = none).
+    cat: {expansion code: {number: [[id, name]]}} from the Cardmarket catalogue (international game only)."""
+    cat = {code: {num: [(i, norm_name(nm)) for i, nm in lst] for num, lst in nums.items()} for code, nums in cat.items()}
+    byid = {i: (code, num, nm) for code, nums in cat.items() for num, lst in nums.items() for i, nm in lst}
+    votes = collections.defaultdict(collections.Counter)          # TCGdex set -> Cardmarket expansion code
+    for e, sid, abbr, local, en, has_en in recs:
+        c = byid.get(e[3])
+        if c and (c[2] == norm_name(en) or (c[1] == norm_num(local) and similar(c[2], norm_name(en)))):
+            votes[sid][c[0]] += 1
+    # a set can have several Cardmarket expansions (English and French McDonald's collections, promos…)
+    code_of = {sid: [c for c, k in v.items() if k >= max(2, v.most_common(1)[0][1] * 0.1)] for sid, v in votes.items()}
+    # sets where TCGdex names are not the card names (McDonald's 2011-2019: attack names) but numbers agree:
+    # expansion and number are enough there
+    agree, num_votes, with_id = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter), collections.Counter()
+    for e, sid, abbr, local, en, has_en in recs:
+        c = byid.get(e[3])
+        with_id[sid] += bool(c)
+        if c and same_num(norm_num(local), c[1]):
+            num_votes[sid][c[0]] += 1
+            if sid in code_of and c[0] in code_of[sid]:
+                agree[sid][similar(c[2], norm_name(en))] += 1
+    by_number = {sid for sid, v in agree.items() if v[True] < v[False] and sum(v.values()) >= 5}
+    for sid, v in num_votes.items():   # no name in common at all, but nearly every number agrees with one expansion
+        code, k = v.most_common(1)[0]
+        if sid not in code_of and k >= 5 and k >= 0.8 * with_id[sid]:
+            code_of[sid] = [code]; by_number.add(sid)
+    st = collections.Counter()
+    for e, sid, abbr, local, en, has_en in recs:
+        n, num, c = norm_name(en), norm_num(local), byid.get(e[3])
+        codes = code_of[sid] if sid in code_of else [a.upper() for a in abbr if a.upper() in cat]
+        if c and (not codes or c[0] in codes) and (c[2] == n or (same_num(num, c[1]) and (similar(c[2], n) or not has_en or sid in by_number))):
+            st["ok"] += 1; continue                                 # French-only name (McDonald's FR): expansion and number are enough
+        here = [(i, nm) for code in codes for k in {num, re.sub(r"^[A-Z]+0*(?=\d)", "", num)} for i, nm in cat.get(code, {}).get(k, [])]
+        if not here:   # Cardmarket adds a letter: trainer kit halves "12Z", Unown "H28"
+            here = [(i, nm) for code in codes for k, lst in cat.get(code, {}).items()
+                    if (num.isdigit() and re.fullmatch(r"[A-Z]*" + num + r"[A-Z]*", k)) or (not num.isdigit() and k.startswith(num) and k[len(num):].isdigit())
+                    for i, nm in lst]
+        cands = sorted({i for i, nm in here if nm == n}) or sorted({i for i, nm in here if similar(nm, n)})
+        if len(cands) == 1 or (cands and e[3] in cands):
+            st["corrigé" if e[3] else "trouvé"] += 1
+            e[3] = e[3] if e[3] in cands else cands[0]
+        elif len(cands) > 1:
+            st["plusieurs possibles"] += 1
+            if c: e[3] = 0
+        elif c:                                                     # the id is another card's: better none
+            st["retiré"] += 1; e[3] = 0
+        else:
+            st["sans id" if not e[3] else "inconnu du catalogue"] += 1
+    return st
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "..", "app", "data", "pokemon.json"))
@@ -82,6 +160,7 @@ def main():
     prices_raw = {g["idProduct"]: g for g in json.loads(download(CM_PRICES, a.cache, "pk_pg6.json"))["priceGuides"]}
 
     cards, card_idx, setnames, set_idx, prints = [], {}, [], {}, collections.defaultdict(list)
+    recs = []
     for p, s in files.items():
         if p.count("/") != 2 or "name:" not in s:
             continue
@@ -104,6 +183,7 @@ def main():
         if sn not in set_idx:
             set_idx[sn] = len(setnames); setnames.append(sn)
         entry = [card_idx[ck], set_idx[sn], RARITY_FR.get(rarity, rarity) or "Carte", cm, 1]
+        recs.append((entry, st["id"], st["abbr"], local, en or fr, bool(en)))   # French-only cards: the French name
         digits = re.sub(r"^0+(?=\d)", "", local)
         if re.fullmatch(r"\d+", local):
             for ab in st["abbr"]:                                  # "PBL FR 071/084" -> PBL-071
@@ -114,6 +194,11 @@ def main():
             for ab in st["abbr"]:
                 prints[f"{ab.upper()}-{local.upper()}"].append(entry)
             prints[f"#{local.upper()}"].append(entry)
+
+    cat_path = os.path.join(HERE, "pokemon_cm_ids.json")
+    if os.path.exists(cat_path):
+        st = check_cardmarket_ids(recs, json.load(open(cat_path, encoding="utf-8")))
+        print("pokemon: Cardmarket ids " + ", ".join(f"{k} {v}" for k, v in st.most_common()))
 
     prices = {}
     for lst in prints.values():
