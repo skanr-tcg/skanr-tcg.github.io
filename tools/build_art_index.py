@@ -16,7 +16,7 @@ Usage: python tools/build_art_index.py --game rb|op|pk|nm|mg --data app/data/rif
        [--no-download] [--max N] [--full DIR (also keep the whole card images, for tests)]
 Needs: numpy, pillow, onnxruntime.
 """
-import argparse, hashlib, io, json, os, re, sys, time, urllib.error, urllib.request
+import argparse, base64, hashlib, io, json, os, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -27,14 +27,14 @@ GAMES = {
     "rb": {"art": [0.08, 0.12, 0.84, 0.40], "query": "?w=512&fm=jpg&q=90", "threads": 4},
     # One Piece: the images carry a big "SAMPLE" across 40–58 % of the height: the box stays above it
     "op": {"art": [0.05, 0.08, 0.88, 0.32], "query": "", "threads": 3},
-    "pk": {"art": [0.10, 0.12, 0.80, 0.38], "query": "/high.jpg", "threads": 4},   # image keys are paths: en/base/base4/1
+    "pk": {"art": [0.10, 0.12, 0.80, 0.38], "query": "/high.jpg", "threads": 4, "rotate": True},   # image keys are paths: en/base/base4/1
     # NARUTO Mythos: a big "SAMPLE" across 44–56 % of the height: the box stays between the name and it.
     # Landscape cards (Missions, some Attachments) do not fit a portrait box: left out for now.
     # alt: column of the card row with another picture of the same card (French), tried when the first one is missing
     "nm": {"art": [0.12, 0.17, 0.76, 0.26], "query": "", "threads": 4, "portrait_only": True, "alt": 5},
     # Magic: ~51 000 artworks (one per picture, reprints share it). Image keys are Scryfall picture ids (path rebuilt
     # here as in the app); crops kept at the model's size (224 × 224) so the card-images branch stays small.
-    "mg": {"art": [0.10, 0.13, 0.80, 0.40], "query": "", "threads": 6, "crop_size": 224,
+    "mg": {"art": [0.10, 0.13, 0.80, 0.40], "query": "", "threads": 6, "crop_size": 224, "rotate": True,
            "url": lambda base, k: f"{base}front/{k[0]}/{k[1]}/{k}.jpg"},
 }
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
@@ -109,6 +109,11 @@ def main():
     dim = meta.get("dim", 256)
     keys = meta.get("keys", []) if meta.get("art") == art else []    # another art box: build it all again
     vecs = np.fromfile(bpath, dtype=np.float16).reshape(-1, dim)[: len(keys)] if keys else np.zeros((0, dim), np.float16)
+    # rotate (big indexes: Pokémon, Magic): vectors stored turned by an orthonormal matrix R (meta "rot", float32, base64)
+    # whose first rows are the main axes of the index. Scores are unchanged (q.x = Rq.Rx); the app sorts every card on
+    # the first 64 numbers, then scores the best 300 in full: ~4 times less work (Magic on the iPhone: ~130 ms a frame
+    # in full). Measured on 600 fake photos: same first card as the full search for all those above the thresholds.
+    rot = np.frombuffer(base64.b64decode(meta["rot"]), np.float32).reshape(dim, dim) if meta.get("rot") and keys else None
     data = json.load(open(a.data, encoding="utf-8"))
     url = g.get("url") or (lambda base, k: base + k + g["query"])
     pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
@@ -139,17 +144,23 @@ def main():
                      for im in imgs if im is not None]
             if batch:
                 v = sess.run(None, {"image": np.stack(batch)})[0]
-                added.append((v / np.linalg.norm(v, axis=1, keepdims=True)).astype(np.float16))
+                v = v / np.linalg.norm(v, axis=1, keepdims=True)
+                added.append((v @ rot.T if rot is not None else v).astype(np.float16))
                 keys.extend(k for k, im in zip(part, imgs) if im is not None)
             print(f"  {min(s + 64, len(todo))}/{len(todo)}", flush=True)
         if added:
             vecs = np.concatenate([vecs] + added)
 
     open(missing_log, "w", encoding="utf-8").write("\n".join(sorted(a.missing)))
+    if g.get("rotate") and rot is None and len(vecs):     # first time: main axes of the index, every vector turned
+        rot = np.linalg.svd(vecs.astype(np.float32), full_matrices=False)[2].astype(np.float32)
+        vecs = (vecs.astype(np.float32) @ rot.T).astype(np.float16)
     index = vecs.astype(np.float16)
     raw = index.tobytes()
     index.tofile(bpath)
     out = {"dim": dim, "ids": [pos[k] for k in keys], "keys": keys, "art": art, "hash": hashlib.sha1(raw).hexdigest()[:10]}
+    if rot is not None:
+        out["rot"] = base64.b64encode(rot.astype(np.float32).tobytes()).decode()
     json.dump(out, open(jpath, "w"))
     print(f"index {a.game} : {len(keys)} cartes sur {len(pos)}, {len(raw) / 1e6:.1f} Mo, version {out['hash']}")
 

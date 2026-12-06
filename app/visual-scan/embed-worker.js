@@ -82,6 +82,7 @@ async function runModel(sess, which, buf, dims) {
 let ART = [0.12, 0.185, 0.76, 0.52];
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 const POSE = 640, EMB = 224, TOP = 10;
+let rot = null;   // big indexes (Pokémon, Magic): stored turned, see search()
 let pose, embed, index, ids, dim, quad = null, lastTop = 0, sinceDetect = 0, prevGray = null;
 
 function half(u) {                                // float16 -> float32
@@ -111,6 +112,8 @@ async function init(base, game = "ygo") {
     metaP.then((m) => fetch(base + `models/index-${game}.bin?h=` + (m.hash || V.slice(3)))).then((r) => { if (!r.ok) throw new Error(`index-${game}.bin`); return r.arrayBuffer(); }),
   ]);
   pose = p; embed = e; ids = meta.ids; dim = meta.dim;
+  rot = null;
+  if (meta.rot) { const b = atob(meta.rot), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); rot = new Float32Array(u.buffer); }
   if (Array.isArray(meta.art) && meta.art.length === 4) ART = meta.art;
   step("index des cartes");
   const raw = new Uint16Array(bin), table = new Float32Array(65536);
@@ -207,14 +210,51 @@ async function fingerprint(px, W, H, q) {
   return vn;
 }
 
+/* Big indexes (Pokémon, Magic) are stored turned by an orthonormal matrix (index-<game>.json "rot", made by
+   tools/build_art_index.py): scores are unchanged and the first numbers of each card carry the most. Every card is
+   sorted on its first COARSE numbers, then the best CANDS are scored in full: ~4 times less work (Magic, 51 305 cards:
+   ~130 ms a frame on the iPhone in full). Measured on 600 fake photos: same first card as the full search for every
+   one above the thresholds (card-scanner-train/two_stage.py). */
+const COARSE = 64, CANDS = 300;
+let coarse = null, coarseSel = null;
 function search(v) {
   const N = ids.length, top = [];
-  for (let k = 0; k < N; k++) {
-    let s = 0; const o = k * dim;
-    for (let j = 0; j < dim; j++) s += v[j] * index[o + j];
+  const keep = (k, s) => {
     if (top.length < TOP || s > top[top.length - 1].score) {
       top.push({ id: ids[k], score: s }); top.sort((a, b) => b.score - a.score); if (top.length > TOP) top.pop();
     }
+  };
+  if (!rot || N <= CANDS * 4) {
+    for (let k = 0; k < N; k++) {
+      let s = 0; const o = k * dim;
+      for (let j = 0; j < dim; j++) s += v[j] * index[o + j];
+      keep(k, s);
+    }
+    return top;
+  }
+  const q = new Float32Array(dim);
+  for (let i = 0; i < dim; i++) { let s = 0; const o = i * dim; for (let j = 0; j < dim; j++) s += rot[o + j] * v[j]; q[i] = s; }
+  if (!coarse || coarse.length !== N) { coarse = new Float32Array(N); coarseSel = new Float32Array(N); }
+  for (let k = 0; k < N; k++) {
+    let s = 0; const o = k * dim;
+    for (let j = 0; j < COARSE; j++) s += q[j] * index[o + j];
+    coarse[k] = s;
+  }
+  // the CANDS-th best coarse score (quickselect on a copy), then the full score of every card at or above it
+  coarseSel.set(coarse);
+  const a = coarseSel, want = CANDS - 1;
+  let lo = 0, hi = N - 1;
+  while (lo < hi) {
+    const p = a[(lo + hi) >> 1]; let i = lo, j = hi;
+    while (i <= j) { while (a[i] > p) i++; while (a[j] < p) j--; if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+    if (want <= j) hi = j; else if (want >= i) lo = i; else break;
+  }
+  const thr = a[want];
+  for (let k = 0; k < N; k++) {
+    if (coarse[k] < thr) continue;
+    let s = 0; const o = k * dim;
+    for (let j = 0; j < dim; j++) s += q[j] * index[o + j];
+    keep(k, s);
   }
   return top;
 }
