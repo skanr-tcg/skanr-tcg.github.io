@@ -124,6 +124,20 @@ export async function askExtension(rel = REL) {
   return null;
 }
 
+/* « Site ouvert » : tant qu'une page du site est ouverte (même en arrière-plan), elle le signale à l'extension toutes
+   les 30 s. L'extension ne fait ses relèves automatiques que si ce signal a moins de 3 minutes : site fermé, plus de relève. */
+let presId = null;
+async function present() {
+  if (!window.chrome?.runtime?.sendMessage) return;
+  const ids = presId ? [presId] : [...new Set([REL?.ext, ...KNOWN_EXT].filter(Boolean))];
+  for (const id of ids) {
+    const ok = await new Promise((res) => { try { chrome.runtime.sendMessage(id, { type: "skanr-present" }, (x) => res(!chrome.runtime.lastError && !!x)); } catch { res(false); } });
+    if (ok) { presId = id; return; }
+  }
+  presId = null;   // extension rechargée ou absente : on recherche au prochain tour
+}
+export function startPresence() { present(); setInterval(present, 30000); }
+
 /* ventes de la relève absentes de la collection (autre version, tapis, accessoires…) : comptées dans le bilan,
    « hors collection », sans créer de carte. Gardées dans ce navigateur : la relève ne montre que les commandes payées
    pas encore expédiées, elles en sortiraient sinon. */
