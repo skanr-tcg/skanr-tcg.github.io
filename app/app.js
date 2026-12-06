@@ -659,7 +659,16 @@ async function readCodes(c, { textH = 0, maxLines = 8, prefer = null, match = ma
 }
 
 /* ================= camera scanning ================= */
-const video = $("video");
+let video = $("video");
+/** iOS: after a while away from the Scanner, the old video element keeps drawing the camera shrunk in the middle
+   of the screen (its size is right, only the picture is not; re-plugging the stream or resizing it does not
+   help). A brand-new element draws it full size: swap it in when coming back. */
+function freshVideo() {
+  const n = video.cloneNode(false);
+  video.replaceWith(n);
+  if (cam === video) cam = n;
+  video = n;
+}
 let cam = video; // a recorded frame (canvas) while replaying a diagnostic recording
 let stream = null, scanning = false, wantScan = false, audioCtx = null, wakeLock = null;
 let reads = [], last = null /* {sig} */, changed = true, changedHits = 0;
@@ -708,10 +717,10 @@ async function startCamera() {
     if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
     audioCtx?.resume?.();
     if (liveTrack()) {
-      // camera still open (we only left the Scanner for a moment): just resume
-      // iOS keeps the size the video had while its page was hidden (picture shrunk inside the frame until the
-      // app is reopened): plugging the stream in again rebuilds the picture at the right size
-      video.srcObject = null; video.srcObject = stream;
+      // camera still open (we only left the Scanner for a moment): just resume, in a new video element (iOS
+      // may otherwise keep drawing the picture shrunk, see freshVideo)
+      try { video.pause(); } catch {}
+      video.srcObject = null; freshVideo(); video.srcObject = stream;
       await video.play().catch(() => {});
       await waitForFrames(1500).catch(async () => { await openCamera(); });
     } else {
@@ -745,7 +754,7 @@ async function startCamera() {
 }
 async function openCamera() {
   stream?.getTracks().forEach((t) => t.stop());
-  stream = null; resetVideo();
+  stream = null; resetVideo(); freshVideo();
   // Yu-Gi-Oh (artwork scanner): 1080p reads as many codes as 4K (replay of 3 recorded phone sessions: 40 reads,
   // the same 20 codes) with 4 times fewer pixels to copy (less heat). Other games read everything by OCR: 4K.
   // 30 frames/s for a smooth preview (15 looked jerky); the reading itself slows down when nothing is in view.
@@ -1182,7 +1191,7 @@ async function scanVisualArt() {
     const frozen = rec.on ? recFreeze() : null, live = cam;
     let result;
     if (frozen) cam = frozen.c;
-    try { result = await scanner.read(cam); } finally { if (frozen && cam === frozen.c) cam = live; }
+    try { result = await scanner.read(cam); } finally { if (frozen && cam === frozen.c) cam = live instanceof HTMLVideoElement ? video : live; }
     if (frozen) recSaveVisual(frozen, result);
     if (stale()) return true;
     if (settings.debug && result.times) {
@@ -1272,7 +1281,7 @@ async function scanVisualCard() {
     const frozen = rec.on ? recFreeze() : null, live = cam;
     let result;
     if (frozen) cam = frozen.c;
-    try { result = await scanner.read(cam); } finally { if (frozen && cam === frozen.c) cam = live; }
+    try { result = await scanner.read(cam); } finally { if (frozen && cam === frozen.c) cam = live instanceof HTMLVideoElement ? video : live; }
     if (frozen) recSaveVisual(frozen, result);
     if (stale()) return true;
     // Réglages → Diagnostic: time of each step on this phone (corners, fingerprint, code reading)
