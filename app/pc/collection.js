@@ -5,7 +5,7 @@ import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb } from "./store.js";
 
-const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
+const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
 const sel = new Set(); let drawerId = null;
 const PER = 50, nat = new Intl.Collator("fr", { numeric: true });
 export const filters = F;
@@ -13,9 +13,39 @@ export const selection = () => S.items.filter((i) => sel.has(i.id));
 
 /* ================= filtres ================= */
 const inTab = (it, t) => t === "all" || (t === "sale" ? SALE.includes(it.status) : it.status === t);
+/* cartes à corriger (alertes de l'export et de l'Accueil) : la collection filtrée sur elles, avec ce qu'il faut faire */
+export const ISSUES = {
+  noid: { label: "sans identifiant Cardmarket", test: (it) => it.status !== "vendu" && !cmIdOf(it),
+    help: "Ouvre chaque carte et choisis sa <b>version</b> (rareté) dans la fiche : l'identifiant Cardmarket se remplit tout seul. Sans identifiant, Cardmarket refuse la ligne à l'import du CSV." },
+  nocond: { label: "sans état", test: (it) => it.status !== "vendu" && !it.condition, help: "Choisis l'état dans la fiche, ou sélectionne-les toutes et utilise « État… » dans la barre du bas. Sinon elles partent en NM." },
+  noprice: { label: "sans prix ni cote", test: (it) => it.status !== "vendu" && it.price == null && cote(it) == null, help: "Donne un prix dans la fiche (« Mon prix »), ou sélectionne-les et règle le prix dans le tableau." },
+};
+export function showIssue(kind, game = "") { location.hash = "#collection?" + new URLSearchParams({ issue: kind, view: "table", ...(game ? { game } : {}) }); }
+
+/* ---- l'état de la collection dans l'adresse : #collection?tab=sale&game=pk&card=… (F5, Précédent, liens entre pages) ---- */
+const LISTS = ["sets", "rar", "cond", "lang", "loc"], KEYS = ["tab", "issue", "src", "game", "q", "com", "min", "max", "sort", "view", "binderBy"];
+const DEF = { tab: "all", sort: "add", view: "table", binderBy: "set" };
+let pendingCard = null;
+/** applique les filtres de l'adresse (sans paramètres : on garde les filtres en cours) */
+export function fromQuery(qs) {
+  if (!qs) return;
+  const p = new URLSearchParams(qs);
+  Object.assign(F, { tab: "all", issue: "", src: "", game: "", q: "", com: "", min: "", max: "", page: 1 }); LISTS.forEach((k) => (F[k] = new Set()));
+  for (const [k, v] of p) { if (LISTS.includes(k)) F[k] = new Set(v.split("|")); else if (k === "page") F.page = +v || 1; else if (k === "card") pendingCard = v; else if (KEYS.includes(k)) F[k] = v; }
+  if ($("q")) $("q").value = F.q;
+}
+function syncUrl() {
+  if ($("view-collection").hidden) return;
+  const p = new URLSearchParams();
+  for (const k of KEYS) if (k === "view" || (k === "binderBy" ? F.view === "binder" : F[k] && F[k] !== (DEF[k] ?? ""))) p.set(k, F[k]);   // la vue toujours (sinon la dernière vue utilisée reviendrait)
+  LISTS.forEach((k) => F[k].size && p.set(k, [...F[k]].join("|")));
+  if (F.page > 1) p.set("page", F.page); if (drawerId) p.set("card", drawerId);
+  const h = "#collection" + (p.size ? "?" + p : "");
+  if (location.hash !== h) history.replaceState(null, "", h);
+}
 export function visible() {
   const q = F.q.trim().toLowerCase(), cq = F.com.trim().toLowerCase(), mn = parseFloat(F.min.replace(",", ".")), mx = parseFloat(F.max.replace(",", "."));
-  const r = S.items.filter((it) => (!F.game || it.game === F.game) && inTab(it, F.tab)
+  const r = S.items.filter((it) => (!F.game || it.game === F.game) && inTab(it, F.tab) && (!F.issue || ISSUES[F.issue].test(it)) && (!F.src || it.source === F.src)
     && (!q || `${it.name} ${it.extra?.nameEN || ""} ${it.extra?.nameFR || ""} ${it.code} ${it.card_key} ${it.set_name} ${it.comment}`.toLowerCase().includes(q))
     && (!cq || it.comment.toLowerCase().includes(cq))
     && (!F.sets.size || F.sets.has(it.set_name)) && (!F.rar.size || F.rar.has(it.rarity)) && (!F.cond.size || F.cond.has(it.condition || "—"))
@@ -37,14 +67,27 @@ function filtersHtml() {
 }
 
 /* ================= rendu ================= */
+/** jeux du haut (toutes les pages) : sur la collection ils filtrent, ailleurs ils y mènent */
+export function renderGames() {
+  const gs = [...new Set(S.items.map((i) => i.game))], onCol = !$("view-collection").hidden;
+  $("games").innerHTML = gs.length > 1 ? [`<button class="${onCol && !F.game ? "on" : ""}" data-g="">Tous</button>`, ...gs.map((g) => `<button class="${onCol && F.game === g ? "on" : ""}" data-g="${g}" title="${onCol ? "" : "Voir mes cartes " + esc(GAMES[g]?.name || g)}">${esc(GAMES[g]?.name || g)}</button>`)].join("") : "";
+}
 export function render() {
   if (!S.user || $("view-collection").hidden) return;
+  renderList(); syncUrl();
+  if (pendingCard && S.items.some((i) => i.id === pendingCard)) { const c = pendingCard; pendingCard = null; drawer(c); }
+}
+function renderList() {
+  const ib = $("issueBar"); ib.hidden = !F.issue && !F.src;
+  if (F.src && !F.issue) { const l = S.items.filter((it) => it.source === F.src), sess = F.src.startsWith("session:") && S.sessions.find((x) => x.id === F.src.slice(8));
+    ib.innerHTML = `<i>↳</i><div><b>${F.src.startsWith("session:") ? "Cartes de la session « " + esc(sess?.name || "supprimée") + " »" : "Cartes de l'import « " + esc(l[0]?.extra?.file || "fichier") + " »"}</b><small>${l.length} ligne${l.length > 1 ? "s" : ""} · ${l.reduce((a, i) => a + i.qty, 0)} cartes</small></div><button class="btn ghost sm" id="issueX">Voir toute la collection</button>`; }
+  if (F.issue) { const I = ISSUES[F.issue], l = S.items.filter((it) => (!F.game || it.game === F.game) && I.test(it)), k = l.length, q = l.reduce((a, i) => a + i.qty, 0);
+    ib.innerHTML = `<i>!</i><div><b>${k} ligne${k > 1 ? "s" : ""} (${q} carte${q > 1 ? "s" : ""}) ${I.label}${F.game ? " · " + esc(GAMES[F.game]?.name || F.game) : ""}</b><small>${I.help}</small></div><button class="btn ghost sm" id="issueX">Voir toute la collection</button>`; }
   const live = S.items.filter((i) => i.status !== "vendu"), n = live.reduce((s, i) => s + i.qty, 0);
   $("sCards").textContent = n.toLocaleString("fr-FR");
   const val = live.reduce((s, i) => s + (cote(i) || 0) * i.qty, 0); $("sValue").textContent = val ? eur(Math.round(val)) : "—";
   $("sSale").textContent = S.items.filter((i) => i.status === "avendre" || SALE.includes(i.status)).length;
-  const gs = [...new Set(S.items.map((i) => i.game))];
-  $("games").innerHTML = gs.length > 1 ? [`<button class="${F.game ? "" : "on"}" data-g="">Tous</button>`, ...gs.map((g) => `<button class="${F.game === g ? "on" : ""}" data-g="${g}">${esc(GAMES[g]?.name || g)}</button>`)].join("") : "";
+  renderGames();
   const cnt = (k) => S.items.filter((it) => (!F.game || it.game === F.game) && inTab(it, k)).length;
   $("tabs").innerHTML = [["all", "Tout"], ["collection", "Collection"], ["avendre", "À vendre"], ["sale", "En vente"], ["vendu", "Vendues"]].map(([k, l]) => `<button data-tab="${k}" class="${F.tab === k ? "on" : ""}">${l}<span class="c">${cnt(k)}</span></button>`).join("");
   $("comlist").innerHTML = [...new Set(S.items.map((i) => i.comment).filter(Boolean))].sort(nat.compare).map((c) => `<option value="${esc(c)}">`).join("");
@@ -278,6 +321,7 @@ function drawer(id) {
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
       </div></div>
+    ${!id0 && it.status !== "vendu" ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
     ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
       return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
     <div class="sec"><h4>Cet exemplaire</h4><div class="form2">
@@ -297,16 +341,21 @@ function drawer(id) {
       <a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent((it.code || it.card_key) + " " + (it.extra?.nameEN || it.name))}&LH_Sold=1&LH_Complete=1">eBay — ventes réussies</a>
     </div><p class="hint">Provenance : ${esc(it.source || "—")} · ajoutée le ${new Date(it.created_at).toLocaleDateString("fr-FR")}</p>
     <button class="lnk danger2" data-del>Retirer de la collection</button></div>`;
-  $("drawer").classList.add("show"); $("scrim").classList.add("show");
+  $("drawer").classList.add("show"); $("scrim").classList.add("show"); syncUrl();
 }
-function closeDrawer() { drawerId = null; $("drawer").classList.remove("show"); $("scrim").classList.remove("show"); }
+function closeDrawer() { drawerId = null; $("drawer").classList.remove("show"); $("scrim").classList.remove("show"); syncUrl(); }
 const step = (d) => { const rows = visible(), i = rows.findIndex((x) => x.id === drawerId); const n = rows[i + d]; if (n) drawer(n.id); };
 
 /* ================= événements ================= */
 export function mountCollection() {
+  $("issueBar").addEventListener("click", (e) => { if (e.target.id === "issueX") { F.issue = ""; F.src = ""; F.page = 1; render(); } });
   $("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { F.tab = b.dataset.tab; F.page = 1; render(); } };
-  $("games").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) { F.game = b.dataset.g; F.page = 1; render(); } };
-  $("q").addEventListener("input", (e) => { F.q = e.target.value; F.page = 1; render(); });
+  $("games").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) { if (away()) fresh(); F.game = b.dataset.g; F.page = 1; toCollection(); } };
+  // recherche et jeu du haut : depuis n'importe quelle page, ils mènent à la collection
+  const away = () => $("view-collection").hidden;
+  const fresh = () => { Object.assign(F, { tab: "all", issue: "", src: "", game: "", q: "", com: "", min: "", max: "" }); LISTS.forEach((k) => (F[k] = new Set())); };   // depuis une autre page : toute la collection
+  const toCollection = () => { if (away()) location.hash = "#collection"; else render(); };
+  $("q").addEventListener("input", (e) => { const v = e.target.value; if (away()) fresh(); F.q = v; F.page = 1; F.issue = ""; toCollection(); });
   $("fcom").addEventListener("input", (e) => { F.com = e.target.value; F.page = 1; render(); });
   $("sort").onchange = (e) => { F.sort = e.target.value; render(); };
   $("ftoggle").onclick = () => { F.show = !F.show; render(); };
@@ -368,5 +417,6 @@ export function mountCollection() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); }
   });
   $("list").addEventListener("pointerover", (e) => { const b = e.target.closest(".book"); if (b) hoverBook = b; });
+  document.addEventListener("pc-open", (e) => drawer(e.detail));   // fiche ouverte depuis une autre page (Accueil)
   onChange(render);
 }

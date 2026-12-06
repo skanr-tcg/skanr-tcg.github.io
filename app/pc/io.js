@@ -3,6 +3,7 @@
    Import : CSV Cardmarket / SkanR / PowerTools, aperçu, fusion ou ajout, historique annulable. */
 import { GAMES, loadGame, dataFor } from "../core/games.js";
 import { openCsvCards } from "./csvcards.js";
+import { showIssue } from "./collection.js";
 import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, DEFAULT_RULE } from "../core/csv.js";
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll } from "./store.js";
 import { visible, selection } from "./collection.js";
@@ -31,10 +32,11 @@ function renderExport() {
   const { sc, list, games, game } = exportList();
   const { lines, missing, noPrice } = buildCardmarketCsv(list, RULE);
   const sold = list.filter((i) => ["ebay", "vinted"].includes(i.status)).length, nocond = list.filter((i) => !i.condition).length;
+  const fix = (k) => ` <button class="lnk" data-issue="${k}" data-game="${game}">Voir et corriger ›</button>`;
   const checks = [
-    [missing ? "w" : "ok", missing ? `${missing} carte(s) sans identifiant Cardmarket : version à choisir dans la fiche (sinon refusées par Cardmarket)` : "Toutes les cartes ont leur identifiant Cardmarket"],
-    [noPrice ? "w" : "ok", noPrice ? `${noPrice} carte(s) sans prix ni cote : à compléter` : "Toutes les cartes ont un prix"],
-    [nocond ? "w" : "ok", nocond ? `${nocond} carte(s) sans état : exportées en NM` : "Tous les états sont renseignés"],
+    [missing ? "w" : "ok", missing ? `${missing} carte(s) sans identifiant Cardmarket : version à choisir dans la fiche (sinon refusées par Cardmarket).${fix("noid")}` : "Toutes les cartes ont leur identifiant Cardmarket"],
+    [noPrice ? "w" : "ok", noPrice ? `${noPrice} carte(s) sans prix ni cote : à compléter.${fix("noprice")}` : "Toutes les cartes ont un prix"],
+    [nocond ? "w" : "ok", nocond ? `${nocond} carte(s) sans état : exportées en NM.${fix("nocond")}` : "Tous les états sont renseignés"],
     [sold ? "w" : "ok", sold ? `${sold} carte(s) déjà en vente sur eBay / Vinted` : "Aucune carte déjà en vente ailleurs"],
   ];
   $("ioBody").innerHTML = `<div class="grid2io">
@@ -86,7 +88,7 @@ function renderImport() {
         <h4>Dépose ton fichier CSV ici</h4><p>ou <label class="lnk">choisis-le<input type="file" id="file" accept=".csv,text/csv" hidden></label> — export de stock Cardmarket, CSV de l'appli SkanR, PowerTools</p></div></div>`
       : importPreview()}
     </div><div class="side3">
-      <div class="box flat"><h3>Historique <small>annulable</small></h3>${hist.length ? hist.map((h) => `<div class="hrow"><div><b>${esc(h.file)}</b><small>${h.date} · ${h.n} lignes · ${h.cards} cartes</small></div><button class="lnk" data-undo="${esc(h.src)}">Annuler</button></div>`).join("") : '<p class="faint">Aucun import pour l\'instant.</p>'}</div>
+      <div class="box flat"><h3>Historique <small>annulable</small></h3>${hist.length ? hist.map((h) => `<div class="hrow"><div><b>${esc(h.file)}</b><small>${h.date} · ${h.n} lignes · ${h.cards} cartes</small></div><span class="hacts"><a class="lnk" href="#collection?src=${encodeURIComponent(h.src)}">Voir ›</a><button class="lnk" data-undo="${esc(h.src)}">Annuler</button></span></div>`).join("") : '<p class="faint">Aucun import pour l\'instant.</p>'}</div>
     </div></div>`;
 }
 function importPreview() {
@@ -137,7 +139,10 @@ async function doImport() {
     add.push({ ...r.row, status: st, source: id, extra: { ...r.row.extra, file: imp.file }, created_at: now });
   }
   $("imGo").disabled = true; $("imGo").textContent = "Import…";
-  try { await insertRows(add); imp = null; await loadAll(); toast(`Import terminé : ${add.length} ligne(s) ajoutée(s)${merged.length ? `, ${merged.length} quantité(s) additionnée(s)` : ""}`); }
+  try { await insertRows(add); imp = null; await loadAll();
+    // après l'import : ses cartes à corriger (sans identifiant Cardmarket : inconnues ou plusieurs versions), sinon toutes ses cartes
+    const fixN = S.items.filter((i) => i.source === id && !cmIdOf(i)).length, src = encodeURIComponent(id);
+    toast(`Import terminé : ${add.length} ligne(s) ajoutée(s)${merged.length ? `, ${merged.length} quantité(s) additionnée(s)` : ""} · ${fixN ? `<a class="lnk" href="#collection?src=${src}&issue=noid&view=table">${fixN} à corriger ›</a>` : `<a class="lnk" href="#collection?src=${src}">Voir ›</a>`}`); }
   catch (e) { toast("Import interrompu : " + esc(e.message || e)); $("imGo").disabled = false; }
 }
 function imports() {
@@ -170,6 +175,7 @@ export function mountIO() {
   });
   body.addEventListener("input", (e) => { if (e.target.id === "rPct") { RULE.pct = +e.target.value; saveRule(); clearTimeout(RULE._t); RULE._t = setTimeout(renderExport, 120); } });
   body.addEventListener("click", async (e) => {
+    const iss = e.target.closest("[data-issue]"); if (iss) { showIssue(iss.dataset.issue, iss.dataset.game); return; }
     if (e.target.id === "exGo") download();
     if (e.target.id === "exCards") showExportCards();
     if (e.target.id === "imCards") showImportCards();

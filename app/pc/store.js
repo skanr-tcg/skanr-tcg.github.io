@@ -14,7 +14,7 @@ export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const eur = (v) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-let tt; export const toast = (h) => { const t = $("toast"); t.innerHTML = h; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2800); };
+let tt; export const toast = (h, ms) => { const t = $("toast"); t.innerHTML = h; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), ms || (/<a |<button/.test(h) ? 8000 : 2800)); };   // plus long quand il y a un lien
 export const ST = { collection: "Collection", avendre: "À vendre", cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", vendu: "Vendue" };
 export const SALE = ["cm", "ebay", "vinted"];
 export const COND_N = { MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor" };
@@ -40,19 +40,52 @@ export const onChange = (f) => subs.add(f);
 export const changed = () => subs.forEach((f) => f());
 const setSync = (t) => { const e = $("syncTxt"); if (e) e.textContent = t; };
 
-export async function loadAll() {
-  setSync("Chargement…"); $("loadbar").hidden = false;
-  const all = []; let from = 0;
-  for (;;) {   // par paquets de 1000 (limite de Supabase)
-    const { data, error } = await sb.from("collection_items").select("*").eq("deleted", false).order("created_at", { ascending: false }).range(from, from + 999);
-    if (error) { toast("Collection indisponible : " + esc(error.message)); break; }
-    all.push(...data); if (data.length < 1000) break; from += 1000;
+/* copie locale de la collection (IndexedDB, ce navigateur) : le site s'affiche tout de suite,
+   puis ne relit que les lignes modifiées depuis (updated_at, suppressions douces comprises) */
+let idb;
+const db = () => idb || (idb = new Promise((res, rej) => { const r = indexedDB.open("skanr-pc", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const kv = async (mode, k, v) => { try { const d = await db(); return await new Promise((res, rej) => { const t = d.transaction("kv", mode), st = t.objectStore("kv"), q = v === undefined ? st.get(k) : st.put(v, k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return null; } };
+const PAGE = 1000;
+async function fetchAll(where) {   // toutes les lignes de collection_items qui passent le filtre, par paquets de 1000 lus en parallèle
+  const q = (cols, opt) => where(sb.from("collection_items").select(cols, opt));
+  const { count, error } = await q("id", { count: "exact", head: true });
+  if (error) throw error;
+  const n = Math.ceil((count || 0) / PAGE), out = [];
+  for (let i = 0; i < n; i += 4) {
+    const part = await Promise.all(Array.from({ length: Math.min(4, n - i) }, (_, j) => q("*").order("id").range((i + j) * PAGE, (i + j) * PAGE + PAGE - 1)));
+    for (const r of part) { if (r.error) throw r.error; out.push(...r.data); }
   }
-  S.items = all;
-  const [{ data: locs }, { data: ss }] = await Promise.all([
+  return out;
+}
+const newest = (l) => l.reduce((m, i) => (i.updated_at > m ? i.updated_at : m), "");
+let loadingP = null;
+/** full : tout relire (bouton ↻) ; sinon copie locale + changements depuis la dernière lecture. */
+export function loadAll({ full = false } = {}) { return loadingP || (loadingP = doLoad(full).finally(() => { loadingP = null; })); }
+async function doLoad(full) {
+  setSync("Chargement…"); $("loadbar").hidden = false;
+  const key = "items:" + S.user.id, cached = full ? null : await kv("readonly", key);
+  const side = Promise.all([
     sb.from("locations").select("*").eq("deleted", false).order("position"),
     sb.from("scan_sessions").select("id,name,created_at,updated_at,deleted").eq("deleted", false).order("updated_at", { ascending: false }),
   ]);
+  try {
+    if (cached?.items?.length && !S.items.length) {   // affichage immédiat depuis la copie locale
+      S.items = cached.items;
+      await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
+      changed();
+    }
+    if (cached?.at) {
+      const since = new Date(new Date(cached.at).getTime() - 5 * 60 * 1000).toISOString();   // marge : horloges des appareils
+      const delta = await fetchAll((q) => q.gte("updated_at", since));
+      const m = new Map(S.items.map((i) => [i.id, i]));
+      for (const r of delta) { if (r.deleted) m.delete(r.id); else m.set(r.id, r); }
+      S.items = [...m.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    } else {
+      S.items = (await fetchAll((q) => q.eq("deleted", false))).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    }
+    kv("readwrite", key, { items: S.items, at: newest(S.items) || cached?.at || new Date().toISOString() });
+  } catch (e) { toast("Collection indisponible : " + esc(e.message || e)); }
+  const [{ data: locs }, { data: ss }] = await side;
   S.locations = locs || []; S.sessions = ss || [];
   await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
   $("loadbar").hidden = true; setSync(`Synchronisé · ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`);

@@ -29,7 +29,7 @@ export function renderReglages() {
       <input data-f="name" value="${esc(l.name)}" aria-label="Nom">
       <select class="in2" data-f="kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}"${l.kind === k ? " selected" : ""}>${v}</option>`).join("")}</select>
       <input data-f="comment" class="mono" value="${esc(l.comment || "")}" placeholder="Préfixe (ex. CM5)" title="Commentaire Cardmarket : préfixe des pages (CM5 → CM5-01, CM5-02…)">
-      <small>${n + p} carte${n + p > 1 ? "s" : ""}${p ? ` <span class="faint">(${p} par commentaire)</span>` : ""}</small>
+      <small>${n + p ? `<a class="lnk" href="#collection?${n ? "loc=" + encodeURIComponent(l.id) : "com=" + encodeURIComponent(l.comment || "")}" title="Voir ces cartes dans la collection">${n + p} carte${n + p > 1 ? "s" : ""} ›</a>` : "0 carte"}${p ? ` <span class="faint">(${p} par commentaire)</span>` : ""}</small>
       <span class="acts">${l.kind === "classeur" ? '<button class="lnk" data-a="lbl">Étiquettes</button>' : ""}<button class="lnk del" data-a="del" title="Supprimer l'emplacement (les cartes ne bougent pas)">Supprimer</button></span></div>`; }).join("")
     : '<div class="faint" style="padding:10px 0">Aucun emplacement pour l\'instant.</div>';
   $("rgDet").hidden = !det.length;

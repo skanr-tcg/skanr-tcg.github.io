@@ -34,7 +34,7 @@
   <aside class="side">
     <div class="brand"><img src="../icons/icon-192.png" alt=""><b>Skan<span>R</span></b></div>
     <nav class="nav">
-      <a class="soon">Accueil</a>
+      <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Accueil</a>
       <a href="#collection" data-v="collection"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>Collection</a>
       <a href="#io/export" data-v="io"><svg viewBox="0 0 24 24"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Import / Export</a>
       <a class="soon">Ventes</a>
@@ -54,6 +54,9 @@
     <div class="loadbar" id="loadbar" hidden></div>
     <div class="content" id="content">
 
+      <!-- ===== Accueil ===== -->
+      <section id="view-home" hidden><div id="homeBody"></div></section>
+
       <!-- ===== Collection ===== -->
       <section id="view-collection" hidden>
         <div class="head">
@@ -67,6 +70,7 @@
         </div>
         <div class="banner" id="banner" hidden><div><b id="bTitle"></b><small>Les cartes scannées dans l'appli sont copiées ici ; les sessions restent dans l'appli.</small></div><button class="btn primary sm" id="bGo">Choisir les sessions</button></div>
         <div class="status-tabs" id="tabs"></div>
+        <div class="issuebar" id="issueBar" hidden></div>
         <div class="toolbar">
           <button class="tbtn" id="ftoggle"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Filtres <span class="badge" id="fcount" hidden>0</span></button>
           <label class="find comf" title="« CM1 » montre CM1, CM12, « CM1 classeur A »…"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="fcom" list="comlist" placeholder="Commentaire… (ex. CM1)"></label><datalist id="comlist"></datalist>
