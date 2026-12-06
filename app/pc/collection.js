@@ -59,7 +59,7 @@ export function render() {
   const vis = rows.slice((F.page - 1) * PER, F.page * PER), allOn = vis.length && vis.every((i) => sel.has(i.id));
   $("list").innerHTML = `<div class="tablewrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selAll"${allOn ? " checked" : ""} title="Tout cocher sur cette page"></th><th></th><th>Carte</th><th>Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th>Statut</th></tr></thead><tbody>
     ${vis.map((it) => { const c = cote(it);
-      return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity)}</span>` : ""}</span></td>
+      return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
       <td><div class="cname"><b data-open title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}</small></div></td>
       <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || "Non rangée")}</span>${it.comment ? `<small class="comm">Comm. « ${esc(it.comment)} »</small>` : ""}</div></td>
       <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[it.lang] || esc(it.lang)}</span></td>
@@ -82,7 +82,7 @@ function gridHtml(rows) {
   return `<div class="grid">${vis.map((it) => { const c = cote(it), p = it.price != null ? Number(it.price) : c;
     return `<div class="tile${sel.has(it.id) ? " sel" : ""}" data-id="${esc(it.id)}"><div class="im" data-open>${imgTag(it, "", true)}
       <label class="ck" onclick="event.stopPropagation()"><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></label>${it.qty > 1 ? `<span class="qb">×${it.qty}</span>` : ""}
-      <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[it.lang] || esc(it.lang)}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity)}</span>` : ""}</div>
+      <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[it.lang] || esc(it.lang)}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
       <div class="in"><b title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small>
       <div class="pr"><strong title="${it.price != null ? "Mon prix" : "Cote"}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
     <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes<div class="pager">${pageButtons(pages)}</div></div>`;
@@ -159,7 +159,7 @@ function versionPick(slot) {
     m.addEventListener("click", (e) => { const b = e.target.closest("[data-vid]"); if (b) { m.hidden = true; drawer(b.dataset.vid); } });
     document.addEventListener("pointerdown", (e) => { if (!m.hidden && !m.contains(e.target) && !e.target.closest(".slot.multi")) m.hidden = true; });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") m.hidden = true; }); }
-  m.innerHTML = `<small>Quelle version ?</small>` + its.map((it) => `<button data-vid="${esc(it.id)}"><b>${esc(it.code || it.card_key)} ${rarIcon(it.rarity)} <i>${esc(it.comment || "Sans commentaire")}</i></b><span>${condBadge(it.condition)} ${esc(LANG_SHORT[it.lang] || it.lang || "")} · ×${it.qty}${it.first_ed ? " · 1re" : ""} · ${ST[it.status]}</span></button>`).join("");
+  m.innerHTML = `<small>Quelle version ?</small>` + its.map((it) => `<button data-vid="${esc(it.id)}"><b>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)} <i>${esc(it.comment || "Sans commentaire")}</i></b><span>${condBadge(it.condition)} ${esc(LANG_SHORT[it.lang] || it.lang || "")} · ×${it.qty}${it.first_ed ? " · 1re" : ""} · ${ST[it.status]}</span></button>`).join("");
   m.hidden = false; const r = slot.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z")) || 1;
   m.style.left = Math.min(r.right / z + 6, innerWidth / z - 270) + "px"; m.style.top = Math.max(8, Math.min(r.top / z, innerHeight / z - m.offsetHeight - 8)) + "px";
 }
@@ -197,13 +197,13 @@ const pageButtons = (pages) => { if (pages <= 1) return ""; const P = F.page, se
   for (const p of [...set].sort((a, b) => a - b)) { if (p - last > 1) h += '<span class="faint">…</span>'; h += `<button data-page="${p}" class="${p === P ? "on" : ""}">${p}</button>`; last = p; } return h; };
 
 /* ---- bandeau : ranger les sessions de scan de l'appli ---- */
-const doneSessions = () => new Set(S.items.map((i) => i.source).filter((s) => s.startsWith("session:")).map((s) => s.slice(8)));
+export const doneSessions = () => new Set(S.items.map((i) => i.source).filter((s) => s.startsWith("session:")).map((s) => s.slice(8)));
 function banner() {
   const left = S.sessions.filter((s) => !doneSessions().has(s.id));
   $("banner").hidden = !left.length;
   $("bTitle").textContent = S.items.length ? `${left.length} session${left.length > 1 ? "s" : ""} de scan pas encore rangée${left.length > 1 ? "s" : ""}` : "Ta collection est vide : range tes sessions de scan";
 }
-const fromSession = (it, sid) => ({
+export const fromSession = (it, sid) => ({
   id: it.id, game: GAMES[it.game] ? it.game : "ygo", card_key: it.key || it.code || "?", code: it.code || "",
   cm_id: typeof it.cm === "number" && it.cm ? it.cm : null,
   name: (it.lang === "French" ? it.nameFR || it.nameEN : it.nameEN || it.nameFR) || "", set_name: it.set || "", rarity: it.rarity || "",
@@ -218,10 +218,11 @@ function openSessions() {
   $("sessPick").innerHTML = S.sessions.map((s) => `<label><input type="checkbox" value="${esc(s.id)}"${d.has(s.id) ? " disabled" : " checked"}><span><b>${esc(s.name || "Session sans nom")}</b><br><small>${new Date(s.updated_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</small></span>${d.has(s.id) ? '<span class="done">déjà rangée ✓</span>' : ""}</label>`).join("");
   $("mSess").classList.add("show");
 }
-async function storeSessions() {
-  const ids = [...$("sessPick").querySelectorAll("input:checked:not(:disabled)")].map((i) => i.value);
+/** Copie les cartes des sessions dans la collection (une carte déjà copiée ne l'est pas deux fois : même identifiant). */
+export async function storeSessions(ids, btn = $("sessGo")) {
+  ids = ids || [...$("sessPick").querySelectorAll("input:checked:not(:disabled)")].map((i) => i.value);
   if (!ids.length) return;
-  const btn = $("sessGo"); btn.disabled = true; btn.textContent = "Rangement…";
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Rangement…";
   let n = 0;
   try {
     for (let i = 0; i < ids.length; i += 10) {
@@ -232,7 +233,7 @@ async function storeSessions() {
     }
     $("mSess").classList.remove("show"); toast(`${n} carte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""} dans ta collection`); await loadAll();
   } catch (e) { toast("Rangement interrompu : " + esc(e.message || e)); }
-  btn.disabled = false; btn.textContent = "Ranger";
+  btn.disabled = false; btn.textContent = label;
 }
 
 /* ---- barre de sélection : actions groupées ---- */
@@ -273,12 +274,12 @@ function drawer(id) {
   const other = it.lang === "French" ? it.extra?.nameEN : it.extra?.nameFR;
   $("dBody").innerHTML = `<div class="top2">${imgTag(it, "dimg", true)}
       <div><h2>${esc(it.name || it.card_key)}</h2>${other && other !== it.name ? `<div class="en">${esc(other)}</div>` : ""}
-        <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity)}</span>` : ""}${it.first_ed ? '<span class="pill">1re édition</span>' : ""}</div>
+        <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity, it.game)}</span>` : ""}${it.first_ed ? '<span class="pill">1re édition</span>' : ""}</div>
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
       </div></div>
     ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
-      return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">${rarIcon(c.rarity)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
+      return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
     <div class="sec"><h4>Cet exemplaire</h4><div class="form2">
       <div class="fld"><label>État</label><select data-k="condition"><option value="">Aucun</option>${CONDS.map((c) => `<option${it.condition === c ? " selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="fld"><label>Langue</label><select data-k="lang">${LANGS.map((l) => `<option value="${l}"${it.lang === l ? " selected" : ""}>${LANG_SHORT[l] || l} — ${l}</option>`).join("")}</select></div>
@@ -324,7 +325,7 @@ export function mountCollection() {
     const b = e.target.closest("button[data-f]"); if (!b) return; const s = F[b.dataset.f]; s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); F.page = 1; render(); });
   $("filters").addEventListener("change", (e) => { const t = e.target; if (t.dataset.f) { const s = F[t.dataset.f]; t.checked ? s.add(t.dataset.v) : s.delete(t.dataset.v); F.page = 1; render(); } });
   $("filters").addEventListener("input", (e) => { if (e.target.id === "fmin" || e.target.id === "fmax") { F[e.target.id === "fmin" ? "min" : "max"] = e.target.value; F.page = 1; clearTimeout(F._t); F._t = setTimeout(render, 300); } });
-  $("bGo").onclick = openSessions; $("sessGo").onclick = storeSessions;
+  $("bGo").onclick = openSessions; $("sessGo").onclick = () => storeSessions();
   $("list").addEventListener("click", (e) => {
     const pg = e.target.closest("[data-page]"); if (pg) { F.page = +pg.dataset.page; render(); $("content").scrollTo({ top: 0 }); return; }
     if (e.target.id === "selFilter") { visible().forEach((i) => sel.add(i.id)); render(); return; }

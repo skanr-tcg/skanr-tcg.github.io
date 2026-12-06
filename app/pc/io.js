@@ -54,7 +54,7 @@ function renderExport() {
       <div class="box flat"><h3>Aperçu <small>${list.length ? `15 premières lignes sur ${list.length}` : ""}</small></h3>
         ${list.length ? `<div class="tablewrap" style="border-top:0"><table><thead><tr><th></th><th>Carte</th><th>État</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Exporté à</th></tr></thead><tbody>
         ${list.slice(0, 15).map((it) => { const p = priceFor(it, RULE);
-          return `<tr><td>${imgTag(it)}</td><td><div class="cname"><b>${esc(it.name)}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity)}${cmIdOf(it) ? "" : ' <span class="warnid">sans identifiant</span>'}</small></div></td><td>${condBadge(it.condition)}</td><td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r"><b class="newp">${eur(p.price)}</b><br><span class="src-tag">${p.src}</span></td></tr>`; }).join("")}
+          return `<tr><td>${imgTag(it)}</td><td><div class="cname"><b>${esc(it.name)}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${cmIdOf(it) ? "" : ' <span class="warnid">sans identifiant</span>'}</small></div></td><td>${condBadge(it.condition)}</td><td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r"><b class="newp">${eur(p.price)}</b><br><span class="src-tag">${p.src}</span></td></tr>`; }).join("")}
         </tbody></table></div>` : '<p class="faint">Aucune carte dans ce choix.</p>'}
       </div>
     </div>
@@ -100,7 +100,7 @@ function importPreview() {
       <div class="fld"><label>Si la carte est déjà dans ma collection <span>${dup} ligne(s)</span></label><select id="imMode"><option value="merge">Additionner les quantités</option><option value="add">Ajouter à part</option></select></div>
     </div>
     <div class="tablewrap" style="border-top:0;max-height:380px;overflow:auto"><table><thead><tr><th>Ligne</th><th>Carte</th><th>Code</th><th>État</th><th class="r">Qté</th><th class="r">Prix</th><th></th></tr></thead><tbody>
-      ${rows.slice(0, 60).map((r) => `<tr><td class="faint">${r.line}</td><td><b>${esc(r.row.name)}</b> ${rarIcon(r.row.rarity)}</td><td class="mono">${esc(r.row.code || r.row.card_key)}</td><td>${condBadge(r.row.condition)}</td><td class="r">${r.row.qty}</td><td class="r">${eur(r.row.price)}</td><td>${r.known ? "" : '<span class="warnid">inconnue</span>'}${match(r.row) ? ' <span class="dupt">déjà là</span>' : ""}</td></tr>`).join("")}
+      ${rows.slice(0, 60).map((r) => `<tr><td class="faint">${r.line}</td><td><b>${esc(r.row.name)}</b> ${rarIcon(r.row.rarity, r.row.game)}</td><td class="mono">${esc(r.row.code || r.row.card_key)}</td><td>${condBadge(r.row.condition)}</td><td class="r">${r.row.qty}</td><td class="r">${eur(r.row.price)}</td><td>${r.known ? "" : '<span class="warnid">inconnue</span>'}${match(r.row) ? ' <span class="dupt">déjà là</span>' : ""}</td></tr>`).join("")}
     </tbody></table></div>${rows.length > 60 ? `<p class="faint">… et ${rows.length - 60} autres lignes</p>` : ""}
     ${bad.length ? `<details style="margin-top:8px"><summary class="faint">${bad.length} ligne(s) mise(s) de côté</summary>${bad.slice(0, 30).map((b) => `<div class="faint" style="font-size:12px">ligne ${b.line} : ${esc(b.why)} — ${esc(b.raw)}</div>`).join("")}</details>` : ""}
     <div class="ctl2"><button class="btn ghost" id="imCancel">Changer de fichier</button><button class="btn primary" id="imGo">Importer ${rows.length} lignes</button></div></div>`;

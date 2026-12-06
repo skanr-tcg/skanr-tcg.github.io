@@ -40,7 +40,7 @@
       <a class="soon">Ventes</a>
       <a class="soon">Photos</a>
       <a class="soon">Listes</a>
-      <a class="soon">Sessions de scan</a>
+      <a href="#sessions" data-v="sessions"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 6h4M9 11h6M9 15h6"/></svg>Sessions de scan</a>
       <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Réglages</a>
     </nav>
     <div class="side-foot"><span id="syncTxt">Connexion…</span> · <button class="lnk" id="reload" title="Recharger les données">↻</button></div>
@@ -82,6 +82,12 @@
         <div class="head"><h1>Import / Export</h1></div>
         <div class="status-tabs" id="ioTabs"><button data-sub="export">Exporter</button><button data-sub="import">Importer</button></div>
         <div id="ioBody"></div>
+      </section>
+
+      <!-- ===== Sessions de scan ===== -->
+      <section id="view-sessions" hidden>
+        <div class="head"><h1>Sessions de scan</h1><small class="faint" style="margin-left:auto">Les sessions de l'appli, suivies en direct pendant que tu scannes</small></div>
+        <div class="lay"><div class="slist" id="sesList"></div><div id="sesDet"></div></div>
       </section>
 
       <!-- ===== Réglages ===== -->

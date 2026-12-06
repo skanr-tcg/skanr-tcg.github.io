@@ -4,6 +4,7 @@ import { sb, $, S, loadAll, toast, esc } from "./store.js";
 import { mountCollection, render as renderCollection } from "./collection.js";
 import { mountIO, openIO } from "./io.js";
 import { mountReglages, renderReglages } from "./reglages.js";
+import { mountSessions, renderSessions } from "./sessions.js";
 
 /* icônes de rareté des maquettes (dépôt privé, local seulement) : la page se redessine quand elles arrivent */
 const rs = document.createElement("script"); rs.src = "../web/maquette-raretes.js"; rs.onload = () => route(); document.head.append(rs);
@@ -12,11 +13,11 @@ const rs = document.createElement("script"); rs.src = "../web/maquette-raretes.j
 function route() {
   if (!S.user) return;
   const h = location.hash.slice(1) || "collection", [page, ...rest] = h.split("/");
-  const v = ["io", "reglages"].includes(page) ? page : "collection";
-  for (const x of ["collection", "io", "reglages"]) $("view-" + x).hidden = v !== x;
+  const v = ["io", "reglages", "sessions"].includes(page) ? page : "collection";
+  for (const x of ["collection", "io", "reglages", "sessions"]) $("view-" + x).hidden = v !== x;
   document.querySelectorAll(".nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
-  document.title = "SkanR — " + { io: "Import / Export", reglages: "Réglages", collection: "Ma collection" }[v];
-  if (v === "io") openIO(rest.join("/")); else if (v === "reglages") renderReglages(); else renderCollection();
+  document.title = "SkanR — " + { io: "Import / Export", reglages: "Réglages", sessions: "Sessions de scan", collection: "Ma collection" }[v];
+  if (v === "io") openIO(rest.join("/")); else if (v === "reglages") renderReglages(); else if (v === "sessions") renderSessions(); else renderCollection();
   const c = $("content"); c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
 }
 addEventListener("hashchange", route);
@@ -29,7 +30,7 @@ async function start() {
   $("login").hidden = !!S.user; $("app").hidden = !S.user;
   if (!S.user) return;
   $("who").textContent = S.user.email || "";
-  if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); }
+  if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); }
   route(); await loadAll(); route();
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !S.user) start(); if (ev === "SIGNED_OUT") { S.user = null; S.items = []; start(); } });

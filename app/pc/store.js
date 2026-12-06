@@ -22,8 +22,16 @@ export const condBadge = (k) => k ? `<span class="cmc cmc-${k}" title="${COND_N[
 
 /* icônes de rareté : celles des maquettes (dépôt privé, présent seulement en local), sinon le nom en texte */
 const RAR_KEY = { "Common": "C", "Short Print": "C", "Reprint": "C", "Rare": "R", "Super Rare": "SR", "Ultra Rare": "UR", "Secret Rare": "SE", "Prismatic Secret Rare": "SE", "Gold Rare": "GR", "Mosaic Rare": "MR", "Collector's Rare": "Collectors Rare" };
-export const rarIcon = (r) => { if (!r) return ""; const k = /Parallel Rare/.test(r) ? "Parallel Rare" : (RAR_KEY[r] || r), d = (window.RARETES || {})[k];
-  return d ? `<svg class="rari" viewBox="0 0 16 16" role="img" aria-label="${esc(r)}"><title>${esc(r)}</title>${d.map(([f, p]) => `<path fill="${f}" d="${p}"/>`).join("")}</svg>` : `<small class="rartxt">${esc(r)}</small>`; };
+/* Magic : icônes à part (« mg: »), noms anglais ou français de la base */
+const MG_KEY = { Common: "Common", Commune: "Common", Uncommon: "Uncommon", "Peu commune": "Uncommon", Rare: "Rare", Mythic: "Mythic", Mythique: "Mythic",
+  Special: "Special", "Spéciale": "Special", Land: "Land", Terrain: "Land", "Basic Land": "Land", Token: "Token", Jeton: "Token",
+  "Time Shifted": "Time Shifted", Timeshifted: "Time Shifted", Masterpiece: "Masterpiece" };
+const MG_ONLY = new Set(["Commune", "Peu commune", "Mythique", "Mythic", "Spéciale", "Uncommon", "Land", "Terrain", "Token", "Jeton", "Time Shifted", "Timeshifted", "Masterpiece"]);
+export const rarIcon = (r, g) => { if (!r) return ""; const mg = (g === "mg" || (!g && MG_ONLY.has(r))) && MG_KEY[r];
+  const k = mg ? "mg:" + mg : /Parallel Rare/.test(r) ? "Parallel Rare" : (RAR_KEY[r] || r), d = (window.RARETES || {})[k];
+  return d ? `<svg class="rari" viewBox="0 0 16 16" role="img" aria-label="${esc(r)}"><title>${esc(r)}</title>${d.map(([f, p]) => `<path fill="${f}" d="${p}"/>`).join("")}</svg>` : `<small class="rartxt" title="${esc(r)}">${esc(rarShort(r))}</small>`; };
+/* rareté sans icône Cardmarket (Magic, Pokémon, One Piece…) : initiales, le nom complet au survol */
+const rarShort = (r) => /^[A-Z0-9]{1,4}$/.test(r) ? r : r.split(/[\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase()).join("").slice(0, 3);
 
 /* ---------- état partagé ---------- */
 export const S = { user: null, items: [], locations: [], sessions: [] };
