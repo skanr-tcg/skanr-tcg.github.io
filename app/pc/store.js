@@ -59,6 +59,8 @@ async function fetchAll(where) {   // toutes les lignes de collection_items qui 
 }
 const newest = (l) => l.reduce((m, i) => (i.updated_at > m ? i.updated_at : m), "");
 let loadingP = null;
+/** vrai pendant un chargement (les lignes affichées peuvent encore être celles de la copie locale) */
+export const isLoading = () => !!loadingP;
 /** full : tout relire (bouton ↻) ; sinon copie locale + changements depuis la dernière lecture. */
 export function loadAll({ full = false } = {}) { return loadingP || (loadingP = doLoad(full).finally(() => { loadingP = null; })); }
 async function doLoad(full) {

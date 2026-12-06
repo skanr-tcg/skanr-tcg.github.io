@@ -1,10 +1,11 @@
 /* SkanR sur ordinateur — Accueil : valeur de la collection (et son évolution, notée à chaque visite),
    par jeu, ce qu'il reste à faire, cotes du jour de tes cartes (moyenne d'hier contre moyenne 7 jours),
    statuts de vente et activité récente. Tout vient des données déjà chargées (store.js). */
-import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES } from "./store.js";
+import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES, toast } from "./store.js";
 import { priceRow, onCardmarket } from "../core/games.js";
 import { cmIdOf } from "../core/csv.js";
-import { doneSessions, showIssue } from "./collection.js";
+import { doneSessions, showIssue, openSessions, ISSUES } from "./collection.js";
+import { fetchReleve, analyse, askExtension, autoApply, PAID_URL } from "./releve.js";
 
 const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", mg: "magic.svg" };
 let moveTab = "up";
@@ -35,6 +36,39 @@ function movers(items) {
 const mvRow = (m) => `<div class="mv" data-open-id="${esc(m.it.id)}">${imgTag(m.it, "")}<div class="nm"><b title="${esc(m.it.name)}">${esc(m.it.name)}</b><small>${esc(m.it.code || m.it.card_key)} ${rarIcon(m.it.rarity, m.it.game)}</small></div>
   <div class="ch"><b>${eur(m.avg1)}</b><span class="${m.pct > 0 ? "up" : "dn"}">${m.pct > 0 ? "▲ +" : "▼ "}${Math.round(m.pct)} %</span></div></div>`;
 
+/* ---- actions rapides : ce qu'on fait le plus souvent, en un clic depuis l'Accueil ---- */
+let shipN = null, relBusy = false;
+const ICONS = {
+  rel: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>', ship: '<path d="M3 7h13v10H3z"/><path d="M16 10h4l1 3v4h-5"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
+  stock: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>', sess: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 6h4M9 11h6M9 15h6"/>',
+  fix: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', imp: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>' };
+function quick(sessLeft) {
+  const fix = S.items.filter((i) => ISSUES.noid.test(i)).length;
+  const b = (k, label, sub, n, attrs) => `<${attrs.href ? "a" : "button"} class="qa${n ? " hot" : ""}" ${attrs.href ? `href="${attrs.href}"` : ""} ${attrs.data || ""}${attrs.dis ? " disabled" : ""}>
+      <svg viewBox="0 0 24 24">${ICONS[k]}</svg><span><b>${label}${n != null ? ` <em>${n}</em>` : ""}</b><small>${sub}</small></span></${attrs.href ? "a" : "button"}>`;
+  return `<div class="box qbox"><h3>Actions rapides</h3><div class="qgrid">
+    ${b("rel", relBusy ? "Relève en cours…" : "Relever maintenant", "ouvre Cardmarket : l'extension relève tes commandes payées", null, { data: 'data-qa="rel"', dis: relBusy })}
+    ${b("ship", "À expédier", shipN == null ? "lecture de la relève…" : shipN ? "commandes payées, avec l'emplacement des cartes" : "aucune commande en attente", shipN || null, { href: "#ventes" })}
+    ${b("stock", "Mettre à jour mon stock", "export de stock Cardmarket : il fait foi", null, { href: "#io/import?mode=stock" })}
+    ${b("sess", "Ranger les sessions", sessLeft ? "scannées sur le téléphone, pas encore dans la collection" : "tout est rangé", sessLeft || null, { data: sessLeft ? 'data-qa="sess"' : "", dis: !sessLeft })}
+    ${b("fix", "Corriger", fix ? "cartes sans identifiant Cardmarket" : "rien à corriger", fix || null, fix ? { href: "#collection?issue=noid&view=table" } : { dis: true })}
+    ${b("imp", "Importer un CSV", "dans la collection, sans toucher au stock Cardmarket", null, { href: "#io/import" })}
+  </div></div>`;
+}
+/* nombre de commandes à expédier, d'après la dernière relève (programme local) */
+async function loadShipCount(force) {
+  const rel = await fetchReleve(force); const n = rel?.at ? analyse(rel).orders.size : 0;
+  if (n !== shipN) { shipN = n; if (!$("view-home").hidden) renderHome(); }
+}
+async function relever() {
+  relBusy = true; renderHome();
+  const r = await askExtension().catch(() => null);
+  relBusy = false;
+  if (!r || r.ouvrir) { toast(r?.ouvrir ? "La relève se fait depuis Cardmarket : la page des ventes payées s'ouvre, reviens ici ensuite" : "Extension BetterCardMarket injoignable depuis le site : Cardmarket s'ouvre pour faire la relève"); window.open(PAID_URL + "#skanr-releve", "_blank", "noopener"); renderHome(); return; }
+  toast(r.ok ? `Relève : ${esc(r.message)}` : `Relève arrêtée : ${esc(r.message)}`);
+  await new Promise((x) => setTimeout(x, 600)); await autoApply(true); shipN = null; await loadShipCount(true);
+}
+
 export function renderHome() {
   const items = S.items.filter((i) => i.status !== "vendu"), cards = items.reduce((a, i) => a + i.qty, 0);
   const val = (l) => l.reduce((a, i) => a + (cote(i) ?? 0) * i.qty, 0), total = val(items);
@@ -57,7 +91,8 @@ export function renderHome() {
   const name = (S.user?.email || "").split("@")[0];
   $("homeBody").innerHTML = `
     <div class="head"><div><h1>Tableau de bord</h1><div class="hello">Bonjour ${esc(name)} · ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div></div>
-      <div class="acts" style="margin-left:auto;display:flex;gap:4px"><a class="btn primary" href="#sessions" style="text-decoration:none">Sessions de scan</a><a class="btn ghost" href="#io/import" style="text-decoration:none">Importer</a><a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
+      <div class="acts" style="margin-left:auto;display:flex;gap:4px"><a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
+    ${quick(left.length)}
     <div class="g3">
       <div class="box hot"><h3>Valeur de mes collections <small>tous les jeux · cote Cardmarket du jour</small></h3>
         <div class="hero"><span class="v">${eur(total)}</span>${prev != null ? `<span class="d ${total >= prev ? "" : "dn"}">${total >= prev ? "▲ +" : "▼ "}${eur(Math.abs(total - prev))}<small>depuis le ${new Date(pts[pts.length - 2][0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>` : ""}<span class="faint" style="margin-left:auto;font-size:13px">${cards.toLocaleString("fr-FR")} cartes · ${items.length.toLocaleString("fr-FR")} lignes</span></div>
@@ -80,9 +115,13 @@ export function renderHome() {
 
 export function mountHome() {
   $("homeBody").addEventListener("click", (e) => {
+    const q = e.target.closest("[data-qa]"); if (q) { if (q.dataset.qa === "rel") relever(); if (q.dataset.qa === "sess") openSessions(); return; }
     const is = e.target.closest("[data-issue]"); if (is) { e.preventDefault(); showIssue(is.dataset.issue); return; }
     const t = e.target.closest("[data-mv]"); if (t) { moveTab = t.dataset.mv; renderHome(); return; }
     const s = e.target.closest("[data-st]"); if (s) { location.hash = "#collection?tab=" + (["cm", "ebay", "vinted"].includes(s.dataset.st) ? "sale" : s.dataset.st); return; }
     const o = e.target.closest("[data-open-id]"); if (o) { location.hash = "#collection"; setTimeout(() => document.dispatchEvent(new CustomEvent("pc-open", { detail: o.dataset.openId })), 50); }
   });
 }
+
+/** à l'ouverture de l'Accueil : la page, puis le nombre de commandes à expédier */
+export function openHome() { renderHome(); loadShipCount(); }

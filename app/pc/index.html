@@ -37,7 +37,7 @@
       <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Accueil</a>
       <a href="#collection" data-v="collection"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>Collection</a>
       <a href="#io/export" data-v="io"><svg viewBox="0 0 24 24"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Import / Export</a>
-      <a class="soon">Ventes</a>
+      <a href="#ventes" data-v="ventes"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Ventes</a>
       <a class="soon">Photos</a>
       <a class="soon">Listes</a>
       <a href="#sessions" data-v="sessions"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 6h4M9 11h6M9 15h6"/></svg>Sessions de scan</a>
@@ -86,6 +86,13 @@
         <div class="head"><h1>Import / Export</h1></div>
         <div class="status-tabs" id="ioTabs"><button data-sub="export">Exporter</button><button data-sub="import">Importer</button></div>
         <div id="ioBody"></div>
+      </section>
+
+      <!-- ===== Ventes ===== -->
+      <section id="view-ventes" hidden>
+        <div class="head"><h1>Ventes</h1><small class="faint" style="margin-left:auto">Publication d'annonces eBay / Vinted : bientôt (compte développeur eBay)</small></div>
+        <div class="status-tabs" id="vTabs"><button data-t="ship">À expédier</button><button data-t="sale">En vente</button><button data-t="bilan">Vendues &amp; bilan</button></div>
+        <div id="vBody"></div>
       </section>
 
       <!-- ===== Sessions de scan ===== -->
@@ -147,6 +154,7 @@
   <div class="sess-pick" id="sessPick"></div>
   <div class="mfoot"><button class="btn ghost" data-close>Annuler</button><button class="btn primary" id="sessGo">Ranger</button></div>
 </div></div>
+<div class="modal" id="mSell"><div class="mbox"></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="../vendor/supabase/supabase.js"></script>

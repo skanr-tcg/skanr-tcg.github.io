@@ -256,7 +256,7 @@ export const fromSession = (it, sid) => ({
   source: "session:" + sid, extra: { card: it.card ?? null, nameEN: it.nameEN || "", nameFR: it.nameFR || "", cm: Array.isArray(it.cm) ? it.cm : undefined, sealed: it.sealed || undefined },
   created_at: new Date(it.createdAt || Date.now()).toISOString(),
 });
-function openSessions() {
+export function openSessions() {
   const d = doneSessions();
   $("sessPick").innerHTML = S.sessions.map((s) => `<label><input type="checkbox" value="${esc(s.id)}"${d.has(s.id) ? " disabled" : " checked"}><span><b>${esc(s.name || "Session sans nom")}</b><br><small>${new Date(s.updated_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</small></span>${d.has(s.id) ? '<span class="done">déjà rangée ✓</span>' : ""}</label>`).join("");
   $("mSess").classList.add("show");
