@@ -503,3 +503,88 @@ img.pfl{height:18px;width:auto;border-radius:4px}
 .qa b em{font-style:normal;background:var(--o);color:var(--cyan-ink);padding:0 6px;margin-left:4px;font-size:12px}
 .qa small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px;line-height:1.3}
 @media (max-width:1400px){.qgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* préparation des commandes */
+.pprog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.pprog b{color:var(--ink);font:800 16px var(--ft);font-style:italic}
+.pbar{display:inline-block;width:140px;height:8px;background:var(--bg);transform:skewX(-15deg)}.pbar i{display:block;height:100%;background:var(--ok)}
+tr.pick{cursor:pointer}tr.pick:hover td{background:#ffffff06}
+tr.pick.on td{opacity:.45}tr.pick.on td.ck{opacity:1}tr.pick.on b{text-decoration:line-through}
+tr.pick td.ck{width:34px}tr.pick td.ck input{accent-color:var(--ok);width:18px;height:18px;pointer-events:none}
+tr.pick td.pim{width:44px}tr.pick td.pim img,tr.pick td.pim .thumb{width:34px;height:49px;object-fit:cover;display:block;background:var(--bg)}
+tr.pick td.loc{color:var(--o);font-weight:700;width:120px}
+tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
+.cde{background:var(--surface-3);padding:2px 7px;font:800 12px var(--ft);font-style:italic;white-space:nowrap}
+.order.full{border-left-color:var(--ok)}
+/* À expédier : liste de préparation, disposition de la page Commandes du Comptoir */
+.picks{background:var(--surface);border:1px solid var(--line)}
+.picks .binder{padding:5px 12px;font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);border-top:1px solid var(--line)}
+.picks .pick{display:grid;grid-template-columns:16px 46px 36px 96px 112px minmax(0,1fr) 110px 60px;gap:10px;align-items:center;padding:4px 12px;border-top:1px solid var(--line);cursor:pointer;font-size:12.5px}
+.picks .pick:hover{background:#ffffff06}
+.picks .pick input{width:15px;height:15px;accent-color:var(--ok);margin:0}
+.picks .cols-head{cursor:default;padding:7px 12px;font:700 11px var(--ft);font-style:italic;text-transform:uppercase;color:var(--faint);letter-spacing:.04em;border-top:0}
+.picks .cols-head:hover{background:none}
+.picks .mini{position:relative;width:46px;height:67px;background:var(--bg);overflow:hidden;cursor:zoom-in}
+.picks .mini img{width:100%;height:100%;object-fit:cover;display:block}
+.picks .mini .qty{position:absolute;right:0;bottom:0;padding:3px 5px;font:800 12px/1 var(--f);color:#fff;background:#0d0e10;border:1px solid #fff;border-radius:4px 0 0 0}
+.picks .mini .qty.many{font-size:13px;background:#ffd43b;color:#1a1400;border-color:#1a1400}
+.picks .cdeN{display:grid;place-items:center;height:30px;background:var(--surface-3);font:800 15px var(--ft);font-style:italic}
+.picks .loc{font-weight:700;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.picks .tags{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.picks .tags .rari{width:20px;height:20px;margin:0;flex:none}
+.picks .tags .rartxt{font-size:10px;font-weight:800;background:var(--surface-3);padding:1px 4px}
+.picks .tags .cmc{font-size:10px;padding:1px 4px}
+.picks .tags em{font-style:normal;font-size:10px;font-weight:700;padding:1px 4px;background:var(--surface-3);color:var(--ink)}
+.picks svg.flag{width:19px;height:13px;flex:none;box-shadow:0 0 0 1px #ffffff30}
+.picks .card{min-width:0}.picks .card b{display:block;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis}
+.picks .card i{display:block;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picks .card em.new{font-style:normal;font-size:9.5px;font-weight:800;padding:0 5px;margin-left:6px;background:var(--o);color:var(--cyan-ink);vertical-align:2px}
+.picks .card em.new.soft{background:var(--surface-3);color:var(--muted)}.picks .card em.new.warn{background:var(--warn);color:#1a1000}
+.picks .ext{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.picks .ext b{color:var(--ink)}
+.picks .r{text-align:right;white-space:nowrap;font-weight:650}
+.picks .pick.done .mini{filter:grayscale(1) brightness(.7)}
+.picks .pick.done .card b,.picks .pick.done .loc{text-decoration:line-through;color:var(--faint)}
+.zoom-card{position:fixed;z-index:60;width:220px;box-shadow:0 8px 28px #000c;pointer-events:none}
+.zoom-card[hidden]{display:none}
+/* À expédier : la trame graphique du site (Mâchoire) sur la disposition du Comptoir */
+.picks{border:0;border-top:3px solid var(--o);background:var(--surface)}
+.picks .cols-head{background:#0c0f16;border-bottom:2px solid var(--line);color:var(--muted);font:700 11px var(--ft);font-style:italic;letter-spacing:.07em;padding:9px 12px}
+.picks .binder{position:relative;padding:7px 12px 7px 20px;background:#0c0f16;border-top:1px solid #151922;color:var(--ink);font:800 12.5px var(--ft);font-style:italic;text-transform:uppercase;letter-spacing:.04em}
+.picks .binder::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--o);-webkit-mask:var(--zz-left);mask:var(--zz-left)}
+.picks .pick{position:relative;border-top:0;border-bottom:1px solid #151922;padding:5px 12px;font-size:13px}
+.picks .pick:hover{background:#12161f}
+.picks .pick input{width:16px;height:16px;accent-color:var(--o)}
+.picks .mini{background:var(--bg)}
+.picks .mini .qty{border-radius:0;border:0;background:rgba(6,10,18,.88);color:var(--ink);font:800 11.5px/1 var(--ft);font-style:italic;padding:3px 5px}
+.picks .mini .qty.many{background:var(--o);color:var(--cyan-ink);font-size:13px;border:0}
+.picks .cdeN{height:28px;background:var(--surface-3);color:var(--ink);font:800 15px var(--ft);font-style:italic;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+.picks .loc{font:700 13.5px Consolas,monospace;color:var(--o)}
+.picks .tags em{background:transparent;border:1.5px solid var(--line-2);color:var(--muted);font:800 10px var(--ft);font-style:italic;padding:0 4px}
+.picks .tags em[title="1re édition"]{color:var(--warn);border-color:var(--warn-soft)}
+.picks svg.flag{box-shadow:none;outline:1px solid #ffffff26}
+.picks .card b{font-weight:700}
+.picks .card i{font-style:italic;color:var(--faint)}
+.picks .card em.new{border-radius:0;font:800 9.5px var(--ft);font-style:italic;text-transform:uppercase;letter-spacing:.03em;padding:1px 5px}
+.picks .card em.new.soft{background:transparent;border:1.5px solid var(--line-2);color:var(--muted)}
+.picks .card em.new.warn{background:transparent;border:1.5px solid var(--warn-soft);color:var(--warn)}
+.picks .ext{font-size:12px}.picks .ext b{font-family:Consolas,monospace;font-weight:700;color:var(--ink)}
+.picks .r{font:800 14px var(--ft);font-style:italic;color:var(--price)}
+.picks .pick.done{background:transparent}
+.picks .pick.done::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--ok);-webkit-mask:var(--zz-left);mask:var(--zz-left)}
+.picks .pick.done .mini{filter:grayscale(1) brightness(.55)}
+.picks .pick.done .card b,.picks .pick.done .loc,.picks .pick.done .r{text-decoration:line-through;color:var(--faint)}
+.pprog b{font:800 18px var(--ft);font-style:italic}
+.pbar{height:7px;transform:none;background:var(--surface-3);-webkit-mask:none}.pbar i{background:var(--o)}
+.zoom-card{border:0;outline:3px solid var(--o);outline-offset:0}
+.picks .cols-head{letter-spacing:.02em;font-size:10.5px}
+.picks .cols-head>span{overflow:hidden;white-space:nowrap}
+.picks .cols-head .r{font:inherit;color:inherit}
+.picks .binder{padding-left:12px}.picks .binder::before{content:none}
+/* onglets : les dents seules, sans bande continue dessous (hauteur ≤ moitié de l'écart entre deux dents) */
+.status-tabs button.on::after{height:5px}
+
+/* bilan Cardmarket (frais, port, pays) */
+.cmb{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
+.cmb div{background:var(--bg);padding:8px 10px}.cmb .wide{grid-column:1/3}
+.cmb small{display:block;font:700 10.5px var(--ft);font-style:italic;text-transform:uppercase;color:var(--faint)}
+.cmb b{font:800 17px var(--ft);font-style:italic}.cmb b.neg{color:#ff8fa3}.cmb b.pos{color:var(--ok)}
+.sub4{margin:12px 0 4px;font:800 12px var(--ft);font-style:italic;text-transform:uppercase;color:var(--muted)}

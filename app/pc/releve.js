@@ -32,9 +32,10 @@ function lines(rel) {
     for (const r of readCsv(text)) {
       if (r[1] === "Product ID") { ok = r[12] === "Order ID"; game = sectionGame(r[0]); continue; }
       if (!ok || r.length < 13 || !(+r[2] > 0)) continue;
-      const [, pid, qty, name, loc, set, price, comment, cond, rarity, cn, lang, orderId] = r;
+      const [pos, pid, qty, name, loc, set, price, comment, cond, rarity, cn, lang, orderId] = r;   // pos : place de la commande dans l'onglet « Payées »
       const k = `${orderId}#${pid}`; seen[k] = (seen[k] || 0) + 1;
-      out.push({ key: `${k}#${seen[k]}`, orderId, game, pid: +pid, qty: +qty, name: loc || name, set, price: parseFloat(String(price).replace(",", ".")) || null,
+      const clean = (x) => String(x || "").replace(/\s*\(V\.\d+[^)]*\)\s*$/, "").trim();
+      out.push({ key: `${k}#${seen[k]}`, orderId, pos: +pos || 0, game, pid: +pid, qty: +qty, name: clean(name) || clean(loc), nameOther: clean(loc), version: (String(name).match(/\((V\.\d+)[^)]*\)/) || [])[1] || "", cn: cn === "-" ? "" : cn, set, price: parseFloat(String(price).replace(",", ".")) || null,
         comment: (comment || "").trim(), cond: cond === "Sealed" ? null : cond, lang: LANG[lang] || lang, rarity, first: r[14] === "true" });
     }
   }

@@ -156,6 +156,8 @@ export const cote = (it) => cmPrice(it.cm_id || it.extra?.cm || version(it)?.cm)
 /* carte à montrer (image, nom) : même règle que l'appli, partagée dans core/cardpick.js */
 export const cardOf = (it) => pickCard(dataFor(it.game), { key: it.card_key, card: it.extra?.card, cm: it.cm_id || it.extra?.cm, nameEN: it.extra?.nameEN, nameFR: it.extra?.nameFR, name: it.name, rarity: it.rarity });
 export const img = (it) => { const c = cardOf(it); return c != null ? cardImage(it.game, c) : ""; };
+/** image en grand (aperçu au survol, fiche) : pleine définition pour Yu-Gi-Oh, la même ailleurs */
+export const imgHd = (it) => { const c = cardOf(it); return c != null ? cardImage(it.game, c, true) : ""; };
 export const imgTag = (it, cls = "thumb", hd = false) => { const c = cardOf(it), u = c != null ? cardImage(it.game, c, hd) : "", a = c != null ? (hd && it.game === "ygo" ? cardImage(it.game, c) : cardImageAlt(it.game, c)) : "";
   return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.style.visibility='hidden'">` : `<span class="${cls}"></span>`; };
 export const locName = (id) => S.locations.find((l) => l.id === id)?.name || "";

@@ -2,9 +2,10 @@
    l'anti-double vente (même carte en vente à plusieurs endroits), la vente notée à la main (prix, date, plateforme),
    et le bilan (chiffre, cartes vendues, marge quand le prix d'achat est connu, par plateforme, par mois).
    La publication d'annonces eBay / Vinted viendra avec le compte développeur eBay (voir le rapport du projet). */
-import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, cote, patch, insertRows, changed, GAMES } from "./store.js";
+import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
 import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection } from "./releve.js";
+import { parseComment, isBinder, binderStats } from "./binders.js";
 
 const PF = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", avendre: "À vendre" };
 const LOGO = { cm: "pf-cardmarket.png", ebay: "pf-ebay.png", vinted: "pf-vinted.png" };
@@ -43,7 +44,27 @@ function saleTab() {
 
 /* ---- bilan ---- */
 const START = { week: () => Date.now() - 7 * 864e5, month: () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), q: () => Date.now() - 92 * 864e5, year: () => new Date(new Date().getFullYear(), 0, 1).getTime(), all: () => 0 };
-const soldAt = (i) => new Date(i.sold_at || i.updated_at).getTime();
+/* bilan Cardmarket de l'extension (transactions + détail des commandes), via son programme local, sans les pseudos */
+let BIL = null, BILt = 0, BILload = null;
+function loadBilan(force) {
+  if (BILload || (!force && Date.now() - BILt < 60000)) return BILload;
+  return (BILload = fetch("http://127.0.0.1:8790/api/bilan", { headers: { "X-SkanR": "1" }, cache: "no-store", signal: AbortSignal.timeout(3000) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((b) => { BIL = b?.maj ? b : null; BILt = Date.now(); BILload = null; if (!$("view-ventes").hidden && tab === "bilan") renderVentes(); }));
+}
+/* date de la vente : celle du paiement de la commande Cardmarket quand le bilan la connaît, sinon celle notée */
+const soldAt = (i) => { const p = BIL?.cmds?.[i.extra?.cm_order_id]?.payee; return new Date(p ? p + "T12:00:00" : i.sold_at || i.updated_at).getTime(); };
+/** commandes Cardmarket du bilan payées depuis t0 : nombre, articles, port, commissions, net reçu, par pays */
+function cmBilan(t0) {
+  if (!BIL) return null;
+  const fees = new Map(); for (const t of BIL.trans || []) if (t.cmd && t.m < 0) fees.set(t.cmd, (fees.get(t.cmd) || 0) - t.m);
+  const o = Object.entries(BIL.cmds || {}).filter(([, c]) => c.payee && new Date(c.payee + "T12:00:00").getTime() >= t0);
+  const sum = (f) => o.reduce((s, x) => s + (f(x) || 0), 0), pays = new Map();
+  for (const [, c] of o) pays.set(c.pays || "?", (pays.get(c.pays || "?") || 0) + (c.val || 0));
+  const commission = sum(([id]) => fees.get(id)), tot = sum(([, c]) => c.tot);
+  return { n: o.length, val: sum(([, c]) => c.val), port: sum(([, c]) => c.port), commission, net: tot - commission, cartes: sum(([, c]) => (c.art || []).reduce((s, a) => s + (a[1] || 1), 0)),
+    pays: [...pays].sort((a, b) => b[1] - a[1]) };
+}
 function bilanTab() {
   const t0 = START[period](), l = sold().filter((i) => soldAt(i) >= t0).sort((a, b) => soldAt(b) - soldAt(a));
   const ca = l.reduce((a, i) => a + (i.sold_price ?? 0) * i.qty, 0), cards = l.reduce((a, i) => a + i.qty, 0), noPrice = l.filter((i) => i.sold_price == null).length;
@@ -66,7 +87,12 @@ function bilanTab() {
       </tbody></table></div></div>
     </div><div style="position:sticky;top:0">
       <div class="box"><h3>Chiffre par mois</h3><div class="months">${months.map(([lab, v, cur]) => `<div class="${cur ? "cur" : ""}" style="height:${Math.max(2, v / mm * 100)}%"><em>${v ? Math.round(v) + " €" : ""}</em><span>${lab}</span></div>`).join("")}</div></div>
-      <div class="box flat"><h3>D'où viennent les chiffres</h3><p class="faint" style="font-size:12.5px;margin:6px 0 0">Des ventes notées ici (bouton « Vendue… ») ou dans la fiche d'une carte. Les frais et le port ne sont pas encore relevés : ils viendront de l'API eBay et du bilan de BetterCardMarket.</p></div>
+      ${(() => { const b = cmBilan(t0); if (!b) return `<div class="box"><h3>Cardmarket : frais et pays</h3><p class="faint" style="font-size:12.5px;margin:6px 0 0">${BILload ? "Lecture du bilan…" : "Pas de bilan Cardmarket. Sur Cardmarket, <b>Compte › Transactions</b>, lance « Bilan des ventes » de BetterCardMarket (programme local allumé) : commissions, port, pays et vraies dates des ventes apparaîtront ici."}</p></div>`;
+        const mx = Math.max(1, ...b.pays.map((p) => p[1]));
+        return `<div class="box"><h3>Cardmarket : frais et pays <small>bilan du ${new Date(BIL.maj).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></h3>
+          <div class="cmb"><div><small>Commandes</small><b>${b.n}</b></div><div><small>Articles</small><b>${eur(b.val)}</b></div><div><small>Port encaissé</small><b>${eur(b.port)}</b></div><div><small>Commissions</small><b class="neg">−${eur(b.commission)}</b></div><div class="wide"><small>Net reçu sur ton compte</small><b class="pos">${eur(b.net)}</b></div></div>
+          ${b.pays.length ? `<h4 class="sub4">Par pays</h4><div class="bars">${b.pays.slice(0, 8).map(([p, v]) => `<div class="brow"><span class="lg">${esc(p)}</span><div class="btrack"><i class="net" style="width:${v / mx * 100}%"></i></div><b>${eur(v)}</b></div>`).join("")}</div>` : ""}</div>`; })()}
+      <div class="box flat"><h3>D'où viennent les chiffres</h3><p class="faint" style="font-size:12.5px;margin:6px 0 0">Ventes Cardmarket : relève des commandes (notées seules) et bilan de BetterCardMarket (dates, commissions, port, pays). Autres plateformes : ventes notées avec « Vendue… » ou dans la fiche d'une carte ; l'API eBay viendra plus tard.</p></div>
     </div></div>`;
 }
 
@@ -86,11 +112,51 @@ function shipTab() {
     + blocked + `<div class="kpis kp3"><div><small>Commandes à expédier</small><b>${orders.length}</b></div><div><small>Articles</small><b>${arts}</b></div><div><small>Montant</small><b>${eur(tot)}</b></div></div>`
     + (a.doubt.length ? `<div class="box"><h3>À vérifier <small>${a.doubt.length} ligne${a.doubt.length > 1 ? "s" : ""} : plusieurs exemplaires possibles, ou langue / état différents</small></h3>${a.doubt.map(([l, c], k) => `<div class="dline"><b>${esc(l.name)}</b> <span class="faint">${esc(l.set)} · ${esc(l.cond || "")} · ${esc(LANG_SHORT[l.lang] || l.lang)} · ×${l.qty} · ${eur(l.price)}${l.comment ? " · " + esc(l.comment) : ""}</span>
         <span class="dch">${c.slice(0, 4).map(({ i }) => `<button class="btn ghost sm" data-pick="${k}" data-item="${esc(i.id)}" title="${esc(ST[i.status])} · ${esc(i.comment || "sans commentaire")}">${esc(i.condition || "?")} ${esc(LANG_SHORT[i.lang] || i.lang)} ×${i.qty}${i.comment ? " · " + esc(i.comment) : ""}</button>`).join("")}</span></div>`).join("")}</div>` : "")
-    + orders.map((ls) => `<div class="order"><div class="oh"><b>Commande ${esc(ls[0].orderId)}</b><span class="faint">${ls.reduce((s, l) => s + l.qty, 0)} article(s) · ${eur(ls.reduce((s, l) => s + (l.price || 0) * l.qty, 0))}</span></div>
-        <table><tbody>${ls.map((l) => `<tr><td class="mono" style="color:var(--o);width:110px">${esc(l.comment || "—")}</td><td><b>${esc(l.name)}</b> <span class="faint">${esc(l.set)}</span></td><td>${esc(l.cond || "")} ${esc(LANG_SHORT[l.lang] || l.lang)}${l.first ? " · 1re" : ""}</td><td class="r">×${l.qty}</td><td class="r">${eur(l.price)}</td><td class="r">${st(l)}</td></tr>`).join("")}</tbody></table></div>`).join("")
+    + picking(a, orders, st)
     + (orders.length ? "" : '<div class="empty"><b>Aucune commande payée en attente</b>Tout est expédié.</div>');
 }
 let REL_CACHE = null, DOUBT = [], relBusy = false;
+
+/* ---- préparation des commandes : cocher chaque article pris, par emplacement (tous les CM1, puis CM2…) ou par commande ---- */
+let shipView = localStorage.getItem("pc-ship-view") || "loc";
+const PICK = "pc-picked", nat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
+const picked = () => { try { return new Set(JSON.parse(localStorage.getItem(PICK) || "[]")); } catch { return new Set(); } };
+const savePicked = (set) => localStorage.setItem(PICK, JSON.stringify([...set]));
+/* drapeaux dessinés (Windows n'affiche pas les drapeaux emoji), comme la page Commandes du Comptoir */
+const bands = (c, v) => c.map((col, i) => v ? `<rect x="${i}" width="1" height="2" fill="${col}"/>` : `<rect y="${i * 2 / 3}" width="3" height=".67" fill="${col}"/>`).join("");
+const FLAGS = { French: ["Français", bands(["#0055a4", "#fff", "#ef4135"], true)],
+  English: ["Anglais", '<rect width="3" height="2" fill="#012169"/><path d="M0 0l3 2M3 0L0 2" stroke="#fff" stroke-width=".45"/><path d="M0 0l3 2M3 0L0 2" stroke="#c8102e" stroke-width=".18"/><path d="M1.5 0v2M0 1h3" stroke="#fff" stroke-width=".7"/><path d="M1.5 0v2M0 1h3" stroke="#c8102e" stroke-width=".4"/>'],
+  German: ["Allemand", bands(["#000", "#dd0000", "#ffce00"])], Italian: ["Italien", bands(["#008c45", "#fff", "#cd212a"], true)],
+  Spanish: ["Espagnol", '<rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/>'],
+  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'] };
+const flag = (l) => FLAGS[l] ? `<svg class="flag" viewBox="0 0 3 2" preserveAspectRatio="none" role="img" aria-label="${FLAGS[l][0]}"><title>${FLAGS[l][0]}</title>${FLAGS[l][1]}</svg>` : `<em>${esc(LANG_SHORT[l] || l || "")}</em>`;
+function picking(a, orders, st) {
+  const all = orders.flat(), keys = new Set(all.map((l) => l.key)), pk = picked();
+  if ([...pk].some((k) => !keys.has(k))) { [...pk].forEach((k) => keys.has(k) || pk.delete(k)); savePicked(pk); }   // commandes expédiées : oubliées
+  if (!orders.length) return "";
+  const item = (l) => S.items.find((i) => [].concat(i.extra?.cm_order || []).includes(l.key)) || a.sure.find(([x]) => x === l)?.[1] || a.doubt.find(([x]) => x === l)?.[1]?.[0]?.i;
+  const place = (l) => { const p = parseComment(l.comment); return p && isBinder(p.key) ? { binder: binderStats().get(p.key)?.label || p.label, page: p.page ?? 0 } : { binder: "", page: 0 }; };
+  const byLoc = (x, y) => { const p = place(x), q = place(y); return (!p.binder) - (!q.binder) || nat.compare(p.binder, q.binder) || p.page - q.page || nat.compare(x.comment || "", y.comment || ""); };
+  const lines = [...all].sort(shipView === "order" ? (x, y) => x.pos - y.pos || byLoc(x, y) : byLoc);
+  const group = (l) => shipView === "order" ? `Commande ${l.pos || ""} · ${l.orderId}` : place(l).binder ? `Classeur ${place(l).binder}` : "Sans emplacement";
+  const done = all.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0), tot = all.reduce((s, l) => s + l.qty, 0);
+  let last = "";
+  const rows = lines.map((l) => {
+    const g = group(l), head = g !== last ? `<div class="binder">${esc(g)}</div>` : ""; last = g;
+    const it = item(l), on = pk.has(l.key), code = it ? (it.card_key || "").replace(/-[^-]*$/, "") : "", note = a.none.includes(l) ? '<em class="new soft" title="Vendue sur Cardmarket, absente de ta collection SkanR">hors collection</em>' : a.doubt.some(([x]) => x === l) ? '<em class="new warn">à vérifier</em>' : "";
+    return head + `<label class="pick${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""}>
+      ${(() => { const c = it || { game: l.game || "ygo", cm_id: l.pid, card_key: "", name: l.name, extra: { nameEN: l.nameOther } }; return `<span class="mini" data-hd="${esc(imgHd(c))}">${imgTag(c, "")}`; })()}<b class="qty${l.qty > 1 ? " many" : ""}" title="Quantité : ${l.qty}">×${l.qty}</b></span>
+      <span class="num cdeN" title="Commande ${esc(l.orderId)}">${l.pos || "—"}</span>
+      <span class="loc">${esc(l.comment || "—")}</span>
+      <span class="tags">${l.rarity ? rarIcon(l.rarity, l.game) : ""}${l.cond ? condBadge(l.cond) : ""}${flag(l.lang)}${l.first ? '<em title="1re édition">1re</em>' : ""}</span>
+      <span class="card"><b>${esc(l.name)}${l.version ? ` <small class="faint">${esc(l.version)}</small>` : ""}${note}</b>${(() => { const en = it?.extra?.nameEN || (l.nameOther !== l.name ? l.nameOther : ""); return en && en !== l.name ? `<i>${esc(en)}</i>` : ""; })()}</span>
+      <span class="ext" title="${esc(l.set)}"><b>${esc(code || l.set)}</b>${l.cn ? ` #${esc(l.cn)}` : ""}</span>
+      <span class="r">${eur(l.price)}</span></label>`;
+  }).join("");
+  return `<div class="bar2"><div class="seg" id="shipView"><button data-sv="loc" class="${shipView === "loc" ? "on" : ""}">Par emplacement</button><button data-sv="order" class="${shipView === "order" ? "on" : ""}">Par commande</button></div>
+    <span class="pprog"><b>${done}</b> / ${tot} carte${tot > 1 ? "s" : ""} prélevée${done > 1 ? "s" : ""}<span class="pbar"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span></span><span class="spacer"></span>${done ? '<button class="btn ghost sm" data-unpick>Tout décocher</button>' : ""}</div>
+    <div class="picks"><div class="pick cols-head" aria-hidden="true"><span></span><span></span><span>Cde</span><span>Emplacement</span><span>Détails</span><span>Carte</span><span>Extension</span><span class="r">Prix</span></div>${rows}</div>`;
+}
 async function loadShip(force) {
   REL_CACHE = await fetchReleve(force); relLoaded = true;
   DOUBT = REL_CACHE?.at ? analyse(REL_CACHE).doubt : [];
@@ -100,6 +166,7 @@ async function loadShip(force) {
 export function renderVentes() {
   if (!S.user || $("view-ventes").hidden) return;
   document.querySelectorAll("#vTabs [data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  if (tab === "bilan" && !BIL) loadBilan();
   $("vBody").innerHTML = tab === "ship" ? shipTab() : tab === "sale" ? saleTab() : bilanTab();
   if (tab === "ship" && !relLoaded) loadShip();
 }
@@ -146,6 +213,9 @@ export function mountVentes() {
   $("vTabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { tab = b.dataset.t; renderVentes(); } };
   const body = $("vBody");
   body.addEventListener("click", (e) => {
+    const sv = e.target.closest("[data-sv]"); if (sv) { shipView = sv.dataset.sv; localStorage.setItem("pc-ship-view", shipView); renderVentes(); return; }
+    if (e.target.closest("[data-unpick]")) { if (confirm("Tout décocher ?")) { savePicked(new Set()); renderVentes(); } return; }
+
     const rl = e.target.closest("[data-rel]");
     if (rl?.dataset.rel === "now") { relBusy = true; renderVentes();
       askExtension(REL_CACHE).then(async (r) => {
@@ -164,7 +234,18 @@ export function mountVentes() {
     if (e.target.closest("[data-sell]")) { openSell(tr.dataset.id); return; }
     if (e.target.closest("[data-open]")) { location.hash = "#collection"; setTimeout(() => document.dispatchEvent(new CustomEvent("pc-open", { detail: tr.dataset.id })), 50); }
   });
-  body.addEventListener("change", (e) => { const s = e.target.closest("[data-move]"); if (!s) return; const it = S.items.find((x) => x.id === s.closest("tr").dataset.id); if (!it) return;
+  // miniature agrandie au survol, à droite, sans sortir de la fenêtre (comme le Comptoir)
+  const zoom = Object.assign(document.createElement("img"), { className: "zoom-card", hidden: true, alt: "" }); document.body.append(zoom);
+  const place = (m) => { const r = m.getBoundingClientRect(), h = zoom.offsetHeight || 300; zoom.style.left = Math.min(r.right + 12, innerWidth - 232) + "px"; zoom.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, innerHeight - h - 8)) + "px"; };
+  body.addEventListener("mouseover", (e) => { const m = e.target.closest(".picks .mini"), img = m?.querySelector("img"); if (!img?.naturalWidth) return; zoom.onload = () => place(m); zoom.onerror = () => { if (zoom.src !== img.src) zoom.src = img.src; }; zoom.src = m.dataset.hd || img.src; zoom.hidden = false; place(m); });   // grand format, sinon la miniature
+  body.addEventListener("mouseout", (e) => { const m = e.target.closest(".picks .mini"); if (m && !m.contains(e.relatedTarget)) zoom.hidden = true; });
+  $("content").addEventListener("scroll", () => (zoom.hidden = true), { passive: true });
+  body.addEventListener("change", (e) => {
+    const pl = e.target.closest("label.pick"); if (pl) { const pk = picked(); e.target.checked ? pk.add(pl.dataset.key) : pk.delete(pl.dataset.key); savePicked(pk);
+      pl.classList.toggle("done", e.target.checked); const all = [...body.querySelectorAll("label.pick")], qty = (x) => +(x.querySelector(".qty").textContent.slice(1)) || 1;
+      const d = all.filter((x) => x.classList.contains("done")).reduce((s, x) => s + qty(x), 0), t = all.reduce((s, x) => s + qty(x), 0), pr = body.querySelector(".pprog");
+      if (pr) { pr.querySelector("b").textContent = d; pr.querySelector(".pbar i").style.width = (t ? d / t * 100 : 0) + "%"; } return; }
+    const s = e.target.closest("[data-move]"); if (!s) return; const it = S.items.find((x) => x.id === s.closest("tr").dataset.id); if (!it) return;
     patch(it, { status: s.value }); changed(); toast(s.value === "collection" ? "Retirée de la vente" : `Passée en « ${ST[s.value]} »`); });
   $("mSell").addEventListener("click", (e) => { if (e.target.id === "sGo") saveSell(); if (e.target === $("mSell") || e.target.closest("[data-close]")) $("mSell").classList.remove("show"); });
   $("mSell").addEventListener("keydown", (e) => { if (e.key === "Enter") saveSell(); if (e.key === "Escape") $("mSell").classList.remove("show"); });
