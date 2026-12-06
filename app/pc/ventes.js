@@ -8,7 +8,7 @@ import { LANG_SHORT } from "../core/games.js";
 import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
 import { ebayStatus, sellerReady } from "./ebay.js";
-import { publishItem, withdrawItem, blockers, priceOf, listingUrl, ebaySales } from "./ebaysell.js";
+import { publishItem, withdrawItem, blockers, priceOf, basePrice, listingUrl, ebaySales } from "./ebaysell.js";
 
 const PF = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", avendre: "À vendre" };
 const LOGO = { cm: "pf-cardmarket.png", ebay: "pf-ebay.png", vinted: "pf-vinted.png" };
@@ -104,13 +104,14 @@ function saleTab() {
       <button class="pfc${pf === "all" ? " on" : ""}" data-pf="all"><span><b>${all.reduce((a, i) => a + i.qty, 0).toLocaleString("fr-FR")}</b><small>Tout · ${eur(all.reduce((a, i) => a + (i.price ?? cote(i) ?? 0) * i.qty, 0))}</small></span></button></div>
     ${ebayBar()}
     ${d.length ? `<div class="issuebar"><i>!</i><div><b>Anti-double vente : ${d.length} carte${d.length > 1 ? "s" : ""} en vente sur plusieurs plateformes</b><small>${d.slice(0, 4).map((l) => `${esc(l[0].name)} (${l.map((i) => PF[i.status]).join(" + ")})`).join(" · ")}${d.length > 4 ? "…" : ""}. Quand elle se vend quelque part, pense à la retirer des autres.</small></div></div>` : ""}
-    <div class="tablewrap"><table><thead><tr><th></th><th>Carte</th><th>État · langue</th><th>Plateforme</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th></th><th>Carte</th><th>État · langue</th><th>Plateforme</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th>${pf === "ebay" ? '<th class="r" title="Prix sur eBay, à part de Cardmarket. Vide : Mon prix (ou la cote) × le coefficient des Réglages">Prix eBay</th>' : ""}<th></th></tr></thead><tbody>
     ${shown.map((it) => { const dbl = d.some((l) => l.includes(it));
       return `<tr data-id="${esc(it.id)}"><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
         <td><div class="cname"><b>${esc(it.name)}${dbl ? '<span class="dup">aussi ailleurs</span>' : ""}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small></div></td>
         <td>${condBadge(it.condition)} <span class="faint">${esc(LANG_SHORT[it.lang] || it.lang || "")}</span></td>
         <td><select class="tsel" data-move>${["cm", "ebay", "vinted", "avendre"].map((k) => `<option value="${k}"${it.status === k ? " selected" : ""}>${PF[k]}</option>`).join("")}<option value="collection">Retirer de la vente</option></select>${ebCell(it)}</td>
         <td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r">${it.price != null ? eur(it.price) : '<span class="faint">—</span>'}</td>
+        ${pf === "ebay" ? `<td class="r"><input class="in2 ebprice" data-ebprice inputmode="decimal" size="6" value="${it.extra?.ebay_price != null ? String(it.extra.ebay_price).replace(".", ",") : ""}" placeholder="${(() => { const b = basePrice(it); return b == null ? "—" : b.toFixed(2).replace(".", ","); })()}"${ebOf(it)?.listing && ebOf(it).price != null ? ` title="En ligne à ${eur(ebOf(it).price)}"` : ""}></td>` : ""}
         <td class="r"><button class="btn primary sm" data-sell>Vendue…</button></td></tr>`; }).join("")}
     </tbody></table>${list.length ? (list.length > 200 ? `<p class="faint" style="padding:8px 12px">200 premières sur ${list.length} (les plus chères) · le reste dans la collection, onglet « En vente ».</p>` : "") : '<div class="empty"><b>Rien en vente ici</b>Passe des cartes en « À vendre » ou « En vente » depuis la collection.</div>'}</div>`;
 }
@@ -324,6 +325,11 @@ export function mountVentes() {
       pl.classList.toggle("done", e.target.checked); const all = [...body.querySelectorAll("label.pick")], qty = (x) => +(x.querySelector(".qty").textContent.slice(1)) || 1;
       const d = all.filter((x) => x.classList.contains("done")).reduce((s, x) => s + qty(x), 0), t = all.reduce((s, x) => s + qty(x), 0), pr = body.querySelector(".pprog");
       if (pr) { pr.querySelector("b").textContent = d; pr.querySelector(".pbar i").style.width = (t ? d / t * 100 : 0) + "%"; } return; }
+    if (e.target.matches("[data-ebprice]")) { const it = S.items.find((x) => x.id === e.target.closest("tr").dataset.id); if (!it) return;
+      const raw = e.target.value.trim(), v = raw === "" ? null : Math.round(parseFloat(raw.replace(",", ".")) * 100) / 100;
+      if (v != null && !(v >= 1)) { toast("Prix eBay : 1 € minimum (vide = Mon prix × coefficient)"); e.target.value = it.extra?.ebay_price != null ? String(it.extra.ebay_price).replace(".", ",") : ""; return; }
+      const { ebay_price, ...rest } = it.extra || {}; patch(it, { extra: v == null ? rest : { ...rest, ebay_price: v } }); changed();
+      toast(v == null ? "Prix eBay : Mon prix × coefficient" : `Prix eBay : ${eur(v)}${ebOf(it)?.listing ? " · « Synchroniser eBay » pour l'appliquer à l'annonce" : ""}`); return; }
     const s = e.target.closest("[data-move]"); if (!s) return; const it = S.items.find((x) => x.id === s.closest("tr").dataset.id); if (!it) return;
     patch(it, { status: s.value }); changed();
     toast((s.value === "collection" ? "Retirée de la vente" : `Passée en « ${ST[s.value]} »`) + (s.value === "ebay" || ebOf(it)?.listing ? " · « Synchroniser eBay » pour mettre l'annonce à jour" : "")); });

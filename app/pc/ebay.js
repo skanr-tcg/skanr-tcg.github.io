@@ -2,7 +2,7 @@
    Tout passe par la fonction Supabase « ebay » (supabase/functions/ebay) : elle garde le Cert ID et les jetons eBay,
    le navigateur ne les voit jamais. ebayApi("GET", "/sell/inventory/v1/inventory_item", { query: { limit: 10 } }). */
 import { sb, $, esc, toast } from "./store.js";
-import { sellerState, saveLocation, createPolicies, loadCfg, saveCfg, SHIP } from "./ebaysell.js";
+import { sellerState, saveLocation, createPolicies, loadCfg, saveCfg, SHIP, priceCfg, setPriceCfg } from "./ebaysell.js";
 
 async function call(route, body, method = "POST") {
   const { data, error } = await sb.functions.invoke("ebay/" + route, { method, body });
@@ -49,6 +49,9 @@ async function renderSeller(force) {
         <label>Port <input id="ebCost" class="in2" inputmode="decimal" value="2,50" size="5"> €</label>
         <select class="in2" id="ebRet"><option value="0" selected>Pas de retours</option><option value="14">Retours 14 jours</option><option value="30">Retours 30 jours</option></select>
         <button class="btn primary sm" id="ebPol">Créer</button></div></div>` : ""}
+    <div class="ebrow"><b>Prix eBay</b><select class="in2" data-pcfg="priceMode"><option value="frozen"${priceCfg().priceMode === "frozen" ? " selected" : ""}>Ne jamais modifier le prix en ligne</option><option value="follow"${priceCfg().priceMode === "follow" ? " selected" : ""}>Suivre Mon prix / la cote</option></select>
+      <label title="Prix de départ des cartes sans prix eBay : Mon prix (ou la cote) × ce coefficient">Départ : Mon prix × <input class="in2" data-pcfg="coef" inputmode="decimal" size="4" value="${String(priceCfg().coef).replace(".", ",")}"></label></div>
+    <small class="faint">Le prix eBay d'une carte se règle dans Ventes › En vente › eBay ; s'il est vide, la carte part à Mon prix (ou la cote) × le coefficient.${priceCfg().priceMode === "frozen" ? " Une fois en ligne, SkanR ne change plus le prix, sauf si tu changes le prix eBay de la carte." : ""}</small>
     <div class="ebstate">${v.ready ? '<span class="ok">✓ Prêt à publier : passe des cartes en « eBay » dans Ventes → En vente.</span>' : '<span class="faint">À compléter avant de publier : ' + [!v.location && "lieu d'expédition", ...missing.map((k) => POL_N[k].toLowerCase())].filter(Boolean).join(", ") + ".</span>"}</div>`;
 }
 async function sellerAction(b) {
@@ -69,7 +72,11 @@ async function sellerAction(b) {
 export async function sellerReady(force) { if (force || !SELLER) SELLER = await sellerState(); return SELLER; }
 
 export function mountEbay() {
-  $("rgEbay").addEventListener("change", (e) => { const k = e.target.dataset.pol; if (!k || !SELLER) return;
+  $("rgEbay").addEventListener("change", (e) => { const pc = e.target.dataset.pcfg;
+    if (pc && SELLER) { const v = pc === "coef" ? parseFloat(e.target.value.replace(",", ".")) : e.target.value;
+      if (pc === "coef" && !(v >= 0.5 && v <= 5)) { toast("Coefficient entre 0,5 et 5"); e.target.value = String(priceCfg().coef).replace(".", ","); return; }
+      setPriceCfg(SELLER.env, { [pc]: v }); renderSeller(); toast(pc === "coef" ? `Prix de départ : Mon prix × ${String(v).replace(".", ",")}` : v === "frozen" ? "Prix en ligne jamais modifié par SkanR" : "Prix en ligne : suit Mon prix / la cote"); return; }
+    const k = e.target.dataset.pol; if (!k || !SELLER) return;
     saveCfg(SELLER.env, { ...loadCfg(SELLER.env), [k]: e.target.value }); SELLER.pick[k] = e.target.value; toast(`${POL_N[k]} : « ${esc(e.target.selectedOptions[0].text)} »`); });
   $("rgEbay").addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;

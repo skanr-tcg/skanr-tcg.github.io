@@ -37,6 +37,7 @@ export async function sellerState() {
   const pol = { fulfillment: fp.fulfillmentPolicies || [], payment: pp.paymentPolicies || [], return: rp.returnPolicies || [] };
   const id = { fulfillment: "fulfillmentPolicyId", payment: "paymentPolicyId", return: "returnPolicyId" };
   const cfg = loadCfg(s.env), pick = {};
+  PC = { ...PRICE_DEF, ...(cfg.priceMode ? { priceMode: cfg.priceMode } : {}), ...(cfg.coef > 0 ? { coef: cfg.coef } : {}) };
   for (const k in pol) { const l = pol[k], keep = l.find((p) => p[id[k]] === cfg[k]);
     pick[k] = (keep || l.find((p) => /^SkanR/i.test(p.name)) || l[0])?.[id[k]] || null; }
   const addr = loc.location?.address;
@@ -69,7 +70,23 @@ export async function createPolicies({ service, cost, handling = 2, returnDays =
 }
 
 /* ---------- annonces ---------- */
-export const priceOf = (it) => it.price ?? cote(it);
+/* prix eBay, à part de Cardmarket (autres clients, autres frais) :
+   1. le « prix eBay » saisi sur la carte (extra.ebay_price) ; sinon 2. (Mon prix, ou la cote) × coefficient.
+   Mode « figé » (par défaut) : une fois en ligne, SkanR ne change plus le prix, sauf si tu changes toi-même le prix eBay de la carte.
+   Mode « suivre » : le prix en ligne suit Mon prix / la cote à chaque synchronisation. */
+export const PRICE_DEF = { priceMode: "frozen", coef: 1 };
+let PC = { ...PRICE_DEF };
+export const priceCfg = () => PC;
+export function setPriceCfg(env, ch) { PC = { ...PC, ...ch }; saveCfg(env, { ...loadCfg(env), ...ch }); }
+export function basePrice(it) {
+  if (it.extra?.ebay_price != null) return it.extra.ebay_price;
+  const b = it.price ?? cote(it); return b == null ? null : Math.round(b * (PC.coef || 1) * 100) / 100;
+}
+export function priceOf(it) {
+  const e = it.extra?.ebay;
+  if (e?.listing && e.price != null && PC.priceMode === "frozen" && it.extra?.ebay_price == null) return e.price;   // en ligne : on n'y touche pas
+  return basePrice(it);
+}
 
 /** titre (80 caractères au plus) : nom, code, rareté, langue, état, 1re édition */
 export function titleOf(it) {
