@@ -1,0 +1,73 @@
+/* SkanR — code partagé (site sur ordinateur d'abord ; l'appli téléphone y passera ensuite, après mesure de la vitesse de scan).
+   Bases des jeux (data/*.json, reconstruites chaque nuit), versions d'un code de set, cotes du guide des prix Cardmarket, images.
+   Les formats sont ceux de l'appli : voir app.js (« card data ») pour l'origine de chaque règle. */
+
+export const GAMES = {
+  ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh", file: "cards.json", lang: "French" },
+  rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=160&fm=webp&accountingTag=RB` },
+  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u },
+  pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
+  nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u },
+};
+
+/* adresse des données et des vignettes : à côté du site une fois en ligne, sinon (en local) celles du site publié */
+const ROOT = new URL("../", import.meta.url);
+const ONLINE = /github\.io$/.test(location.hostname);
+const IMG_BASE = ONLINE ? new URL("img/", ROOT).href : "https://skanr-tcg.github.io/img/";
+
+/** « PLatinum Secret Rare » → « Platinum Secret Rare » (faute dans la base des cartes). */
+export const fixRar = (r) => (typeof r === "string" ? r.replace(/\bPLatinum\b/g, "Platinum") : r);
+
+const DB = {}, loading = {};
+/** Charge la base d'un jeu une seule fois (promesse partagée). */
+export function loadGame(g) {
+  if (!GAMES[g]) return Promise.resolve(null);
+  if (!loading[g]) loading[g] = (async () => {
+    let r = await fetch(new URL("data/" + GAMES[g].file, ROOT)).catch(() => null);
+    if (!r?.ok && !ONLINE) r = await fetch("https://skanr-tcg.github.io/data/" + GAMES[g].file).catch(() => null);   // en local sans bases
+    if (!r?.ok) throw new Error(`Base ${GAMES[g].name} indisponible`);
+    const D = await r.json();
+    for (const l of Object.values(D.prints || {})) for (const e of l) e[2] = fixRar(e[2]);
+    return (DB[g] = D);
+  })();
+  return loading[g];
+}
+export const dataFor = (g) => DB[g] || null;
+
+/** Versions connues d'un code de set (MP24-001) : carte, extension, rareté, produit(s) Cardmarket. */
+export function candidatesFor(key, g = "ygo") {
+  const D = DB[g], seen = new Set(), out = [];
+  for (const e of D?.prints[key] || []) {
+    const id = e[0] + "|" + e[2];
+    if (seen.has(id)) continue; seen.add(id);
+    out.push({ card: e[0], set: D.sets[e[1]], rarity: e[2], cm: e[3] || 0 });
+  }
+  return out;
+}
+
+/** Ligne du guide des prix : [tendance, « à partir de », moyenne 7 j, moyenne 1 j]. */
+export const priceRow = (id) => { for (const D of Object.values(DB)) { const r = D?.prices?.[id]; if (r) return r; } return null; };
+/** Cote affichée : moyenne du jour sur Cardmarket, sinon la tendance (même règle que l'appli). */
+export const shownPrice = (row) => (row ? row[3] ?? row[0] : null);
+/** Cote d'un produit ou d'une liste de produits possibles : {lo, hi} ou null. */
+export function cmPrice(cm) {
+  const ids = Array.isArray(cm) ? cm : cm ? [cm] : [];
+  const t = ids.map((i) => shownPrice(priceRow(i))).filter((x) => x != null);
+  return t.length ? { lo: Math.min(...t), hi: Math.max(...t) } : null;
+}
+
+/** Image d'une carte (index dans la base du jeu) ; chaîne vide si inconnue. */
+export function cardImage(g, card) {
+  const D = DB[g], f = D?.cards?.[card]?.[2];
+  if (!f) return "";
+  return g === "ygo" ? IMG_BASE + f + ".webp" : GAMES[g].img((D.img || "") + f);
+}
+
+/** Image de secours (Naruto Mythos : version française, quand l'anglaise a disparu du site officiel) ; chaîne vide sinon. */
+export function cardImageAlt(g, card) {
+  const D = DB[g], f = g === "nm" && D?.cards?.[card]?.[5];
+  return f ? GAMES[g].img((D.img || "") + f) : "";
+}
+
+/** Langue Cardmarket ↔ code court affiché. */
+export const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT", Japanese: "JA", Korean: "KO" };

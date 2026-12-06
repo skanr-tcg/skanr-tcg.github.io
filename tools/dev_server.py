@@ -69,13 +69,14 @@ class Handler(SimpleHTTPRequestHandler):
             html = (APP / "index.html").read_text(encoding="utf-8")
             html = html.replace("</body>", '<script src="/__annotate.js"></script>\n</body>')
             return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
-        if path.startswith("/web/") and (path.endswith(".html") or path == "/web/"):
-            f = APP / "web" / (path[5:] or "index.html")
-            if f.is_file():
-                html = f.read_text(encoding="utf-8").replace("</body>", '<script src="/__annotate.js"></script>' + chr(10) + '</body>')
-                return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
+        for sub in ("web", "pc"):                       # maquettes (web) et site en construction (pc)
+            if path.startswith(f"/{sub}/") and (path.endswith(".html") or path == f"/{sub}/"):
+                f = APP / sub / (path[len(sub) + 2:] or "index.html")
+                if f.is_file():
+                    html = f.read_text(encoding="utf-8").replace("</body>", '<script src="/__annotate.js"></script>' + chr(10) + '</body>')
+                    return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
         if path == "/__mtime":
-            last = max((x.stat().st_mtime for x in (APP / "web").glob("*") if x.is_file()), default=0)
+            last = max((x.stat().st_mtime for d in ("web", "pc", "core") for x in (APP / d).rglob("*") if x.is_file() and ".git" not in x.parts), default=0)
             return self.send_bytes(json.dumps(last).encode(), "application/json")
         if path == "/sw.js":
             return self.send_bytes(EMPTY_SW, "text/javascript")
@@ -119,4 +120,5 @@ if __name__ == "__main__":
     port = ap.parse_args().port
     print(f"Appli + mode annotation : http://localhost:{port}  (notes : {NOTES_MD})")
     print(f"Maquettes du site       : http://localhost:{port}/web/  (rechargement automatique)")
+    print(f"Site en construction    : http://localhost:{port}/pc/")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

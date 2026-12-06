@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SkanR — Ma collection</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://skanr-tcg.github.io" crossorigin>
+<link rel="preload" href="../fonts/saira-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="pc.css">
+<style>
+[hidden]{display:none!important}
+/* ---- connexion ---- */
+#login{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(900px 500px at 70% 0%,#0c1a2e,transparent 60%),var(--bg);z-index:20}
+.lg{width:400px;max-width:92vw;background:var(--surface);border-top:3px solid var(--o);padding:26px 28px;position:relative}
+.lg .brand{padding:0 0 20px}
+.lg h2{margin:0 0 6px;font:800 24px var(--ft);font-style:italic;text-transform:uppercase}
+.lg p{margin:0 0 16px;color:var(--muted);font-size:13px}
+.lg .fld input{background:var(--bg)}
+.lg .oauth{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.lg .err{color:#ff8fa3;font-size:12.5px;min-height:18px;margin:6px 0}
+.lg .sep{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11px;text-transform:uppercase;font-weight:700;margin:14px 0 4px}
+.lg .sep::before,.lg .sep::after{content:"";flex:1;height:1px;background:var(--line)}
+/* ---- page ---- */
+.nav a.soon{opacity:.45;cursor:default}
+.nav a.soon::after{content:"bientôt";margin-left:auto;font:600 10px var(--f);text-transform:none;color:var(--faint)}
+.banner{display:flex;align-items:center;gap:14px;background:var(--surface);border-left:3px solid var(--o);padding:12px 16px;margin:18px 0 0}
+.banner b{font-size:13.5px}
+.banner small{display:block;color:var(--muted);font-size:12.5px}
+.banner .btn{margin-left:auto}
+.empty{padding:50px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;font:800 20px var(--ft);font-style:italic;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
+td .qty button{visibility:visible}
+.stsel{background:var(--bg);border:0;border-bottom:2px solid var(--field-line);color:var(--ink);font-size:12px;padding:3px 4px}
+.who{display:flex;align-items:center;gap:10px;margin-left:auto;color:var(--muted);font-size:12.5px}
+.who .avatar{margin-left:0}
+.loadbar{height:3px;background:linear-gradient(90deg,transparent,var(--o),transparent);background-size:200% 100%;animation:lb 1.1s linear infinite}
+@keyframes lb{to{background-position:-200% 0}}
+.sess-pick{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.sess-pick label{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface);padding:9px 12px;cursor:pointer}
+.sess-pick input{accent-color:var(--o)}
+.sess-pick small{color:var(--muted)}
+.sess-pick .done{color:var(--ok);font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<!-- ===== connexion (même compte que l'appli) ===== -->
+<div id="login" hidden>
+  <div class="lg">
+    <div class="brand"><img src="../icons/icon-192.png" alt=""><b>Skan<span>R</span></b></div>
+    <h2>Connexion</h2>
+    <p>Le même compte que dans l'appli : tes sessions de scan sont déjà là.</p>
+    <form id="lgForm">
+      <div class="fld"><label>E-mail</label><input type="email" id="lgMail" autocomplete="email" required></div>
+      <div class="fld"><label>Mot de passe</label><input type="password" id="lgPass" autocomplete="current-password" required></div>
+      <div class="err" id="lgErr"></div>
+      <button class="btn primary" style="width:100%;justify-content:center">Se connecter</button>
+    </form>
+    <div class="sep">ou</div>
+    <div class="oauth"><button class="btn ghost" data-provider="google">Google</button><button class="btn ghost" data-provider="discord">Discord</button></div>
+  </div>
+</div>
+
+<!-- ===== site ===== -->
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <div class="brand"><img src="../icons/icon-192.png" alt=""><b>Skan<span>R</span></b></div>
+    <nav class="nav">
+      <a class="soon">Accueil</a>
+      <a href="./" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>Collection<span class="n" id="navCount">0</span></a>
+      <a class="soon">Import / Export</a>
+      <a class="soon">Ventes</a>
+      <a class="soon">Photos</a>
+      <a class="soon">Listes</a>
+      <a class="soon">Sessions de scan</a>
+      <a class="soon">Réglages</a>
+    </nav>
+    <div class="side-foot"><span id="syncTxt">Connexion…</span></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" placeholder="Nom, code de set, extension…"></label>
+      <div class="games" id="games"></div>
+      <div class="who"><span id="who"></span><button class="btn ghost sm" id="logout">Se déconnecter</button></div>
+    </header>
+    <div class="loadbar" id="loadbar"></div>
+    <div class="content" id="content">
+      <div class="head">
+        <h1>Ma collection</h1>
+        <div class="stats">
+          <div class="stat"><small>Cartes</small><b id="sCards">0</b></div>
+          <div class="stat"><small>Valeur (cote)</small><b id="sValue">—</b></div>
+          <div class="stat"><small>À vendre</small><b id="sSale">0</b></div>
+        </div>
+      </div>
+      <div class="banner" id="banner" hidden><div><b id="bTitle"></b><small id="bSub"></small></div><button class="btn primary sm" id="bGo">Choisir les sessions</button></div>
+      <div class="status-tabs" id="tabs"></div>
+      <div class="toolbar">
+        <label class="find comf" title="« CM1 » montre CM1, CM12, « CM1 classeur A »…"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="fcom" list="comlist" placeholder="Commentaire… (ex. CM1)"></label><datalist id="comlist"></datalist>
+        <span class="spacer"></span>
+        <select class="tsel" id="sort"><option value="add">Ajout récent</option><option value="trend">Cote décroissante</option><option value="name">Nom A→Z</option><option value="set">Extension</option><option value="com">Commentaire</option></select>
+      </div>
+      <section id="list"></section>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ranger les sessions de scan ===== -->
+<div class="modal" id="mSess"><div class="mbox">
+  <h3>Ranger mes sessions</h3>
+  <p>Les cartes des sessions choisies sont copiées dans ta collection. Les sessions restent intactes dans l'appli.</p>
+  <div class="sess-pick" id="sessPick"></div>
+  <div class="mfoot"><button class="btn ghost" data-close>Annuler</button><button class="btn primary" id="sessGo">Ranger</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="../vendor/supabase/supabase.js"></script>
+<script type="module" src="pc.js"></script>
+</body>
+</html>

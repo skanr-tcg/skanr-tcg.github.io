@@ -48,7 +48,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   /* where am I: visible page + open window */
-  const MAQ = location.pathname.startsWith("/web/");
+  const MAQ = /^\/(web|pc)\//.test(location.pathname);   // maquettes et site en construction
   function where() {
     if (MAQ) {   // maquettes du site : page + onglet ouvert + fenêtre / fiche ouverte
       const file = location.pathname.split("/").pop() || "index.html", h1 = document.querySelector(".head h1, h1")?.textContent.trim() || file;
