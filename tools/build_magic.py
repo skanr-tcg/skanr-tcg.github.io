@@ -7,6 +7,7 @@ Sources (downloaded fresh unless --cache is given):
 
 Output: app/data/magic.json, same shape as pokemon.json:
   {"v", "img": picture address prefix, "cards": [[name, "", picture id]], "sets": [...],
+   "setInfo": [[release date, 1 = minor printing (The List, promo, memorabilia, token)]] (same order as "sets"),
    "prints": {"M21-123": [[cardIdx, setIdx, rarity, cmId]]}, "prices": {"cmId": [trend, low, avg7, avg1]}}
 Only paper printings that Cardmarket sells (with a product id), without Art Series cards (their artwork is the
 card's own: the artwork scanner would hesitate between the two).
@@ -26,6 +27,9 @@ UA = {"User-Agent": "card-scanner-data/1.0", "Accept": "application/json"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 RARITY_FR = {"common": "Commune", "uncommon": "Peu commune", "rare": "Rare", "mythic": "Mythique",
              "special": "Spéciale", "bonus": "Bonus"}
+# printings a scanned card is seldom from (The List, promos, memorabilia, tokens): chosen last when the set is guessed
+MINOR_TYPES = {"promo", "memorabilia", "token"}
+MINOR_SETS = {"plst"}
 QUALITY = {"highres_scan": 3, "lowres": 2, "placeholder": 1, "missing": 0}
 
 
@@ -73,7 +77,7 @@ def main():
     # oldest sets first: a card's artwork entry takes the picture of its best scan (the newest one on a tie)
     rows.sort(key=lambda c: (c.get("released_at") or "", c["set"], c["collector_number"]))
 
-    cards, card_idx, setnames, set_idx, prints = [], {}, [], {}, {}
+    cards, card_idx, setnames, set_idx, prints, setinfo = [], {}, [], {}, {}, []
     for c in rows:
         art = (c["name"], c.get("illustration_id") or c["id"])
         if art not in card_idx:
@@ -83,6 +87,8 @@ def main():
         sn = c.get("set_name") or c["set"].upper()
         if sn not in set_idx:
             set_idx[sn] = len(setnames); setnames.append(sn)
+            # rows sorted by date: the first card of a set gives its release date
+            setinfo.append([c.get("released_at") or "", int(c.get("set_type") in MINOR_TYPES or c["set"] in MINOR_SETS)])
         key = f"{c['set'].upper()}-{c['collector_number'].upper()}"
         entry = [card_idx[art], set_idx[sn], RARITY_FR.get(c.get("rarity"), "Carte"), c["cardmarket_id"]]
         if entry not in prints.setdefault(key, []):
@@ -99,7 +105,7 @@ def main():
                 prices[str(e[3])] = [g.get("trend") or g.get("trend-foil"), g.get("low") or g.get("low-foil"),
                                      g.get("avg7") or g.get("avg7-foil"), g.get("avg1") or g.get("avg1-foil")]
 
-    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "prints": prints, "prices": prices}
+    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "setInfo": setinfo, "prints": prints, "prices": prices}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     n = sum(len(l) for l in prints.values())

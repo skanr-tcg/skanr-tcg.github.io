@@ -1245,14 +1245,21 @@ function artKey(g, card) {
   if (!m.size) for (const [k, rows] of Object.entries(D.prints)) for (const r of rows) if (!m.has(r[0]) || (k.includes("-") && !m.get(r[0]).includes("-"))) m.set(r[0], k);
   return m.get(card);
 }
-/** Magic: every print of an artwork (reprints share it), the one the "Édition" setting prefers first. */
+/** Magic: every print of an artwork (reprints share it), the likeliest first: ordinary sets before The List, promos,
+    memorabilia and tokens (setInfo[1]); noCode (no code read at the bottom left, printed since July 2019): the prints
+    released before it first. Then the "Édition" setting. A recording showed why: Seraph of Dawn (2012, no code)
+    was added as its 2024 The List reprint. */
+const MG_CODE_SINCE = "2019-07";
 let mgArt = null, mgArtOf = null;
-function mgArtKeys(card) {
+function mgArtKeys(card, noCode = false) {
   const D = dataFor("mg");
-  if (mgArtOf !== D) { mgArtOf = D; mgArt = new Map(); for (const [k, rows] of Object.entries(D.prints)) for (const r of rows) { if (!mgArt.has(r[0])) mgArt.set(r[0], []); mgArt.get(r[0]).push([k, Number(r[3]) || 0]); } }
-  const list = mgArt.get(card) || [];
-  if (settings.edition === "cheapest") return list.map(([k, id]) => [k, cmPrice(id)?.lo ?? Infinity]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
-  return [...list].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  if (mgArtOf !== D) { mgArtOf = D; mgArt = new Map(); for (const [k, rows] of Object.entries(D.prints)) for (const r of rows) { if (!mgArt.has(r[0])) mgArt.set(r[0], []); mgArt.get(r[0]).push([k, Number(r[3]) || 0, D.setInfo?.[r[1]] || ["", 0]]); } }
+  const list = mgArt.get(card) || [], cheapest = settings.edition === "cheapest";
+  // newest: by the set's release date (Cardmarket ids do not follow Magic's dates: 4BB, a 1995 set, has recent ids)
+  const rank = ([, id, [date, minor]]) => [minor, noCode && date >= MG_CODE_SINCE ? 1 : 0, cheapest ? cmPrice(id)?.lo ?? Infinity : 0, date, id];
+  return list.map((x) => [x[0], rank(x)])
+    .sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1] || a[1][2] - b[1][2] || (b[1][3] > a[1][3] ? 1 : b[1][3] < a[1][3] ? -1 : 0) || b[1][4] - a[1][4])
+    .map((x) => x[0]);
 }
 function artPrintOf(g, cards) {
   const D = dataFor(g), cheapest = settings.edition === "cheapest";
@@ -1306,7 +1313,7 @@ async function scanVisualArt() {
       const row = m && D.prints[m.key]?.find((x) => D.cards[x[0]]?.[0] === name);
       if (row) { key = m.key; card = row[0]; region = m.region; guess = false; }
       else if (++visual.codeTries < 2) { setStatus(`${esc(name)} — lecture de l'extension…`); return true; }
-      else guess = true;
+      else { guess = true; key = mgArtKeys(card, true)[0] || key; }   // no code: likely a card from before 2019
     }
     // cards: the exact print of the artwork (One Piece: base, alternate art and SP share one code)
     // One Piece artwork close to another print of the same card (base / alternate art): no guess, the close
