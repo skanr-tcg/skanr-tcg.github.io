@@ -112,7 +112,8 @@ function saleTab() {
         <td><select class="tsel" data-move>${["cm", "ebay", "vinted", "avendre"].map((k) => `<option value="${k}"${it.status === k ? " selected" : ""}>${PF[k]}</option>`).join("")}<option value="collection">Retirer de la vente</option></select>${ebCell(it)}</td>
         <td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r">${it.price != null ? eur(it.price) : '<span class="faint">—</span>'}</td>
         ${pf === "ebay" ? `<td class="r"><input class="in2 ebprice" data-ebprice inputmode="decimal" size="6" value="${it.extra?.ebay_price != null ? String(it.extra.ebay_price).replace(".", ",") : ""}" placeholder="${(() => { const b = basePrice(it); return b == null ? "—" : b.toFixed(2).replace(".", ","); })()}"${ebOf(it)?.listing && ebOf(it).price != null ? ` title="En ligne à ${eur(ebOf(it).price)}"` : ""}></td>` : ""}
-        <td class="r"><button class="btn primary sm" data-sell>Vendue…</button></td></tr>`; }).join("")}
+        <td class="r">${ebOf(it)?.listing && it.status === "ebay" ? `<button class="btn ghost sm" data-ebdel title="Termine l'annonce sur eBay ; la carte repasse en « À vendre »">Retirer d'eBay</button> `
+          : (it.status === "avendre" || it.status === "ebay") ? (() => { const b = blockers(it); return `<button class="btn ghost sm" data-ebpub${b.length ? ` disabled title="Pas publiable : ${esc(b.join(", "))}"` : ` title="Publie l'annonce sur eBay maintenant${it.status === "avendre" ? " ; la carte passe en « eBay »" : ""}"`}>Publier sur eBay</button> `; })() : ""}<button class="btn primary sm" data-sell>Vendue…</button></td></tr>`; }).join("")}
     </tbody></table>${list.length ? (list.length > 200 ? `<p class="faint" style="padding:8px 12px">200 premières sur ${list.length} (les plus chères) · le reste dans la collection, onglet « En vente ».</p>` : "") : '<div class="empty"><b>Rien en vente ici</b>Passe des cartes en « À vendre » ou « En vente » depuis la collection.</div>'}</div>`;
 }
 
@@ -312,6 +313,22 @@ export function mountVentes() {
     if (e.target.closest("[data-ebsync]")) { if (!EB.busy) ebaySync(); return; }
     const tr = e.target.closest("tr[data-id]"); if (!tr) return;
     if (e.target.closest("[data-sell]")) { openSell(tr.dataset.id); return; }
+    const pub = e.target.closest("[data-ebpub]");
+    if (pub) { const it = S.items.find((x) => x.id === tr.dataset.id); if (!it) return;
+      pub.disabled = true; pub.textContent = "Publication…";
+      sellerReady(true).then(async (st) => { EB.st = st;
+        if (!st.connected || !st.ready) { toast(st.connected ? "Compte eBay à préparer dans Réglages" : "Relie ton compte eBay dans Réglages"); renderVentes(); return; }
+        const r = await publishItem(it, st);
+        patch(it, { status: "ebay", extra: { ...(it.extra || {}), ebay: { ...r, qty: it.qty, price: priceOf(it) } } }); changed();
+        toast(`« ${esc(it.name)} » en ligne sur eBay à ${eur(priceOf(it))} · <a class="lnk" href="${listingUrl(r.listing, r.env)}" target="_blank" rel="noopener">voir l'annonce ↗</a>`); })
+        .catch((er) => { pub.disabled = false; pub.textContent = "Publier sur eBay"; toast("eBay : " + esc(er.message), 7000); });
+      return; }
+    const del = e.target.closest("[data-ebdel]");
+    if (del) { const it = S.items.find((x) => x.id === tr.dataset.id); if (!it || !confirm(`Retirer « ${it.name} » d'eBay ? L'annonce est terminée ; la carte repasse en « À vendre ».`)) return;
+      del.disabled = true; del.textContent = "Retrait…";
+      withdrawItem(it).then(() => { const { ebay, ...extra } = it.extra || {}; patch(it, { status: "avendre", extra }); changed(); toast(`« ${esc(it.name)} » retirée d'eBay`); })
+        .catch((er) => { del.disabled = false; del.textContent = "Retirer d'eBay"; toast("eBay : " + esc(er.message), 6000); });
+      return; }
     if (e.target.closest("[data-open]")) { location.hash = "#collection"; setTimeout(() => document.dispatchEvent(new CustomEvent("pc-open", { detail: tr.dataset.id })), 50); }
   });
   // miniature agrandie au survol, à droite, sans sortir de la fenêtre (comme le Comptoir)
