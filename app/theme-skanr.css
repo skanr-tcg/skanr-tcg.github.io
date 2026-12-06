@@ -122,15 +122,22 @@ select option{background:#0e1522;color:var(--ink)}
 html,body{overscroll-behavior:none}
 main{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;max-width:640px;padding:0;overflow:hidden}
 main > .view{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  padding-top:calc(var(--safe-top) + 20px);padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 16px);scrollbar-width:none}
+  padding-top:calc(var(--safe-top) + 20px);padding-bottom:calc(var(--tabs-h) + var(--safe-bot) + 16px);scrollbar-width:none}
 main > .view::-webkit-scrollbar{display:none}
 main > .view > *{flex-shrink:0}
 /* accueil : tout tient dans l'écran, les bandeaux se resserrent sur les petits téléphones */
-main > .home.view{overflow:hidden;padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 22px)}
+main > .home.view{overflow:hidden;padding-bottom:calc(var(--tabs-h) + var(--safe-bot) + 22px)}
 .home .band{flex:1 1 0;height:auto;min-height:48px;max-height:86px}
+/* iOS 26+ (appli sur l'écran d'accueil, barre d'état transparente) : tant que la page est moins haute que l'écran,
+   iOS la raccourcit de la barre d'état et laisse une bande vide en bas. Une page un peu plus haute lui rend tout
+   l'écran (mesuré sur iPhone : 797 → 844 px, sans défilement puisque la page fait alors la taille de l'écran). */
+@media (display-mode: standalone){html{min-height:calc(100% + env(safe-area-inset-top,0px))}}
 /* compensation du bug iOS 26 (écran raccourci de la barre d'état, voir fixIosViewport dans app.js) */
 main{bottom:calc(-1 * var(--vp-gap,0px))}
-.tabs{bottom:calc(-1 * var(--vp-gap,0px))}
+.tabs{bottom:calc(-1 * var(--vp-gap,0px));padding-bottom:var(--safe-bot)}
+/* iOS 27 : la page n'est dessinée que jusqu'à la hauteur raccourcie (le bas reste une bande vide, hors de la page) ;
+   la marge du bas couvre donc au moins la hauteur manquante, pour que les onglets restent visibles en entier */
+:root{--safe-bot:max(env(safe-area-inset-bottom,0px),calc(var(--vp-gap,0px) + 6px))}
 /* haut de l'écran : sur iOS 26 la zone sûre du haut peut valoir 0 alors que la barre d'état (floutée) recouvre la page ;
    on prend alors la hauteur manquante mesurée par fixIosViewport */
 :root{--safe-top:max(env(safe-area-inset-top,0px),var(--vp-gap,0px));--safe-t:var(--safe-top)}
