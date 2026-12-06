@@ -3,7 +3,9 @@
     python tools/dev_server.py [--port 8777]
 
 Sert le dossier app/ comme http.server, avec trois différences :
-- index.html reçoit le script tools/annotate.js (bouton crayon pour noter ce qu'il faut changer) ;
+- index.html et les maquettes du site (web/*.html) reçoivent le script tools/annotate.js
+  (bouton crayon pour noter ce qu'il faut changer) ;
+- les maquettes se rechargent seules dès qu'un de leurs fichiers change (/__mtime) ;
 - sw.js est remplacé par un service worker vide : on voit toujours la dernière version des fichiers ;
 - /__notes lit / écrit les notes dans feedback/ui-notes.json (+ feedback/ui-notes.md, lisible).
 Rien de tout ça n'est publié : l'appli en ligne ne change pas.
@@ -44,11 +46,14 @@ def save(notes):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"   # connexion gardée ouverte : plus de nouvelle connexion pour chaque fichier
+
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(APP), **k)
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
+        # « no-cache » : le navigateur garde les fichiers mais vérifie qu'ils n'ont pas changé (réponse 304, quasi instantanée)
+        self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def send_bytes(self, body, ctype, code=200):
@@ -64,6 +69,14 @@ class Handler(SimpleHTTPRequestHandler):
             html = (APP / "index.html").read_text(encoding="utf-8")
             html = html.replace("</body>", '<script src="/__annotate.js"></script>\n</body>')
             return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
+        if path.startswith("/web/") and (path.endswith(".html") or path == "/web/"):
+            f = APP / "web" / (path[5:] or "index.html")
+            if f.is_file():
+                html = f.read_text(encoding="utf-8").replace("</body>", '<script src="/__annotate.js"></script>' + chr(10) + '</body>')
+                return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
+        if path == "/__mtime":
+            last = max((x.stat().st_mtime for x in (APP / "web").glob("*") if x.is_file()), default=0)
+            return self.send_bytes(json.dumps(last).encode(), "application/json")
         if path == "/sw.js":
             return self.send_bytes(EMPTY_SW, "text/javascript")
         if path == "/__annotate.js":
@@ -87,7 +100,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if n.get("id") == data.get("id"):
                     n["done"] = not n.get("done")
         else:
-            keep = ("view", "viewLabel", "selector", "elText", "comment", "rect", "vw", "vh", "ts")
+            keep = ("view", "viewLabel", "selector", "elText", "comment", "rect", "vw", "vh", "ts", "drawing")
             note = {k: data.get(k) for k in keep}
             note["id"] = uuid.uuid4().hex[:8]
             note["done"] = False
@@ -96,7 +109,7 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_bytes(json.dumps(notes, ensure_ascii=False).encode("utf-8"), "application/json")
 
     def log_message(self, fmt, *args):
-        if "/__notes" in (args[0] if args else ""):
+        if "/__notes" in (args[0] if args else "") and "GET" not in (args[0] if args else ""):
             super().log_message(fmt, *args)
 
 
@@ -105,4 +118,5 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=8777)
     port = ap.parse_args().port
     print(f"Appli + mode annotation : http://localhost:{port}  (notes : {NOTES_MD})")
+    print(f"Maquettes du site       : http://localhost:{port}/web/  (rechargement automatique)")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

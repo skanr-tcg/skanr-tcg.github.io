@@ -9,7 +9,7 @@
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     page: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>', list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
     cards: '<rect x="7" y="3" width="12" height="16" rx="2"/><path d="M4 6v13a2 2 0 0 0 2 2h9"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    check: '<path d="m5 12 5 5 9-10"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+    check: '<path d="m5 12 5 5 9-10"/>', lasso: '<path d="M7 18c-3-1.5-4-4-3-7 1.5-4.5 8-7 13-5s5 7 1 9.5c-3 2-8 2-10 .5"/><path d="M7 18l-1.5 3"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
   const css = `
   [data-annot]{font:14px/1.4 Inter,system-ui,sans-serif;color:#eef3fa;box-sizing:border-box}
   [data-annot] *{box-sizing:border-box}
@@ -33,7 +33,13 @@
   .an-note.done{opacity:.45}
   .an-note .an-n{flex:none;width:24px;height:24px;border-radius:12px;background:#ff5b3a;color:#1e0802;display:grid;place-items:center;font:800 12px Inter,sans-serif}
   .an-note .an-txt{flex:1;min-width:0}.an-note small{display:block;color:#8a9ab5;font-size:12px}
-  .an-note button{min-height:32px;padding:0 8px}`;
+  .an-note button{min-height:32px;padding:0 8px}
+  .an-draw{position:fixed;inset:0;z-index:99997;cursor:crosshair;background:rgba(3,6,12,.12)}
+  .an-draw svg,.an-shape{position:fixed;left:0;top:0;overflow:visible;pointer-events:none}
+  .an-draw svg{width:100%;height:100%}
+  .an-shape{z-index:99996}
+  .an-draw path,.an-shape path,.an-temp path{fill:rgba(255,91,58,.08);stroke:#ff5b3a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .an-temp{position:fixed;left:0;top:0;width:100%;height:100%;z-index:99997;pointer-events:none}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
   let notes = [], aiming = false, hl = null, hint = null, bar = null, edit = null, list = null;
@@ -42,7 +48,18 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   /* where am I: visible page + open window */
+  const MAQ = location.pathname.startsWith("/web/");
   function where() {
+    if (MAQ) {   // maquettes du site : page + onglet ouvert + fenêtre / fiche ouverte
+      const file = location.pathname.split("/").pop() || "index.html", h1 = document.querySelector(".head h1, h1")?.textContent.trim() || file;
+      const tab = document.querySelector(".status-tabs .on"), tabT = tab ? tab.childNodes[0].textContent.trim() : "";
+      let key = "maquette:" + file + (tabT ? ":" + tabT : ""), label = `Maquette « ${h1} »` + (tabT ? ` › onglet ${tabT}` : "");
+      const step = document.querySelector(".step.on span");
+      if (step && document.querySelector("#p-imp.on")) { label += ` › étape ${step.textContent}`; key += ":" + step.textContent; }
+      const win = document.querySelector(".modal.show h3, .drawer.show h2");
+      if (win) { label += ` › fenêtre « ${win.textContent.trim()} »`; key += "|" + win.textContent.trim(); }
+      return { key, label };
+    }
     const v = [...document.querySelectorAll("main > .view")].find((x) => !x.hidden);
     let key = v?.id || "?", label = VIEW_NAMES[key] || key;
     if (key === "view-list") {
@@ -63,7 +80,7 @@
     }
     return parts.join(" > ");
   }
-  const pickable = (t) => t.closest("button,a,input,select,textarea,label,summary,h1,h2,h3,p,li,img,.row,.band,.tile,.stat,.panel,.seg,.chip,.stage,.status,header,nav") || t;
+  const pickable = (t) => t.closest("button,a,input,select,textarea,label,summary,h1,h2,h3,p,li,img,.row,.band,.tile,.stat,.panel,.seg,.chip,.stage,.status,header,nav,.pk,.grp,.box,.btn,.st,.cmc,.fld,.check,.acct,.fcard,.optc,.cand,.sellb,.mkb,.radio,.kpis>div,.adv,.pht,td,th") || t;
   const textOf = (t) => (t.getAttribute("aria-label") || t.innerText || t.placeholder || t.alt || t.tagName.toLowerCase()).trim().replace(/\s+/g, " ").slice(0, 80);
 
   /* handle + toolbar */
@@ -72,14 +89,16 @@
   function openBar() {
     bar = el(`<div class="an-bar"><div class="an-where"></div>
       <button class="pri" data-a="aim">${svg(I.target)} Viser un élément</button>
+      <button data-a="draw">${svg(I.lasso)} Entourer</button>
       <button data-a="page">${svg(I.page)} Note sur la page</button>
       <button data-a="list">${svg(I.list)} Mes notes</button>
-      <button data-a="demo">${svg(I.cards)} Cartes de démo</button>
+      ${MAQ ? "" : `<button data-a="demo">${svg(I.cards)} Cartes de démo</button>`}
       <button data-a="close" aria-label="Fermer">${svg(I.x)}</button></div>`);
     bar.onclick = (e) => {
       const a = e.target.closest("[data-a]")?.dataset.a;
       if (a === "aim") startAim();
       if (a === "page") openEdit(null);
+      if (a === "draw") startDraw();
       if (a === "list") openList();
       if (a === "demo") demo();
       if (a === "close") closeBar();
@@ -105,24 +124,55 @@
     if (!aiming || e.target.closest("[data-annot]")) return;
     e.preventDefault(); e.stopPropagation(); stopAim(); openEdit(pickable(e.target));
   }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { stopAim(); edit?.remove(); edit = null; list?.remove(); list = null; } }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { stopAim(); drawLayer?.remove(); drawLayer = null; tempShape?.remove(); tempShape = null; if (hint) hint.style.display = "none"; edit?.remove(); edit = null; list?.remove(); list = null; } }, true);
+
+  /* entourer à la souris : un trait à main levée, puis la note */
+  let drawLayer = null, tempShape = null;
+  const pathOf = (pts) => pts.map((p, i) => (i ? "L" : "M") + p[0] + "," + p[1]).join(" ") + " Z";
+  function startDraw() {
+    stopAim(); drawLayer?.remove();
+    drawLayer = el('<div class="an-draw"><svg><path d=""/></svg></div>');
+    hint ??= el('<div class="an-hint"></div>'); hint.textContent = "Entoure la zone à changer (clic maintenu) · Échap = annuler"; hint.style.display = "block";
+    const path = drawLayer.querySelector("path"); let pts = null;
+    drawLayer.addEventListener("pointerdown", (e) => { pts = [[e.clientX, e.clientY]]; try { drawLayer.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
+    drawLayer.addEventListener("pointermove", (e) => { if (!pts) return; const l = pts[pts.length - 1]; if (Math.hypot(e.clientX - l[0], e.clientY - l[1]) < 3) return; pts.push([e.clientX, e.clientY]); path.setAttribute("d", pathOf(pts)); });
+    drawLayer.addEventListener("pointerup", () => {
+      if (!pts || pts.length < 4) { pts = null; return; }
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const B = { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+      drawLayer.remove(); drawLayer = null; hint.style.display = "none";
+      // élément qui contient toute la zone : sert d'ancre pour reposer le dessin au bon endroit plus tard
+      const cx = (B.left + B.right) / 2, cy = (B.top + B.bottom) / 2;
+      let a = document.elementsFromPoint(cx, cy).find((x) => !x.closest("[data-annot]"));
+      while (a && a !== document.body) { const r = a.getBoundingClientRect(); if (r.left <= B.left + 4 && r.top <= B.top + 4 && r.right >= B.right - 4 && r.bottom >= B.bottom - 4) break; a = a.parentElement; }
+      const ar = a && a !== document.body ? a.getBoundingClientRect() : { left: 0, top: 0 };
+      // ce qu'il y a dans la zone (pour que Claude sache de quoi tu parles)
+      const inBox = (r) => r.width && r.height && r.left >= B.left - 2 && r.top >= B.top - 2 && r.right <= B.right + 2 && r.bottom <= B.bottom + 2;
+      const cand = [...(a || document.body).querySelectorAll("button,a,h1,h2,h3,h4,b,strong,img,input,select,label,td,th,.st,.cmc,.stat,.chip,.tag,small,span")].filter((x) => !x.closest("[data-annot]") && inBox(x.getBoundingClientRect()));
+      const top = cand.filter((x) => !cand.some((y) => y !== x && y.contains(x)));
+      const text = [...new Set(top.map(textOf).filter(Boolean))].slice(0, 6).join(" · ") || "zone sans texte";
+      tempShape = el(`<svg class="an-temp"><path d="${pathOf(pts)}"/></svg>`);
+      openEdit(null, { sel: a && a !== document.body ? selectorOf(a) : "", text, rect: { left: B.left, top: B.top, bottom: B.bottom, width: B.right - B.left, height: B.bottom - B.top },
+        pts: pts.map((p) => [Math.round(p[0] - ar.left), Math.round(p[1] - ar.top)]) });
+    });
+  }
 
   /* note editor */
-  function openEdit(target) {
+  function openEdit(target, drw) {
     edit?.remove();
-    const w = where(), r = target?.getBoundingClientRect();
-    edit = el(`<div class="an-edit"><div class="an-target"><b>${esc(w.label)}</b> · ${target ? "« " + esc(textOf(target)) + " »" : "toute la page"}</div>
+    const w = where(), r = drw ? drw.rect : target?.getBoundingClientRect();
+    edit = el(`<div class="an-edit"><div class="an-target"><b>${esc(w.label)}</b> · ${drw ? "zone entourée : « " + esc(drw.text) + " »" : target ? "« " + esc(textOf(target)) + " »" : "toute la page"}</div>
       <textarea placeholder="Qu'est-ce qu'il faut changer ici ?"></textarea>
       <div class="an-row"><button data-e="cancel">Annuler</button><button class="pri" data-e="save">${svg(I.check)} Enregistrer</button></div></div>`);
     const below = r && r.bottom + 220 < innerHeight;
     edit.style.top = r ? (below ? r.bottom + 8 : Math.max(8, r.top - 230)) + "px" : "80px";
-    if (target) { hl.style.display = "block"; Object.assign(hl.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
+    if (target && hl) { hl.style.display = "block"; Object.assign(hl.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
     const ta = edit.querySelector("textarea"); ta.focus();
     edit.onclick = (e) => {
       const a = e.target.closest("[data-e]")?.dataset.e; if (!a) return;
-      if (a === "save" && ta.value.trim()) api({ view: w.key, viewLabel: w.label, selector: target ? selectorOf(target) : "", elText: target ? textOf(target) : "", comment: ta.value.trim(), rect: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, vw: innerWidth, vh: innerHeight, ts: Date.now() });
+      if (a === "save" && ta.value.trim()) api({ view: w.key, viewLabel: w.label, selector: drw ? drw.sel : target ? selectorOf(target) : "", elText: drw ? "zone entourée : " + drw.text : target ? textOf(target) : "", drawing: drw ? { pts: drw.pts } : null, comment: ta.value.trim(), rect: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, vw: innerWidth, vh: innerHeight, ts: Date.now() });
       if (a === "save" && !ta.value.trim()) return;
-      edit.remove(); edit = null; if (hl) hl.style.display = "none";
+      edit.remove(); edit = null; if (hl) hl.style.display = "none"; tempShape?.remove(); tempShape = null;
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) edit.querySelector('[data-e="save"]').click(); });
   }
@@ -150,10 +200,15 @@
     pins.forEach((p) => p.remove()); pins = [];
     const w = where();
     notes.forEach((n, i) => {
-      if (n.done || n.view !== w.key || !n.selector) return;
-      let t; try { t = document.querySelector(n.selector); } catch { return; }
-      if (!t || !t.offsetParent) return;
-      const r = t.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+      if (n.done || n.view !== w.key || (!n.selector && !n.drawing)) return;
+      let t = null; if (n.selector) { try { t = document.querySelector(n.selector); } catch { return; } if (!t || !t.offsetParent) return; }
+      let r = t ? t.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      if (n.drawing?.pts?.length) {   // tracé entouré : reposé sur son élément d'ancrage
+        const pts = n.drawing.pts.map((q) => [q[0] + r.left, q[1] + r.top]), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+        pins.push(el(`<svg class="an-shape" width="${innerWidth}" height="${innerHeight}"><path d="${pathOf(pts)}"/></svg>`));
+        r = { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+      }
+      if (r.bottom < 0 || r.top > innerHeight) return;
       const p = el(`<button class="an-pin" title="${esc(n.comment)}">${i + 1}</button>`);
       p.style.left = Math.min(innerWidth - 28, r.right - 12) + "px"; p.style.top = Math.max(4, r.top - 10) + "px";
       p.onclick = () => { alert(`${i + 1}. ${n.comment}`); };
@@ -172,4 +227,29 @@
   }
 
   api();
+
+  /* maquettes : rechargement automatique quand Claude modifie un fichier, en gardant l'onglet et le défilement */
+  if (MAQ) {
+    const KEY = "an-restore:" + location.pathname;
+    try {
+      const st = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      if (st) { sessionStorage.removeItem(KEY);
+        setTimeout(() => {
+          if (st.tab) document.querySelector(`.status-tabs [data-p="${st.tab}"]`)?.click();
+          setTimeout(() => { document.querySelector(".content")?.scrollTo(0, st.y || 0); scrollTo(0, st.wy || 0); }, 120);
+          const t = el('<div class="an-hint" style="display:block;bottom:auto;top:14px;background:#2fd3ff;color:#03141c">Maquette mise à jour ✓</div>'); setTimeout(() => t.remove(), 1800);
+        }, 350); }
+    } catch {}
+    let stamp = null;
+    setInterval(() => {
+      if (edit || document.hidden) return;   // pas de rechargement pendant que tu écris une note
+      fetch("/__mtime").then((r) => r.json()).then((m) => {
+        if (stamp === null) { stamp = m; return; }
+        if (m !== stamp) {
+          sessionStorage.setItem(KEY, JSON.stringify({ tab: document.querySelector(".status-tabs .on")?.dataset.p || "", y: document.querySelector(".content")?.scrollTop || 0, wy: scrollY }));
+          location.reload();
+        }
+      }).catch(() => {});
+    }, 1200);
+  }
 })();

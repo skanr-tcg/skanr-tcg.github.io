@@ -19,6 +19,8 @@ il demande « commit » quand il valide.
   `.claude/launch.json`), puis http://localhost:8766.
 - Mode annotation (retours d'interface de l'utilisateur) : `python tools/dev_server.py` (config `skanr-annotation`,
   http://localhost:8777) ; crayon orange à droite → notes dans `feedback/ui-notes.md` (lire ce fichier, puis cocher « fait »).
+  Marche aussi sur les maquettes du site : http://localhost:8777/web/ (elles se rechargent seules quand un fichier de `app/web/` change).
+  `app/web/` est un **dépôt git privé séparé** (ignoré par le dépôt public, jamais publié) : y commiter les maquettes avec le même git.
 - Retours des testeurs : `python tools/discord_feedback.py [--since AAAA-MM-JJ]` → `feedback/discord.md`.
 - **Git** n'est pas dans le PATH : utiliser celui de GitHub Desktop
   `(Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cmd\git.exe" | Select-Object -Last 1).FullName`.

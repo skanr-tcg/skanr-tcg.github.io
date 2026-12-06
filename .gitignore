@@ -13,3 +13,5 @@ feedback/
 # Naruto Mythos: official card images (rebuilt by "mythos db/build_mythos_db.py")
 mythos db/images/
 __pycache__/
+# Maquettes du site (ordinateur) : dépôt privé séparé dans app/web, jamais publié
+app/web/
