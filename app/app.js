@@ -3764,12 +3764,13 @@ async function renderPhotos() {
   $("view-photos").classList.toggle("selecting", photoSelecting);
   $("photoActions").hidden = !photoSelecting;
   $("photoSelCount").textContent = `${photoSel.size} sélectionnée${photoSel.size > 1 ? "s" : ""}`;
-  $("photoActions").querySelectorAll('[data-pa="share"],[data-pa="del"]').forEach((b) => (b.disabled = !photoSel.size));
+  $("photoActions").querySelectorAll('[data-pa="share"],[data-pa="del"],[data-pa="send"]').forEach((b) => (b.disabled = !photoSel.size));
   $("photoGrid").innerHTML = ps.map((p) => `
     <button class="ph ${photoSel.has(p.id) ? "selected" : ""}" data-pid="${p.id}" aria-label="${esc(p.name || p.code || "Photo")}">
       <img src="${blobUrl(p)}" alt="" loading="lazy">
       ${photoSelecting ? `<span class="pick">${photoSel.has(p.id) ? ico("check") : ""}</span>` : ""}
       ${p.code ? `<span class="ph-code">${esc(p.code)}</span>` : ""}
+      ${p.sent && !photoSelecting ? `<span class="ph-sent" title="Sur le site">${ico("cloud")}</span>` : ""}
     </button>`).join("");
 }
 $("photoSelectBtn").addEventListener("click", () => { photoSelecting = !photoSelecting; photoSel.clear(); renderPhotos(); });
@@ -3787,6 +3788,36 @@ async function sharePhotos(list) {
     if (navigator.canShare?.({ files })) { await navigator.share({ files }); return; }
   } catch (e) { if (e?.name === "AbortError") return; }
   for (const f of files) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+}
+/** « Envoyer au site » : image réduite (1600 px) + vignette dans le stockage privé du compte (card-photos/<compte>/…),
+    fiche dans card_photos (supabase/schema-photos.sql). La photo reste aussi sur le téléphone ; p.sent la marque envoyée. */
+let sendingPhotos = false;
+async function sendPhotos(list, btn) {
+  if (!sb || !user) { toast("Connecte-toi (Réglages › Compte) pour envoyer tes photos au site"); return; }
+  if (sendingPhotos) return;
+  const todo = list; // déjà envoyée : renvoyée quand même (remplace celle du site, utile si elle y a été supprimée)
+  sendingPhotos = true; const span = btn?.querySelector("span"), label = span?.textContent;
+  let ok = 0, fail = "";
+  for (const p of todo) {
+    if (span) span.textContent = `Envoi ${ok + 1}/${todo.length}…`;
+    try {
+      const bmp = await createImageBitmap(p.blob), c = grab(bmp, 0, 0, bmp.width, bmp.height, 1600); bmp.close?.();
+      const big = await toBlob(c, 0.85), path = `${user.id}/${p.id}.jpg`, thumbPath = `${user.id}/${p.id}-t.jpg`;
+      for (const [k, b] of [[path, big], [thumbPath, p.thumb]]) {
+        const { error } = await sb.storage.from("card-photos").upload(k, b, { contentType: "image/jpeg", upsert: true });
+        if (error) throw error;
+      }
+      const line = sessions.flatMap((s) => s.items || []).find((x) => x.id === p.itemId);
+      const now = new Date().toISOString();
+      const { error } = await sb.from("card_photos").upsert({ id: p.id, item_id: p.itemId || "", session_id: p.sessionId || "", game: line?.game || "ygo", card_key: p.key || "", code: p.code || "",
+        name: p.name || "", w: c.width, h: c.height, bytes: big.size + (p.thumb?.size || 0), path, thumb_path: thumbPath, taken_at: new Date(p.createdAt).toISOString(), updated_at: now, deleted: false });
+      if (error) throw error;
+      p.sent = Date.now(); await idb.putPhoto(p); ok++;
+    } catch (e) { console.warn(e); fail = e?.message || String(e); break; }
+  }
+  sendingPhotos = false; if (span) span.textContent = label;
+  if (view === "photos") renderPhotos();
+  toast(fail ? `${ok} envoyée${ok > 1 ? "s" : ""}, envoi interrompu : ${esc(fail)}` : `${ok} photo${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""} au site`);
 }
 async function deletePhotos(ids) {
   for (const id of ids) { try { await idb.delPhoto(id); } catch {} dropUrls(id); }
@@ -3817,6 +3848,7 @@ $("photoActions").addEventListener("click", async (e) => {
   if (b.dataset.pa === "all") { if (photoSel.size === photoCache.length) photoSel.clear(); else photoCache.forEach((p) => photoSel.add(p.id)); renderPhotos(); return; }
   const list = photoCache.filter((p) => photoSel.has(p.id)); if (!list.length) return;
   if (b.dataset.pa === "share") return sharePhotos(list);
+  if (b.dataset.pa === "send") return sendPhotos(list, b);
   if (b.dataset.pa === "del") {
     if (Date.now() - photoDelArmed > 4000) { photoDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => (b.querySelector("span").textContent = "Supprimer"), 4000); return; }
     photoDelArmed = 0; await deletePhotos(list.map((p) => p.id)); photoSel.clear(); photoSelecting = false; renderPhotos(); toast(`${list.length} photo${list.length > 1 ? "s" : ""} supprimée${list.length > 1 ? "s" : ""}`);
@@ -3830,7 +3862,7 @@ function openViewer(i) {
   const d = new Date(p.createdAt);
   const fake = { code: p.code, nameFR: p.name, nameEN: p.name, lang: REGION[(p.code.split("-")[1] || "").replace(/\d.*$/, "")] || "French", cm: 0 };
   $("viewerInfo").innerHTML = `<strong>${esc(p.name || "Carte non identifiée")}</strong>
-    <span class="muted small">${p.code ? `<span class="code">${esc(p.code)}</span> · ` : ""}${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${p.w}×${p.h}</span>
+    <span class="muted small">${p.code ? `<span class="code">${esc(p.code)}</span> · ` : ""}${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${p.w}×${p.h}${p.sent ? " · sur le site" : ""}</span>
     ${p.code ? `<div class="edit-row">${marketLinks(fake)}</div>` : ""}`;
   $("viewer").hidden = false;
 }
@@ -3842,6 +3874,7 @@ $("viewer").addEventListener("click", async (e) => {
   if (a === "prev") return openViewer(viewerIdx > 0 ? viewerIdx - 1 : photoCache.length - 1);
   if (a === "next") return openViewer(viewerIdx < photoCache.length - 1 ? viewerIdx + 1 : 0);
   if (a === "share") return sharePhotos([photoCache[viewerIdx]]);
+  if (a === "send") { await sendPhotos([photoCache[viewerIdx]]); return openViewer(viewerIdx); }
   if (a === "del") {
     if (Date.now() - viewerDelArmed > 4000) { viewerDelArmed = Date.now(); toast("Appuie encore sur la corbeille pour supprimer cette photo"); return; }
     viewerDelArmed = 0; await deletePhotos([photoCache[viewerIdx].id]);

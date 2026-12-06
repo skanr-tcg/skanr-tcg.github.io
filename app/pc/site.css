@@ -634,3 +634,28 @@ tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
 .drow .dok{color:var(--ok);font-weight:700;font-size:12.5px}.drow .dmiss{color:var(--warn);font-weight:700;font-size:12.5px}
 .drow .r{text-align:right;font:800 13px var(--ft);font-style:italic;color:var(--price)}
 .drow.miss .dim img{filter:grayscale(1) brightness(.6)}
+
+/* ===== Photos : photos envoyées depuis l'appli ===== */
+#view-photos .head .btn{margin-left:10px}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.phc{border:0;padding:0;background:var(--surface);color:var(--ink);text-align:left;display:flex;flex-direction:column;cursor:pointer;border-bottom:2px solid transparent;transition:border-color .15s,transform .15s}
+.phc:hover{border-bottom-color:var(--o);transform:translateY(-2px)}
+.phim{display:block;aspect-ratio:3/4;background:#05080f;overflow:hidden}
+.phim img{width:100%;height:100%;object-fit:cover;display:block}
+.phtx{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;min-width:0}
+.phtx b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phtx .mono{font-size:11px;color:var(--muted)}
+.phtx small{font-size:11.5px}
+.phno{font-style:normal;color:#ffb35c}
+.mbox.phbox{width:1040px;max-width:96vw;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;padding:0;overflow:hidden}
+.phbig{position:relative;background:#03060c;display:grid;place-items:center;min-height:420px;max-height:86vh}
+.phbig img{max-width:100%;max-height:86vh;object-fit:contain;display:block}
+.phnav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:0;background:rgba(5,9,16,.7);color:#fff;font-size:30px;cursor:pointer;opacity:.6}
+.phnav:hover{opacity:1}.phnav.prev{left:8px}.phnav.next{right:8px}
+.phside{padding:28px 22px 20px 0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.phside h3{margin:0}
+.phside p{margin:0}
+.phcard{display:flex;flex-direction:column;gap:4px;background:var(--surface);padding:12px 14px;font-size:13px}
+.phcard .lnk{margin-top:4px;align-self:flex-start}
+.phside .mfoot{margin-top:auto;flex-wrap:wrap}
+.phside .kind{font:700 11px var(--ft);font-style:italic;text-transform:uppercase;color:var(--o);letter-spacing:.06em}

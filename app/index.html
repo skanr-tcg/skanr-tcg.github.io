@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=86">
+<link rel="stylesheet" href="style.css?v=87">
 <link rel="stylesheet" href="theme-skanr.css?v=7">
 </head>
 <body>
@@ -367,6 +367,7 @@
     <div class="photo-actions" id="photoActions" hidden>
       <strong id="photoSelCount">0 sélectionnée</strong>
       <button class="btn small" type="button" data-pa="all">Tout</button>
+      <button class="btn small" type="button" data-pa="send"><svg class="ico sm"><use href="#i-cloud"/></svg> <span>Envoyer au site</span></button>
       <button class="btn primary small" type="button" data-pa="share"><svg class="ico sm"><use href="#i-share"/></svg> Partager</button>
       <button class="btn small danger" type="button" data-pa="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span>Supprimer</span></button>
     </div>
@@ -551,6 +552,7 @@
   <div class="viewer-info" id="viewerInfo"></div>
   <div class="viewer-bar">
     <button class="icon-btn" type="button" data-v="prev" aria-label="Photo précédente"><svg class="ico"><use href="#i-chev"/></svg></button>
+    <button class="icon-btn" type="button" data-v="send" aria-label="Envoyer au site" title="Envoyer au site"><svg class="ico"><use href="#i-cloud"/></svg></button>
     <button class="btn primary" type="button" data-v="share"><svg class="ico sm"><use href="#i-share"/></svg> Partager / enregistrer</button>
     <button class="icon-btn del-ico" type="button" data-v="del" aria-label="Supprimer"><svg class="ico"><use href="#i-trash"/></svg></button>
     <button class="icon-btn" type="button" data-v="next" aria-label="Photo suivante"><svg class="ico"><use href="#i-chev"/></svg></button>
@@ -563,6 +565,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=123"></script>
+<script type="module" src="app.js?v=124"></script>
 </body>
 </html>
