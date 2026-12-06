@@ -198,7 +198,7 @@ async function deletion(req: Request, url: URL) {
   }
   const n = await req.json().catch(() => ({}));
   const id = n?.notification?.data?.userId;
-  if (id) await dropAccount(`ebay_user_id=eq.${encodeURIComponent(id)}`);
+  if (id) await db(`ebay_accounts?ebay_user_id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });   // tous environnements
   return new Response(null, { status: 204 });
 }
 
