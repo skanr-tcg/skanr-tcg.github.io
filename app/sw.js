@@ -1,6 +1,6 @@
 // Offline support: app files are served network-first (updates show up when online),
 // the OCR engine is cache-first (large and versioned), the card data network-first.
-const CACHE = "card-scanner-v107";
+const CACHE = "card-scanner-v108";
 const SHELL = ["./", "index.html", "style.css", "theme-skanr.css", "fonts/saira-italic-latin.woff2", "fonts/saira-italic-latin-ext.woff2", "app.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/logo.png", "icons/brands/cardmarket.png", "icons/brands/vinted.png", "icons/games/yugioh.png", "icons/games/riftbound.svg", "icons/games/onepiece.png", "icons/games/mythos.png", "icons/games/magic.svg", "data/cards.json", "offline-games.js", "core/cardpick.js", "visual-scan.js", "visual-scan/embed-worker.js", "visual-scan/track.js"];
 // ort-wasm.wasm (no SIMD) is only fetched by old phones, so it is cached on first use instead.
 const VENDOR = ["vendor/ort/ort.min.js", "vendor/ort/ort-wasm-simd.wasm", "vendor/paddle/det.onnx", "vendor/paddle/rec.onnx", "vendor/paddle/keys.txt", "vendor/supabase/supabase.js"];
@@ -32,6 +32,8 @@ const cacheFirst = (req, name) => caches.match(req).then((r) => r || fetch(req).
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  // site sur ordinateur (/pc/) : le navigateur s'en occupe seul (ni cache de l'appli, ni page de l'appli hors connexion)
+  if (url.pathname.includes("/pc/")) return;
   if (url.pathname.includes("/img/")) { e.respondWith(cacheFirst(e.request, IMG_CACHE)); return; }
   // models and index: kept by URL (a new version gets a new ?v= / ?h=); index-ygo.json (the list of the
   // index's cards and its hash) goes the normal network-first way below

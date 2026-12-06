@@ -5,7 +5,12 @@ import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES, toast } from "./store
 import { priceRow, onCardmarket } from "../core/games.js";
 import { cmIdOf } from "../core/csv.js";
 import { doneSessions, showIssue, openSessions, ISSUES } from "./collection.js";
-import { fetchReleve, analyse, askExtension, autoApply, PAID_URL } from "./releve.js";
+import { fetchReleve, analyse, askExtension, autoApply, PAID_URL, extensionFound } from "./releve.js";
+
+/** bandeau en haut à droite : l'extension SkanR pour Cardmarket (page d'installation guidée, publique) */
+const extBanner = () => extensionFound()
+  ? `<a class="extban on" href="extension.html" title="Guide de l'extension SkanR"><img src="../icons/icon-192.png" alt=""><span><b>Extension SkanR</b><small>installée ✓ · voir le guide</small></span></a>`
+  : `<a class="extban" href="extension.html"><img src="../icons/icon-192.png" alt=""><span><b>Extension SkanR pour Cardmarket</b><small>Installer en 5 min, guidé ›</small></span></a>`;
 
 const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", mg: "magic.svg" };
 let moveTab = "up";
@@ -91,7 +96,7 @@ export function renderHome() {
   const name = (S.user?.email || "").split("@")[0];
   $("homeBody").innerHTML = `
     <div class="head"><div><h1>Tableau de bord</h1><div class="hello">Bonjour ${esc(name)} · ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div></div>
-      <div class="acts" style="margin-left:auto;display:flex;gap:4px"><a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
+      <div class="acts" style="margin-left:auto;display:flex;gap:10px;align-items:center">${extBanner()}<a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
     ${quick(left.length)}
     <div class="g3">
       <div class="box hot"><h3>Valeur de mes collections <small>tous les jeux · cote Cardmarket du jour</small></h3>

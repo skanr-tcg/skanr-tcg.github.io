@@ -4,6 +4,7 @@
    Ce module ne touche pas à la collection : il rend des résultats, la page Ventes les enregistre. */
 import { ebayApi, ebayStatus } from "./ebay.js";
 import { imgHd, cote, GAMES } from "./store.js";
+import { photosOf, listingPhotoUrls } from "./photos.js";
 import { LANG_SHORT } from "../core/games.js";
 
 export const MK = "EBAY_FR";
@@ -101,13 +102,14 @@ export function blockers(it) {
   if (!it.condition) b.push("état non choisi");
   const p = priceOf(it);
   if (!(p > 0)) b.push("pas de prix"); else if (p < 1) b.push("prix sous 1 € (minimum eBay)");
-  if (!/^https:\/\//.test(imgHd(it) || "")) b.push("pas d'image");
+  if (!/^https:\/\//.test(imgHd(it) || "") && !photosOf(it.id).length) b.push("pas d'image");
   if (!JEU[it.game]) b.push("jeu non vendu sur eBay");
   if (!(it.qty > 0)) b.push("quantité nulle");
   return b;
 }
 
-function inventoryItem(it) {
+/** photos : liens des vraies photos de l'exemplaire (appli SkanR), montrées avant l'illustration officielle */
+function inventoryItem(it, photos = []) {
   const lang = LANGUE[it.lang] || it.lang, cond = COND_TXT[it.condition] || it.condition;
   const aspects = { "Jeu": [JEU[it.game]], "Nom de la carte": [it.name.slice(0, 65)], "Langue": [lang] };
   if (it.code || it.card_key) aspects["Numéro de carte"] = [it.code || it.card_key];
@@ -120,15 +122,17 @@ function inventoryItem(it) {
     <li>Jeu : ${html(GAMES[it.game]?.name || JEU[it.game])}</li>
     <li>Extension : ${html(it.set_name || "")} (${html(it.code || it.card_key)})</li>${it.rarity ? `<li>Rareté : ${html(it.rarity)}</li>` : ""}
     <li>Langue : ${html(lang)}</li><li>État : ${html(cond)} (barème Cardmarket)</li>${it.first_ed ? "<li>1re édition</li>" : ""}</ul>
-    <p>Photo d'illustration : la carte envoyée est celle décrite ci-dessus. Envoi soigné sous pochette et protection rigide.</p>`;
+    <p>${photos.length ? "Photos : la carte envoyée (exemplaire réel), puis l'illustration officielle." : "Photo d'illustration : la carte envoyée est celle décrite ci-dessus."} Envoi soigné sous pochette et protection rigide.</p>`;
+  const imageUrls = [...photos, imgHd(it)].filter((u) => /^https:\/\//.test(u || "")).slice(0, 24);
   return { body: { availability: { shipToLocationAvailability: { quantity: it.qty } }, condition: "USED_VERY_GOOD",
       conditionDescriptors: [{ name: "40001", values: [COND[it.condition]] }],
-      product: { title: titleOf(it), description, aspects, imageUrls: [imgHd(it)] } }, description };
+      product: { title: titleOf(it), description, aspects, imageUrls } }, description };
 }
 
 /** publie (ou met à jour) l'annonce d'une carte ; rend { sku, offer, listing } */
-export async function publishItem(it, st) {
-  const sku = skuOf(it), { body, description } = inventoryItem(it);
+export async function publishItem(it, st, photos) {   // photos : celles choisies (fenêtre d'annonce), sinon celles de l'exemplaire
+  const urls = await listingPhotoUrls(photos ?? photosOf(it.id)).catch(() => []);
+  const sku = skuOf(it), { body, description } = inventoryItem(it, urls);
   await ebayApi("PUT", `${INV}/inventory_item/${sku}`, { body });
   const offer = { availableQuantity: it.qty, categoryId: CAT, listingDescription: description, merchantLocationKey: LOC,
     listingPolicies: { fulfillmentPolicyId: st.pick.fulfillment, paymentPolicyId: st.pick.payment, returnPolicyId: st.pick.return },

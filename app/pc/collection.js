@@ -341,6 +341,7 @@ function drawer(id) {
       <label class="chk2"><input type="checkbox" data-k="signed"${it.signed ? " checked" : ""}> Signée</label>
     </div></div>
     <div class="sec"><h4>Ailleurs</h4><div class="links2">
+      <button class="btn sm primary" data-annonce="${esc(it.id)}" title="Titre, prix, description et photos pour Vinted, eBay ou un autre site">Préparer une annonce</button>
       <a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(cmLink(it))}"><img src="../web/pf-cardmarket.png" alt="" onerror="this.remove()">Cardmarket — offres filtrées</a>
       <a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent((it.code || it.card_key) + " " + (it.extra?.nameEN || it.name))}&LH_Sold=1&LH_Complete=1">eBay — ventes réussies</a>
     </div><p class="hint">Provenance : ${esc(it.source || "—")} · ajoutée le ${new Date(it.created_at).toLocaleDateString("fr-FR")}</p>

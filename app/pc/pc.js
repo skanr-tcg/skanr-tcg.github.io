@@ -10,6 +10,7 @@ import { mountVentes, renderVentes, openVentes } from "./ventes.js";
 import { mountListes, renderListes } from "./listes.js";
 import { mountPhotos, renderPhotos, loadPhotoIndex } from "./photos.js";
 import { startPresence } from "./releve.js";
+import "./annonce.js";   // « Préparer une annonce » (fiche carte)
 
 /* icônes de rareté des maquettes (dépôt privé, local seulement) : la page se redessine quand elles arrivent */
 const rs = document.createElement("script"); rs.src = "../web/maquette-raretes.js"; rs.onload = () => route(); document.head.append(rs);

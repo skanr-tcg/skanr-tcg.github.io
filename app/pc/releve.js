@@ -132,10 +132,11 @@ async function present() {
   const ids = presId ? [presId] : [...new Set([REL?.ext, ...KNOWN_EXT].filter(Boolean))];
   for (const id of ids) {
     const ok = await new Promise((res) => { try { chrome.runtime.sendMessage(id, { type: "skanr-present" }, (x) => res(!chrome.runtime.lastError && !!x)); } catch { res(false); } });
-    if (ok) { presId = id; return; }
+    if (ok) { presId = id; localStorage.setItem("pc-releve-ext", id); return; }   // retenu aussi pour la page extension.html
   }
   presId = null;   // extension rechargée ou absente : on recherche au prochain tour
 }
+export const extensionFound = () => !!presId;   // l'extension SkanR répond (bandeau de l'Accueil)
 export function startPresence() { present(); setInterval(present, 30000); }
 
 /* ventes de la relève absentes de la collection (autre version, tapis, accessoires…) : comptées dans le bilan,

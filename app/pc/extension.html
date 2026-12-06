@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkanR — installer l'extension Cardmarket</title>
+<meta name="description" content="Installe l'extension SkanR pour Cardmarket en quelques minutes : téléchargement, installation guidée pas à pas.">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preload" href="../fonts/saira-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="pc.css">
+<link rel="stylesheet" href="site.css">
+<style>
+/* page publique (sans connexion) : installer l'extension SkanR, pas à pas */
+body{overflow:auto;background:var(--bg)}
+.xw{max-width:1040px;margin:0 auto;padding:28px 24px 70px}
+.xtop{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+.xtop img{width:46px;height:46px;border-radius:12px}
+.xtop .lnk{margin-left:auto;font-size:13.5px}
+.xhero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:30px;align-items:center;background:var(--surface);padding:30px 32px;position:relative}
+.xhero h1{margin:0 0 8px;font:800 34px/1.1 var(--ft);font-style:italic;text-transform:uppercase}
+.xhero h1 em{color:var(--o);font-style:italic}
+.xhero p{color:var(--muted);margin:0 0 18px;font-size:15px;line-height:1.55;max-width:560px}
+.xdl{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.xdl .btn{justify-content:center;padding:14px 18px;font-size:15px}
+.xdl small{color:var(--faint);text-align:center;font-size:12px}
+.xok{display:none;background:rgba(47,211,255,.1);border-left:3px solid var(--o);padding:10px 14px;font-size:13.5px;margin-top:14px}
+.xok.vu{display:block}
+.xwarn{display:none;background:rgba(255,179,92,.1);border-left:3px solid #ffb35c;padding:10px 14px;font-size:13.5px;margin-top:14px}
+.xwarn.vu{display:block}
+.xfeat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 34px}
+.xfeat div{background:var(--surface);padding:14px 16px;font-size:13px;color:var(--muted);line-height:1.45}
+.xfeat b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.xprog{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.xprog h2{margin:0;font:800 22px var(--ft);font-style:italic;text-transform:uppercase}
+.xprog .bar{flex:1;height:6px;background:var(--surface-2);position:relative;overflow:hidden}
+.xprog .bar i{position:absolute;inset:0 auto 0 0;background:var(--o);transition:width .3s}
+.xprog small{color:var(--muted);font-size:13px;min-width:70px;text-align:right}
+.xsteps{display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.xs{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:16px;align-items:start;background:var(--surface);padding:18px 20px;border-left:3px solid transparent;transition:border-color .2s,opacity .2s}
+.xs.fait{border-left-color:var(--o);opacity:.62}
+.xs .n{width:40px;height:40px;display:grid;place-items:center;background:var(--surface-2);font:800 18px var(--ft);font-style:italic;color:var(--o)}
+.xs.fait .n{background:var(--o);color:var(--cyan-ink,#03141c)}
+.xs h3{margin:2px 0 6px;font-size:16px}
+.xs p{margin:0 0 8px;color:var(--muted);font-size:13.5px;line-height:1.55}
+.xs p:last-child{margin-bottom:0}
+.xs kbd,.xs .chip{text-transform:none;letter-spacing:0;background:var(--surface-2);border:1px solid var(--line-2);padding:1px 7px;font:600 12.5px var(--f);color:var(--ink);white-space:nowrap}
+.xcopy{display:flex;gap:0;margin:6px 0 8px;max-width:520px}
+.xcopy code{flex:1;background:var(--bg);border:1px solid var(--line-2);border-right:0;padding:8px 12px;font:600 13px Consolas,monospace;color:var(--ink);overflow:auto;white-space:nowrap}
+.xcopy button{border:0;background:var(--o);color:#03141c;font-weight:700;padding:0 14px;cursor:pointer}
+.xs .fait-b{border:1px solid var(--line-2);background:transparent;color:var(--muted);padding:6px 12px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.xs.fait .fait-b{background:var(--o);border-color:var(--o);color:#03141c}
+.xfin{display:none;background:var(--surface);border-left:3px solid var(--o);padding:18px 20px;margin-top:12px;font-size:14.5px}
+.xfin.vu{display:block}
+.xfaq{margin-top:34px}
+.xfaq h2{font:800 22px var(--ft);font-style:italic;text-transform:uppercase;margin:0 0 12px}
+.xfaq details{background:var(--surface);margin-bottom:6px;padding:0 18px}
+.xfaq summary{cursor:pointer;padding:14px 0;font-weight:700;font-size:14px}
+.xfaq details p{margin:0 0 14px;color:var(--muted);font-size:13.5px;line-height:1.55}
+.xpriv{margin-top:26px;color:var(--faint);font-size:12.5px;line-height:1.55}
+@media (max-width:820px){.xhero{grid-template-columns:1fr}.xfeat{grid-template-columns:1fr 1fr}.xs{grid-template-columns:36px minmax(0,1fr)}.xs .fait-b{grid-column:2}}
+</style>
+</head>
+<body>
+<div class="xw">
+  <div class="xtop"><img src="../icons/icon-192.png" alt="SkanR"><b style="font:800 20px var(--ft);font-style:italic">SkanR</b><a class="lnk" href="./">Retour au site ›</a></div>
+
+  <section class="xhero">
+    <div>
+      <h1>L'extension <em>SkanR</em> pour Cardmarket</h1>
+      <p>Un bouton sur Cardmarket pour aller plus vite : mise en vente de masse depuis un CSV, messages aux acheteurs, export du stock, bilan des ventes, suivi La Poste… et la relève de tes commandes payées vers le site SkanR, pendant qu'il est ouvert.</p>
+      <div class="xok" id="xOk">✓ L'extension est déjà installée dans ce navigateur<span id="xVer"></span>. Rien à faire : les mises à jour se font toutes seules.</div>
+      <div class="xwarn" id="xWarn"></div>
+    </div>
+    <div class="xdl">
+      <a class="btn primary" id="xDl" href="https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/SkanR-Installateur.zip">Télécharger l'installateur</a>
+      <small id="xInfo">Windows · Brave, Chrome ou Edge · gratuit</small>
+    </div>
+  </section>
+
+  <div class="xfeat">
+    <div><b>5 minutes, une seule fois</b>Suis les étapes ci-dessous et coche-les au fur et à mesure.</div>
+    <div><b>Mises à jour automatiques</b>Les nouvelles versions arrivent toutes seules, rien à refaire.</div>
+    <div><b>Ne fait rien à ta place</b>Elle prépare et remplit ; c'est toujours toi qui valides sur Cardmarket.</div>
+    <div><b>Tes données restent chez toi</b>Stock, commandes et bilan restent sur ton ordinateur.</div>
+  </div>
+
+  <div class="xprog"><h2>Installation guidée</h2><div class="bar"><i id="xBar" style="width:0"></i></div><small id="xCount">0 / 7</small></div>
+  <div class="xsteps" id="xSteps">
+    <div class="xs" data-s="1"><div class="n">1</div><div>
+      <h3>Télécharge l'installateur</h3>
+      <p>Clique sur <b>Télécharger l'installateur</b> en haut de la page. Tu obtiens un fichier <span class="chip">SkanR-Installateur.zip</span> dans ton dossier Téléchargements.</p>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+
+    <div class="xs" data-s="2"><div class="n">2</div><div>
+      <h3>Ouvre le zip et lance l'installateur</h3>
+      <p>Clic droit sur le zip › <b>Extraire tout…</b> › <b>Extraire</b>, puis double-clique sur <span class="chip">SkanR-Installateur.exe</span>.</p>
+      <p>Windows peut afficher « <b>Windows a protégé votre ordinateur</b> » : c'est normal pour un petit programme qui n'est pas vendu en magasin. Clique sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b>.</p>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+
+    <div class="xs" data-s="3"><div class="n">3</div><div>
+      <h3>Choisis ton navigateur et termine l'installation</h3>
+      <p>L'installateur te demande ton navigateur (Brave, Chrome ou Edge). À la dernière page, <b>laisse les cases cochées</b> : la page des extensions et le dossier de l'extension s'ouvrent tout seuls.</p>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+
+    <div class="xs" data-s="4"><div class="n">4</div><div>
+      <h3>Ouvre la page des extensions</h3>
+      <p>Si elle ne s'est pas ouverte, copie cette adresse et colle-la dans la barre d'adresse (les navigateurs interdisent de cliquer dessus) :</p>
+      <div class="xcopy"><code id="xUrlExt">chrome://extensions</code><button data-copy="xUrlExt">Copier</button></div>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+
+    <div class="xs" data-s="5"><div class="n">5</div><div>
+      <h3>Active le « Mode développeur »</h3>
+      <p>C'est un interrupteur <b>en haut à droite</b> de la page des extensions (sous Edge : en bas à gauche). Il doit passer en bleu.</p>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+
+    <div class="xs" data-s="6"><div class="n">6</div><div>
+      <h3>Clique sur « Charger l'extension non empaquetée »</h3>
+      <p>Le bouton apparaît en haut à gauche après l'étape 5. Dans la fenêtre qui s'ouvre, colle ce chemin dans la barre d'adresse du haut, appuie sur <kbd>Entrée</kbd>, puis clique sur <b>Sélectionner un dossier</b> :</p>
+      <div class="xcopy"><code id="xDir">%LOCALAPPDATA%\Mon comptoir\extension</code><button data-copy="xDir">Copier</button></div>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+
+    <div class="xs" data-s="7"><div class="n">7</div><div>
+      <h3>Recharge Cardmarket</h3>
+      <p>Ouvre cardmarket.com (connecté à ton compte) et appuie sur <kbd>F5</kbd>. Le bouton rond avec le logo SkanR apparaît sur la droite de la page : clique dessus pour voir tous les raccourcis.</p>
+    </div><button class="fait-b" data-fait>Fait</button></div>
+  </div>
+  <div class="xfin" id="xFin">🎉 C'est terminé ! Pour que tes ventes Cardmarket arrivent sur SkanR, garde le <a class="lnk" href="./">site SkanR</a> ouvert dans ce navigateur : l'extension relève alors tes commandes payées toute seule.</div>
+
+  <div class="xfaq">
+    <h2>Ça ne marche pas ?</h2>
+    <details><summary>Je ne vois pas « Mode développeur »</summary><p>Sous Chrome et Brave, il est en haut à droite de la page des extensions ; sous Edge, dans le menu de gauche, en bas.</p></details>
+    <details><summary>Le bouton rond n'apparaît pas sur Cardmarket</summary><p>Vérifie que l'extension SkanR est activée (interrupteur bleu sur la page des extensions), puis recharge Cardmarket avec F5.</p></details>
+    <details><summary>Une erreur rouge « Manifest » apparaît</summary><p>Le mauvais dossier a été choisi : il faut celui qui s'appelle <b>extension</b> et contient manifest.json (étape 6).</p></details>
+    <details><summary>Firefox, Safari, Mac ?</summary><p>Pas compatible pour l'instant : l'extension fonctionne sous Windows avec Brave, Chrome ou Edge. Vivaldi et Opera devraient marcher (adresse vivaldi://extensions ou opera://extensions), sans garantie.</p></details>
+    <details><summary>À quoi sert le petit programme installé ?</summary><p>Il ne se lance que lorsqu'une page Cardmarket ou le site SkanR est ouvert, et s'arrête tout seul ensuite ; il ne démarre pas avec Windows. Il sert aux étiquettes, aux images de cartes, aux mises à jour, et garde sur ton ordinateur ce que l'extension relève pour le site SkanR.</p></details>
+    <details><summary>J'avais déjà l'extension sous son ancien nom</summary><p>Relance simplement le nouvel installateur : il remplace l'ancienne version au même endroit, sans rien perdre. L'extension s'appelle désormais SkanR.</p></details>
+  </div>
+  <p class="xpriv">L'extension lit Cardmarket comme tu le ferais, au rythme d'un humain, et ne valide jamais rien à ta place. Rien n'est envoyé ailleurs que sur ton ordinateur, sauf vers le site SkanR (ton compte) quand tu l'ouvres. SkanR n'est pas affilié à Cardmarket.</p>
+</div>
+
+<script>
+/* étapes cochées (gardées dans ce navigateur), boutons « Copier », détection du navigateur et de l'extension */
+(() => {
+  const $ = (id) => document.getElementById(id), KEY = "skanr-ext-etapes", steps = [...document.querySelectorAll(".xs")];
+  let done; try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { done = new Set(); }
+  const draw = () => {
+    steps.forEach((s) => { const on = done.has(s.dataset.s); s.classList.toggle("fait", on); s.querySelector("[data-fait]").textContent = on ? "✓ Fait" : "Fait"; });
+    $("xBar").style.width = (done.size / steps.length * 100) + "%"; $("xCount").textContent = `${done.size} / ${steps.length}`;
+    $("xFin").classList.toggle("vu", done.size === steps.length);
+    localStorage.setItem(KEY, JSON.stringify([...done]));
+  };
+  $("xSteps").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-copy]");
+    if (c) { navigator.clipboard.writeText($(c.dataset.copy).textContent).then(() => { const t = c.textContent; c.textContent = "Copié ✓"; setTimeout(() => (c.textContent = t), 1500); }); return; }
+    const f = e.target.closest("[data-fait]"); if (!f) return;
+    const s = f.closest(".xs").dataset.s; done.has(s) ? done.delete(s) : done.add(s); draw();
+  });
+  $("xDl").addEventListener("click", () => { done.add("1"); draw(); });
+  draw();
+
+  // navigateur : adresse de la page des extensions, avertissement hors Windows / Firefox
+  const ua = navigator.userAgent, brave = !!navigator.brave, edge = /Edg\//.test(ua), opera = /OPR\//.test(ua), vivaldi = /Vivaldi/.test(ua);
+  $("xUrlExt").textContent = brave ? "brave://extensions" : edge ? "edge://extensions" : opera ? "opera://extensions" : vivaldi ? "vivaldi://extensions" : "chrome://extensions";
+  const warn = (t) => { $("xWarn").textContent = t; $("xWarn").classList.add("vu"); };
+  if (/Firefox\//.test(ua)) warn("Tu es sur Firefox : l'extension n'y fonctionne pas. Ouvre cette page avec Brave, Chrome ou Edge.");
+  else if (!/Windows/.test(ua)) warn("L'installateur est pour Windows : ouvre cette page sur ton ordinateur Windows.");
+
+  // version publiée (GitHub) et extension déjà installée ?
+  fetch("https://api.github.com/repos/skanr-tcg/skanr-tcg.github.io/releases/latest").then((r) => r.ok ? r.json() : null).then((r) => {
+    const a = r?.assets?.find((x) => x.name === "SkanR-Installateur.zip");
+    if (a) $("xInfo").textContent = `Version ${String(r.tag_name).replace(/^\D+/, "")} · ${(a.size / 1e6).toFixed(0)} Mo · Windows · Brave, Chrome ou Edge`;
+  }).catch(() => {});
+  const ids = ["jhnednophfgilmjcnbndbaakagdcdlol"];
+  try { const rel = JSON.parse(localStorage.getItem("pc-releve-ext") || "null"); if (rel) ids.unshift(rel); } catch {}
+  if (window.chrome?.runtime?.sendMessage) for (const id of ids) {
+    try { chrome.runtime.sendMessage(id, { type: "skanr-present" }, (x) => { if (chrome.runtime.lastError || !x) return; $("xOk").classList.add("vu"); if (x.version) $("xVer").textContent = ` (version ${x.version})`; }); } catch {}
+  }
+})();
+</script>
+</body>
+</html>

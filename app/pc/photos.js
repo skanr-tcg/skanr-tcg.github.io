@@ -34,6 +34,20 @@ export function photoStrip(itemId) {
     + (like.length ? `<div class="sec dph like" data-phlike="${esc(itemId)}"><h4>Même carte, autre exemplaire <small>${like.length}</small></h4><div class="dphs">${thumbs(like)}</div>
         <p class="hint">Photos prises sur une autre ligne de ta collection (autre état, langue ou commentaire possible) : vérifie avant de t'en servir pour une annonce.</p></div>` : "");
 }
+/** liens des images (1600 px) de ces photos pour une annonce : eBay les télécharge, ils restent valables 1 an */
+export async function listingPhotoUrls(list, days = 365) {
+  if (!list?.length) return [];
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(list.map((p) => p.path), days * 86400);
+  if (error) throw error;
+  return (data || []).map((r) => r.signedUrl).filter(Boolean);
+}
+/** télécharge l'image d'une photo (nom de fichier : code-nom.jpg) */
+export async function downloadPhoto(p, n = 0) {
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(p.path, 120, { download: fileName(p, n) });
+  if (error) throw error;
+  const l = document.createElement("a"); l.href = data.signedUrl; document.body.append(l); l.click(); l.remove();
+}
+export { url as photoUrl, sign as signPhotos };
 export async function fillPhotoStrip(root) {
   const imgs = [...(root?.querySelectorAll("img[data-phpath]") || [])]; if (!imgs.length) return;
   await sign(imgs.map((i) => i.dataset.phpath));
@@ -100,17 +114,13 @@ async function openViewer(id, from) {
     </div></div>`;
   m.classList.add("show");
 }
-const fileName = (p) => `${(p.code || "carte").replace(/[^\w-]+/g, "")}${p.name ? "-" + p.name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\w]+/g, "-").slice(0, 40) : ""}.jpg`;
+const fileName = (p, n = 0) => `${(p.code || "carte").replace(/[^\w-]+/g, "")}${p.name ? "-" + p.name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\w]+/g, "-").slice(0, 40) : ""}${n ? "-" + n : ""}.jpg`;
 async function viewerAct(a) {
   const list = VL, p = list[idx], m = $("mPhoto");
   if (a === "close" || a === "go") { m.classList.remove("show"); return; }
   if (!p) return;
   if (a === "prev" || a === "next") { const n = list.length; return openViewer(list[(idx + (a === "next" ? 1 : n - 1)) % n].id); }
-  if (a === "dl") {
-    const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(p.path, 120, { download: fileName(p) });
-    if (error) { toast("Téléchargement impossible : " + esc(error.message)); return; }
-    const l = document.createElement("a"); l.href = data.signedUrl; document.body.append(l); l.click(); l.remove(); return;
-  }
+  if (a === "dl") { downloadPhoto(p).catch((er) => toast("Téléchargement impossible : " + esc(er.message))); return; }
   if (a === "del") {
     if (!confirm("Supprimer cette photo du site ? Elle reste dans l'appli sur ton téléphone (tu pourras la renvoyer).")) return;
     const { error: e1 } = await sb.storage.from(BUCKET).remove([p.path, p.thumb_path]);

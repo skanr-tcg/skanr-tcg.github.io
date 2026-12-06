@@ -668,3 +668,31 @@ tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
 .dph .dphs button:hover{border-bottom-color:var(--o)}
 .dph .dphs img{width:100%;height:100%;object-fit:cover;display:block}
 .dph h4 small{font:500 12px var(--f);color:var(--muted)}
+
+/* ===== Préparer une annonce ===== */
+.mbox.annbox{width:900px;max-width:96vw;max-height:92vh;overflow:auto}
+.anseg{margin:4px 0 16px}
+.anlay{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}
+.anf{display:flex;flex-direction:column;gap:12px}
+.anf .fld label{display:flex;align-items:center;gap:8px}
+.anf .fld .lnk{margin-left:auto}
+.anf .in2{width:100%}
+.anf textarea.in2{font:13px/1.5 var(--f);resize:vertical}
+.anp h4{margin:0 0 8px}.anp h4 small{font:500 12px var(--f);color:var(--muted)}
+.angrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;margin-bottom:10px}
+.anph{position:relative;display:block;aspect-ratio:3/4;background:#05080f;cursor:pointer;overflow:hidden;outline:2px solid transparent;outline-offset:-2px;opacity:.55;transition:opacity .15s}
+.anph.on{outline-color:var(--o);opacity:1}
+.anph input{position:absolute;top:5px;left:5px;z-index:1;accent-color:var(--o)}
+.anph img{width:100%;height:100%;object-fit:cover;display:block}
+.anph small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#ffb35c;font-size:10px;text-align:center;padding:2px}
+.anhint{margin:0 auto 0 0;align-self:center}
+
+/* bandeau de l'Accueil : extension SkanR (page extension.html) */
+.extban{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 7px;background:linear-gradient(100deg,rgba(47,211,255,.16),rgba(31,111,255,.08));border:1px solid rgba(47,211,255,.35);color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s}
+.extban:hover{border-color:var(--o);transform:translateY(-1px)}
+.extban img{width:38px;height:38px;border-radius:9px}
+.extban span{display:flex;flex-direction:column;line-height:1.25}
+.extban b{font-size:13px}
+.extban small{font-size:12px;color:var(--o);font-weight:700}
+.extban.on{background:var(--surface);border-color:var(--line-2)}
+.extban.on small{color:var(--muted);font-weight:600}
