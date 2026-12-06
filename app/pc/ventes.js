@@ -1,11 +1,14 @@
 /* SkanR sur ordinateur — Ventes : les cartes en vente par plateforme (Cardmarket, eBay, Vinted, « À vendre »),
    l'anti-double vente (même carte en vente à plusieurs endroits), la vente notée à la main (prix, date, plateforme),
    et le bilan (chiffre, cartes vendues, marge quand le prix d'achat est connu, par plateforme, par mois).
-   La publication d'annonces eBay / Vinted viendra avec le compte développeur eBay (voir le rapport du projet). */
+   eBay (ebaysell.js) : « Synchroniser eBay » publie, met à jour ou retire les annonces selon la collection ;
+   les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
 import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
+import { ebayStatus, sellerReady } from "./ebay.js";
+import { publishItem, withdrawItem, blockers, priceOf, listingUrl, ebaySales } from "./ebaysell.js";
 
 const PF = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", avendre: "À vendre" };
 const LOGO = { cm: "pf-cardmarket.png", ebay: "pf-ebay.png", vinted: "pf-vinted.png" };
@@ -24,19 +27,89 @@ function doubles() {
   return [...m.values()].filter((l) => new Set(l.map((i) => i.status)).size > 1);
 }
 
+/* ---- eBay : la collection fait foi ; on compare avec ce qui est en ligne (extra.ebay = { listing, offer, qty, price, env }) ---- */
+let EB = { busy: "", st: null };
+const ebOf = (it) => it.extra?.ebay;
+function ebayPlan() {
+  const pub = [], upd = [], del = [], live = [], blocked = [];
+  for (const it of S.items) {
+    const e = ebOf(it);
+    if (it.status === "ebay") {
+      const b = blockers(it);
+      if (!e?.listing) (b.length ? blocked : pub).push(it);
+      else { live.push(it); if (!b.length && (e.qty !== it.qty || e.price !== priceOf(it))) upd.push(it); }
+    } else if (e?.listing && !(it.status === "vendu" && it.extra?.sold_on === "ebay")) del.push(it);   // plus en vente sur eBay (retirée, vendue ailleurs)
+  }
+  return { pub, upd, del, live, blocked };
+}
+function ebayBar() {
+  const p = ebayPlan(), todo = p.pub.length + p.upd.length + p.del.length;
+  if (pf !== "ebay" && !todo && !p.blocked.length) return "";
+  const st = EB.st, env = st?.env === "sandbox" ? ' <span class="faint">(test Sandbox)</span>' : "";
+  const head = !st ? '<span class="faint">Lecture du compte eBay…</span>'
+    : !st.connected ? `<span>Aucun compte eBay relié.</span> <a class="lnk" href="#reglages">Le relier dans Réglages ›</a>`
+    : !st.ready ? `<span>Compte eBay à préparer (lieu d'expédition, politiques).</span> <a class="lnk" href="#reglages">Réglages ›</a>`
+    : `<span><b>${p.live.length}</b> en ligne${env}${p.pub.length ? ` · <b>${p.pub.length}</b> à publier` : ""}${p.upd.length ? ` · <b>${p.upd.length}</b> à mettre à jour` : ""}${p.del.length ? ` · <b>${p.del.length}</b> à retirer` : ""}</span>`;
+  const btn = st?.ready && todo ? `<button class="btn primary sm" data-ebsync${EB.busy ? " disabled" : ""}>${EB.busy || `Synchroniser eBay (${todo})`}</button>` : "";
+  const bl = p.blocked.length ? `<small>${p.blocked.length} carte${p.blocked.length > 1 ? "s" : ""} pas publiable${p.blocked.length > 1 ? "s" : ""} : ${p.blocked.slice(0, 4).map((i) => `${esc(i.name)} (${blockers(i).join(", ")})`).join(" · ")}${p.blocked.length > 4 ? "…" : ""}</small>` : "";
+  return `<div class="ebbar">${logo("ebay")}<div>${head}${bl}</div>${btn}</div>`;
+}
+const ebCell = (it) => { const e = ebOf(it); if (it.status !== "ebay") return "";
+  if (e?.listing) return ` <a class="eblink" href="${listingUrl(e.listing, e.env)}" target="_blank" rel="noopener" title="Voir l'annonce sur eBay">en ligne ↗</a>`;
+  const b = blockers(it); return b.length ? ` <span class="ebwait" title="${esc(b.join(", "))}">bloquée</span>` : ' <span class="ebwait">à publier</span>'; };
+
+async function ebaySync() {
+  const p = ebayPlan(), st = await sellerReady(true); EB.st = st;
+  if (!st.ready) { toast("Compte eBay à préparer dans Réglages"); renderVentes(); return; }
+  const jobs = [...p.del.map((it) => ["del", it]), ...p.upd.map((it) => ["pub", it]), ...p.pub.map((it) => ["pub", it])], errs = [];
+  let done = 0;
+  for (const [k, it] of jobs) {
+    EB.busy = `eBay… ${++done}/${jobs.length}`; if (!$("view-ventes").hidden) { const b = document.querySelector("[data-ebsync]"); if (b) b.textContent = EB.busy; }
+    try {
+      if (k === "del") { await withdrawItem(it); const { ebay, ...extra } = it.extra || {}; patch(it, { extra }); }
+      else { const r = await publishItem(it, st); patch(it, { extra: { ...(it.extra || {}), ebay: { ...r, qty: it.qty, price: priceOf(it) } } }); }
+    } catch (e) { errs.push(`${it.name} : ${e.message}`); }
+  }
+  EB.busy = ""; changed(); renderVentes();
+  toast(errs.length ? `eBay : ${jobs.length - errs.length}/${jobs.length} fait. ${esc(errs[0])}${errs.length > 1 ? ` (+${errs.length - 1})` : ""}` : `eBay à jour : ${jobs.length} opération${jobs.length > 1 ? "s" : ""}`, errs.length ? 9000 : 3000);
+}
+
+/* ventes eBay : chaque ligne de commande d'une carte SkanR est notée une fois (extra.ebay_line) */
+let ebSalesAt = 0;
+async function ebayRelSales(force) {
+  if (!force && Date.now() - ebSalesAt < 5 * 60e3) return; ebSalesAt = Date.now();
+  let lines; try { if (!(await ebayStatus()).connected) return; lines = await ebaySales(90); } catch { return; }
+  const seen = new Set(S.items.map((i) => i.extra?.ebay_line).filter(Boolean)); let n = 0;
+  for (const l of lines) {
+    if (l.cancelled || seen.has(l.line)) continue;
+    const it = S.items.find((x) => x.id === l.id && x.status !== "vendu"); if (!it) continue;
+    const q = Math.min(it.qty, l.qty), ch = { status: "vendu", sold_price: Math.round(l.price * 100) / 100, sold_at: l.at,
+      extra: { ...(it.extra || {}), sold_on: "ebay", ebay_line: l.line, ebay_order: l.order } };
+    try {
+      if (q < it.qty) { const { id, created_at, updated_at, ...rest } = it;
+        const [row] = await insertRows([{ ...rest, ...ch, id: uid(), qty: q }], { ignoreDuplicates: false }); S.items.unshift(row);
+        patch(it, { qty: it.qty - q, extra: { ...(it.extra || {}), ebay: ebOf(it) && { ...ebOf(it), qty: it.qty - q } } });   // eBay a déjà baissé la quantité en ligne
+      } else patch(it, ch);
+      n++;
+    } catch (e) { console.warn("vente eBay", e); }
+  }
+  if (n) { changed(); toast(`${n} vente${n > 1 ? "s" : ""} eBay notée${n > 1 ? "s" : ""}`); }
+}
+
 function saleTab() {
   const all = onSale(), d = doubles(), list = all.filter((i) => pf === "all" || i.status === pf).sort((a, b) => (cote(b) ?? 0) - (cote(a) ?? 0));
   const n = (k) => all.filter((i) => i.status === k).reduce((a, i) => a + i.qty, 0), v = (k) => all.filter((i) => i.status === k).reduce((a, i) => a + (i.price ?? cote(i) ?? 0) * i.qty, 0);
   const shown = list.slice(0, 200);
   return `<p class="faint" style="font-size:12px;margin:12px 0 -6px">Montants au prix demandé (« Mon prix »), sinon à la cote.</p><div class="pfcards">${["cm", "ebay", "vinted", "avendre"].map((k) => `<button class="pfc${pf === k ? " on" : ""}" data-pf="${k}">${logo(k)}<span><b>${n(k).toLocaleString("fr-FR")}</b><small>${PF[k]} · ${eur(v(k))}</small></span></button>`).join("")}
       <button class="pfc${pf === "all" ? " on" : ""}" data-pf="all"><span><b>${all.reduce((a, i) => a + i.qty, 0).toLocaleString("fr-FR")}</b><small>Tout · ${eur(all.reduce((a, i) => a + (i.price ?? cote(i) ?? 0) * i.qty, 0))}</small></span></button></div>
+    ${ebayBar()}
     ${d.length ? `<div class="issuebar"><i>!</i><div><b>Anti-double vente : ${d.length} carte${d.length > 1 ? "s" : ""} en vente sur plusieurs plateformes</b><small>${d.slice(0, 4).map((l) => `${esc(l[0].name)} (${l.map((i) => PF[i.status]).join(" + ")})`).join(" · ")}${d.length > 4 ? "…" : ""}. Quand elle se vend quelque part, pense à la retirer des autres.</small></div></div>` : ""}
     <div class="tablewrap"><table><thead><tr><th></th><th>Carte</th><th>État · langue</th><th>Plateforme</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th></th></tr></thead><tbody>
     ${shown.map((it) => { const dbl = d.some((l) => l.includes(it));
       return `<tr data-id="${esc(it.id)}"><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
         <td><div class="cname"><b>${esc(it.name)}${dbl ? '<span class="dup">aussi ailleurs</span>' : ""}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small></div></td>
         <td>${condBadge(it.condition)} <span class="faint">${esc(LANG_SHORT[it.lang] || it.lang || "")}</span></td>
-        <td><select class="tsel" data-move>${["cm", "ebay", "vinted", "avendre"].map((k) => `<option value="${k}"${it.status === k ? " selected" : ""}>${PF[k]}</option>`).join("")}<option value="collection">Retirer de la vente</option></select></td>
+        <td><select class="tsel" data-move>${["cm", "ebay", "vinted", "avendre"].map((k) => `<option value="${k}"${it.status === k ? " selected" : ""}>${PF[k]}</option>`).join("")}<option value="collection">Retirer de la vente</option></select>${ebCell(it)}</td>
         <td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r">${it.price != null ? eur(it.price) : '<span class="faint">—</span>'}</td>
         <td class="r"><button class="btn primary sm" data-sell>Vendue…</button></td></tr>`; }).join("")}
     </tbody></table>${list.length ? (list.length > 200 ? `<p class="faint" style="padding:8px 12px">200 premières sur ${list.length} (les plus chères) · le reste dans la collection, onglet « En vente ».</p>` : "") : '<div class="empty"><b>Rien en vente ici</b>Passe des cartes en « À vendre » ou « En vente » depuis la collection.</div>'}</div>`;
@@ -171,7 +244,12 @@ export function renderVentes() {
   if (tab === "ship" && !relLoaded) loadShip();
 }
 /** à l'ouverture de la page : relit la relève et note seul ce qui est sûr */
-export async function openVentes() { relLoaded = false; renderVentes(); await autoApply(true); await loadShip(); }
+export async function openVentes() {
+  relLoaded = false; renderVentes();
+  sellerReady().then((s) => { EB.st = s; if (tab === "sale") renderVentes(); }).catch(() => { EB.st = { connected: false }; });
+  ebayRelSales();
+  await autoApply(true); await loadShip();
+}
 
 /* ---- vendre : prix, quantité (une partie seulement : la ligne est coupée en deux), date, plateforme ---- */
 function openSell(id) {
@@ -230,6 +308,7 @@ export function mountVentes() {
     const p = e.target.closest("[data-pf]"); if (p) { pf = p.dataset.pf; renderVentes(); return; }
     const pr = e.target.closest("[data-per]"); if (pr) { period = pr.dataset.per; renderVentes(); return; }
     if (e.target.id === "soldCsv") { soldCsv(); return; }
+    if (e.target.closest("[data-ebsync]")) { if (!EB.busy) ebaySync(); return; }
     const tr = e.target.closest("tr[data-id]"); if (!tr) return;
     if (e.target.closest("[data-sell]")) { openSell(tr.dataset.id); return; }
     if (e.target.closest("[data-open]")) { location.hash = "#collection"; setTimeout(() => document.dispatchEvent(new CustomEvent("pc-open", { detail: tr.dataset.id })), 50); }
@@ -246,7 +325,8 @@ export function mountVentes() {
       const d = all.filter((x) => x.classList.contains("done")).reduce((s, x) => s + qty(x), 0), t = all.reduce((s, x) => s + qty(x), 0), pr = body.querySelector(".pprog");
       if (pr) { pr.querySelector("b").textContent = d; pr.querySelector(".pbar i").style.width = (t ? d / t * 100 : 0) + "%"; } return; }
     const s = e.target.closest("[data-move]"); if (!s) return; const it = S.items.find((x) => x.id === s.closest("tr").dataset.id); if (!it) return;
-    patch(it, { status: s.value }); changed(); toast(s.value === "collection" ? "Retirée de la vente" : `Passée en « ${ST[s.value]} »`); });
+    patch(it, { status: s.value }); changed();
+    toast((s.value === "collection" ? "Retirée de la vente" : `Passée en « ${ST[s.value]} »`) + (s.value === "ebay" || ebOf(it)?.listing ? " · « Synchroniser eBay » pour mettre l'annonce à jour" : "")); });
   $("mSell").addEventListener("click", (e) => { if (e.target.id === "sGo") saveSell(); if (e.target === $("mSell") || e.target.closest("[data-close]")) $("mSell").classList.remove("show"); });
   $("mSell").addEventListener("keydown", (e) => { if (e.key === "Enter") saveSell(); if (e.key === "Escape") $("mSell").classList.remove("show"); });
 }

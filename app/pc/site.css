@@ -6,7 +6,13 @@
 .lg .brand{padding:0 0 20px}
 .lg h2{margin:0 0 6px;font:800 24px var(--ft);font-style:italic;text-transform:uppercase}
 .lg p{margin:0 0 16px;color:var(--muted);font-size:13px}
-.lg .oauth{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.lg .oauth{display:grid;gap:8px;margin-top:10px}
+.lg .oauth-btn{justify-content:center;gap:10px;padding:11px 18px}
+.lg .oauth-btn svg{width:20px;height:20px;flex:none;stroke:none}
+.lg .oauth-btn.google{--bb:#fff;color:#1f1f1f}
+.lg .oauth-btn.discord{--bb:#5865F2;color:#fff}
+.lg .oauth-btn.discord svg path{fill:currentColor}
+.lg .oauth-btn:disabled{opacity:.6}
 .lg .err{color:#ff8fa3;font-size:12.5px;min-height:18px;margin:6px 0}
 .lg .sep{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11px;text-transform:uppercase;font-weight:700;margin:14px 0 4px}
 .lg .sep::before,.lg .sep::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -218,6 +224,10 @@ select.in2{min-width:180px}
 .mono{font-family:Consolas,monospace}
 .rgdet{display:flex;align-items:center;gap:14px;background:var(--o-soft);border-left:3px solid var(--o);padding:10px 14px;margin-bottom:10px}
 .rgebay{display:flex;align-items:center;gap:14px;font-size:13.5px}.rgebay .btn{margin-left:auto}
+.ebseller{margin-top:12px;padding:12px 14px;background:var(--surface);display:grid;gap:8px;font-size:13px}
+.ebrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ebrow>b{width:120px;flex:none}.ebrow select.in2{min-width:260px}
+.ebnew{border-left:3px solid var(--o);padding:8px 12px;background:var(--o-soft);display:grid;gap:6px}.ebnew small{color:var(--muted)}
+.ebstate .ok{color:#5fd39a;font-weight:700}
 .rgdet b{display:block;font-size:13.5px}.rgdet small{color:var(--muted);font-size:12px}.rgdet .btn{margin-left:auto}
 /* choix des classeurs (vue Classeur par commentaire) */
 .bswitch .btn{margin-left:8px}
@@ -463,7 +473,10 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;backgr
 .months div span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:var(--faint)}
 .months div em{position:absolute;top:-17px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--muted);font-style:normal}
 .bar2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 12px}.bar2 .spacer{flex:1}
-.lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+#view-ventes .lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}   /* pas .lg seul : c'est aussi la carte de connexion */
+.ebbar{display:flex;align-items:center;gap:14px;background:var(--surface);border-left:3px solid #e53238;padding:10px 14px;margin:12px 0;font-size:13px}
+.ebbar>div{display:grid;gap:3px}.ebbar small{color:var(--muted);font-size:12px}.ebbar .btn{margin-left:auto}.ebbar .pfl{width:22px;height:22px}
+.eblink{font-size:11.5px;font-weight:700;color:#5fd39a;white-space:nowrap}.ebwait{font-size:11.5px;color:var(--faint);white-space:nowrap}
 #view-ventes .grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
 #view-ventes .box{background:var(--surface);border-top:3px solid var(--line-2);padding:16px 18px;margin-bottom:14px}
 #view-ventes .box.flat{background:transparent;padding:0;border:0}

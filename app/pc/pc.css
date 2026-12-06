@@ -644,7 +644,7 @@ img[src^="pf-"]{background:none!important;padding:0!important;border-radius:23%;
 .sellb .pf,.sellb .pf.pf-eb{width:30px;height:30px}
 .mkb .lgx,.acct .lgx{background:none!important;width:38px;height:38px}
 .mkb .lgx img,.acct .lgx img{width:38px!important;height:38px!important}
-.plat img,.lg img,.cde img,.grp .lg img{width:20px!important;height:20px!important}
+.plat img,#view-ventes .lg img,.cde img,.grp .lg img{width:20px!important;height:20px!important}
 .st img{width:18px!important;height:18px!important}
 
 /* eBay : tuile allongée (2:1), plus lisible ; les cadres qui la contiennent s'élargissent */
