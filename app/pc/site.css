@@ -217,6 +217,7 @@ select.in2{min-width:180px}
 .loc2.over{outline:2px dashed var(--o)}
 .mono{font-family:Consolas,monospace}
 .rgdet{display:flex;align-items:center;gap:14px;background:var(--o-soft);border-left:3px solid var(--o);padding:10px 14px;margin-bottom:10px}
+.rgebay{display:flex;align-items:center;gap:14px;font-size:13.5px}.rgebay .btn{margin-left:auto}
 .rgdet b{display:block;font-size:13.5px}.rgdet small{color:var(--muted);font-size:12px}.rgdet .btn{margin-left:auto}
 /* choix des classeurs (vue Classeur par commentaire) */
 .bswitch .btn{margin-left:8px}

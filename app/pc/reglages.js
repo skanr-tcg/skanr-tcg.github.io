@@ -3,6 +3,7 @@
    est son préfixe Cardmarket (CM12 → pages CM12-01, CM12-02…), le même que lit la vue Classeur de la collection. */
 import { $, esc, toast, S, saveLocation, changed } from "./store.js";
 import { binderPage, nat } from "./binders.js";
+import { mountEbay, renderEbay } from "./ebay.js";
 
 const KIND = { classeur: "Classeur", boite: "Boîte", rack: "Rack" };
 
@@ -36,6 +37,7 @@ export function renderReglages() {
   if (det.length) $("rgDet").innerHTML = `<div><b>${det.length} classeur${det.length > 1 ? "s" : ""} repéré${det.length > 1 ? "s" : ""} dans tes commentaires</b><small>Choisis lesquels dans Collection → vue Classeur → « Choisir les classeurs ». ${det.slice(0, 12).map(([b, e]) => `<span class="mono">${esc(e.label)}</span> (${e.pages.size ? e.pages.size + " p." : e.n + " cartes"})`).join(" · ")}${det.length > 12 ? " …" : ""}</small></div><button class="btn primary sm" id="rgAddDet">Les ajouter en emplacements</button>`;
   $("lbBinder").innerHTML = `<option value="">— préfixe libre —</option>` + locs.filter((l) => l.kind === "classeur" && l.comment).map((l) => `<option value="${esc(l.comment)}">${esc(l.name)} (${esc(l.comment)})</option>`).join("");
   if (!$("lbl").hidden) lbl();
+  renderEbay();
 }
 
 /* ---------- étiquettes : plusieurs commentaires par étiquette, traits de coupe entre eux ---------- */
@@ -109,4 +111,5 @@ export function mountReglages() {
   $("lbBinder").onchange = (e) => { if (e.target.value) openLbl({ comment: e.target.value }); };
   ["lbPre", "lbFrom", "lbTo", "lbDig", "lbPer", "lbPaper", "lbSize"].forEach((id) => $(id).addEventListener("input", lbl));
   $("lbPrint").onclick = printLabels;
+  mountEbay();
 }
