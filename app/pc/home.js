@@ -2,7 +2,7 @@
    par jeu, ce qu'il reste à faire, cotes du jour de tes cartes (moyenne d'hier contre moyenne 7 jours),
    statuts de vente et activité récente. Tout vient des données déjà chargées (store.js). */
 import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES } from "./store.js";
-import { priceRow } from "../core/games.js";
+import { priceRow, onCardmarket } from "../core/games.js";
 import { cmIdOf } from "../core/csv.js";
 import { doneSessions, showIssue } from "./collection.js";
 
@@ -42,7 +42,7 @@ export function renderHome() {
   const pts = history(total), prev = pts.length > 1 ? pts[pts.length - 2][1] : null;
   const done = doneSessions(), left = S.sessions.filter((s) => !done.has(s.id));
   const noPrice = items.filter((i) => i.status === "avendre" && i.price == null && cote(i) == null).length;
-  const noId = items.filter((i) => !cmIdOf(i)).length, noCond = items.filter((i) => !i.condition).length;
+  const noId = items.filter((i) => onCardmarket(i.game) && !cmIdOf(i)).length, noCond = items.filter((i) => !i.condition).length;
   const st = Object.keys(ST).map((k) => [k, S.items.filter((i) => i.status === k).reduce((a, i) => a + i.qty, 0)]);
   const mv = movers(items), top = [...items].sort((a, b) => (cote(b) ?? 0) - (cote(a) ?? 0)).slice(0, 7);
   const imports = new Map(); for (const i of S.items) if (i.source?.startsWith("import:")) { const h = imports.get(i.source) || { file: i.extra?.file || "Import", t: i.created_at, n: 0 }; h.n += i.qty; imports.set(i.source, h); }

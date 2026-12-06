@@ -3,7 +3,7 @@
    Les corrections se font dans l'appli, ou dans la collection une fois la session rangée. */
 import { $, esc, eur, toast, S, sb, condBadge, rarIcon, imgTag, cote, GAMES } from "./store.js";
 import { fromSession, storeSessions } from "./collection.js";
-import { LANG_SHORT, loadGame, dataFor } from "../core/games.js";
+import { LANG_SHORT, loadGame, dataFor, onCardmarket } from "../core/games.js";
 import { buildCardmarketCsv, DEFAULT_RULE } from "../core/csv.js";
 
 const LIVE_MS = 3 * 60 * 1000;          // modifiée depuis moins de 3 min : le téléphone scanne sans doute encore
@@ -39,7 +39,7 @@ function detail(keep) {
   const all = rowsOf(s), live = isLive(s), part = stored(s), q = fq.trim().toLowerCase();
   const rows = all.filter((r) => flt === "all" || (flt === "doubt" && doubt(r))).filter((r) => !q || (r.comment || "").toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q) || (r.code || "").toLowerCase().includes(q))
     .sort((a, b) => (b._raw.createdAt || 0) - (a._raw.createdAt || 0));
-  const games = [...new Set(all.map((r) => r.game))];
+  const games = [...new Set(all.map((r) => r.game))].filter(onCardmarket);   // pas de CSV Cardmarket pour un jeu qui n'y est pas vendu
   el.innerHTML = `<div class="dhead"><div><span class="kind">${live ? "Session en direct" : part >= 1 ? "Session rangée" : "Session à ranger"}</span><h2>${esc(s.name || when(s.created_at))}</h2></div>
       <div class="stats"><div class="stat"><small>Cartes</small><b>${all.reduce((a, r) => a + r.qty, 0)}</b></div><div class="stat"><small>Valeur</small><b>${eur(value(all))}</b></div><div class="stat"><small>À vérifier</small><b style="color:var(--o)">${all.filter(doubt).length}</b></div></div>
       <div class="acts">${part > 0 ? `<a class="btn ghost sm" href="#collection?src=${encodeURIComponent("session:" + s.id)}" style="text-decoration:none">Voir ses cartes dans la collection</a>` : ""}${part >= 1 ? '<span class="okmsg">✓ Toutes les cartes sont dans ta collection</span>' : `<button class="btn primary sm" data-a="store">${part > 0 ? "Ranger les nouvelles cartes" : "Ranger dans la collection"}</button>`}

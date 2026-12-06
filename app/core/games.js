@@ -7,9 +7,12 @@ export const GAMES = {
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=160&fm=webp&accountingTag=RB` },
   op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u },
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
-  nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u },
+  nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u, offCardmarket: true },   // pas (encore) vendu sur Cardmarket
   mg: { name: "Magic", cm: "Magic", file: "magic.json", lang: "French", img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },
 };
+
+/** Le jeu se vend-il sur Cardmarket ? Sinon : pas d'identifiant Cardmarket ni de CSV à exiger (Naruto Mythos pour l'instant). */
+export const onCardmarket = (g) => !GAMES[g]?.offCardmarket;
 
 /* adresse des données et des vignettes : à côté du site une fois en ligne, sinon (en local) celles du site publié */
 const ROOT = new URL("../", import.meta.url);

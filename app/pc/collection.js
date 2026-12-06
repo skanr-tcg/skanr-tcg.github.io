@@ -1,6 +1,6 @@
 /* SkanR sur ordinateur — page Collection : tableau, filtres, sélection et actions groupées, fiche carte,
    rangement des sessions de scan de l'appli (copiées, jamais modifiées). */
-import { GAMES, dataFor, candidatesFor, cmPrice, priceRow, cardImage, LANG_SHORT } from "../core/games.js";
+import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, LANG_SHORT } from "../core/games.js";
 import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb } from "./store.js";
@@ -15,7 +15,7 @@ export const selection = () => S.items.filter((i) => sel.has(i.id));
 const inTab = (it, t) => t === "all" || (t === "sale" ? SALE.includes(it.status) : it.status === t);
 /* cartes à corriger (alertes de l'export et de l'Accueil) : la collection filtrée sur elles, avec ce qu'il faut faire */
 export const ISSUES = {
-  noid: { label: "sans identifiant Cardmarket", test: (it) => it.status !== "vendu" && !cmIdOf(it),
+  noid: { label: "sans identifiant Cardmarket", test: (it) => it.status !== "vendu" && onCardmarket(it.game) && !cmIdOf(it),
     help: "Ouvre chaque carte et choisis sa <b>version</b> (rareté) dans la fiche : l'identifiant Cardmarket se remplit tout seul. Sans identifiant, Cardmarket refuse la ligne à l'import du CSV." },
   nocond: { label: "sans état", test: (it) => it.status !== "vendu" && !it.condition, help: "Choisis l'état dans la fiche, ou sélectionne-les toutes et utilise « État… » dans la barre du bas. Sinon elles partent en NM." },
   noprice: { label: "sans prix ni cote", test: (it) => it.status !== "vendu" && it.price == null && cote(it) == null, help: "Donne un prix dans la fiche (« Mon prix »), ou sélectionne-les et règle le prix dans le tableau." },
@@ -313,7 +313,7 @@ function drawer(id) {
   const it = S.items.find((x) => x.id === id); if (!it) return closeDrawer();
   drawerId = id; const D = dataFor(it.game), cands = candidatesFor(it.card_key, it.game), id0 = cmIdOf(it), row = id0 ? priceRow(id0) : null;
   const rows = visible(), i = rows.findIndex((x) => x.id === id);
-  $("dPos").textContent = i >= 0 ? `${i + 1} / ${rows.length}` : "";
+  $("dPos").textContent = i >= 0 ? `${i + 1} / ${rows.length}${F.issue ? " à corriger" : ""}` : "";
   const other = it.lang === "French" ? it.extra?.nameEN : it.extra?.nameFR;
   $("dBody").innerHTML = `<div class="top2">${imgTag(it, "dimg", true)}
       <div><h2>${esc(it.name || it.card_key)}</h2>${other && other !== it.name ? `<div class="en">${esc(other)}</div>` : ""}
@@ -321,7 +321,7 @@ function drawer(id) {
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
       </div></div>
-    ${!id0 && it.status !== "vendu" ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
+    ${!id0 && it.status !== "vendu" && onCardmarket(it.game) ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
     ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
       return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
     <div class="sec"><h4>Cet exemplaire</h4><div class="form2">
@@ -344,6 +344,15 @@ function drawer(id) {
   $("drawer").classList.add("show"); $("scrim").classList.add("show"); syncUrl();
 }
 function closeDrawer() { drawerId = null; $("drawer").classList.remove("show"); $("scrim").classList.remove("show"); syncUrl(); }
+/* liste « à corriger » : une fois la carte corrigée, la suivante s'ouvre toute seule */
+function nextFix(list, id) {
+  if (!F.issue) return false;
+  const it = S.items.find((x) => x.id === id); if (!it || ISSUES[F.issue].test(it)) return false;
+  const i = list.findIndex((x) => x.id === id), rest = list.slice(i + 1).concat(list.slice(0, i)).filter((x) => ISSUES[F.issue].test(x));
+  if (rest.length) { drawer(rest[0].id); toast(`Corrigée ✓ · encore ${rest.length} à corriger`); }
+  else { closeDrawer(); toast("Tout est corrigé ✓"); }
+  return true;
+}
 const step = (d) => { const rows = visible(), i = rows.findIndex((x) => x.id === drawerId); const n = rows[i + d]; if (n) drawer(n.id); };
 
 /* ================= événements ================= */
@@ -401,13 +410,13 @@ export function mountCollection() {
     if (k === "qty") v = Math.max(0, parseInt(v, 10) || 0);
     if (k === "condition" || k === "location_id") v = v || null;
     if (k === "comment") v = String(v).trim();
-    patch(it, { [k]: v }); render();
+    const list = visible(); patch(it, { [k]: v }); render(); nextFix(list, it.id);
   });
   $("dBody").addEventListener("click", async (e) => {
     const it = S.items.find((x) => x.id === drawerId); if (!it) return;
     const vb = e.target.closest("[data-ver]");
-    if (vb) { const c = candidatesFor(it.card_key, it.game).find((x) => x.rarity === vb.dataset.ver);
-      patch(it, { rarity: c.rarity, cm_id: typeof c.cm === "number" && c.cm ? c.cm : null, extra: { ...(it.extra || {}), card: c.card, cm: Array.isArray(c.cm) ? c.cm : undefined } }); render(); toast("Version choisie : " + esc(c.rarity)); return; }
+    if (vb) { const c = candidatesFor(it.card_key, it.game).find((x) => x.rarity === vb.dataset.ver), list = visible();
+      patch(it, { rarity: c.rarity, cm_id: typeof c.cm === "number" && c.cm ? c.cm : null, extra: { ...(it.extra || {}), card: c.card, cm: Array.isArray(c.cm) ? c.cm : undefined } }); render(); if (!nextFix(list, it.id)) toast("Version choisie : " + esc(c.rarity)); return; }
     if (e.target.closest("[data-del]")) { await softDelete([it.id]); S.items = S.items.filter((x) => x.id !== it.id); closeDrawer(); changed(); toast("Carte retirée · <button class=\"lnk\" id=\"undoOne\">Annuler</button>"); $("undoOne")?.addEventListener("click", async () => { await softDelete([it.id], false); await loadAll(); }); }
   });
   document.addEventListener("keydown", (e) => {

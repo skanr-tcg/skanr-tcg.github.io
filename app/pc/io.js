@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — page Import / Export.
    Export : CSV Cardmarket (Lister en masse, BetterCardMarket) avec règle de prix et vérifications.
    Import : CSV Cardmarket / SkanR / PowerTools, aperçu, fusion ou ajout, historique annulable. */
-import { GAMES, loadGame, dataFor } from "../core/games.js";
+import { GAMES, loadGame, dataFor, onCardmarket } from "../core/games.js";
 import { openCsvCards } from "./csvcards.js";
 import { showIssue } from "./collection.js";
 import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, DEFAULT_RULE } from "../core/csv.js";
@@ -20,7 +20,8 @@ function scopes() {
     ["filter", `Le filtre actuel de la collection`, visible()],
     ["avendre", `Tout ce qui est « À vendre »`, S.items.filter((i) => i.status === "avendre")],
     ["all", `Toute la collection (hors vendues)`, S.items.filter((i) => i.status !== "vendu")],
-  ].filter(([k, , l]) => k !== "selection" || l.length);
+  ].map(([k, lab, l]) => [k, lab, l.filter((i) => onCardmarket(i.game))])   // Naruto Mythos & co : pas de CSV Cardmarket
+    .filter(([k, , l]) => k !== "selection" || l.length);
 }
 function exportList() {
   const sc = scopes(), cur = sc.find(([k]) => k === scope) || sc.find(([, , l]) => l.length) || sc[0];
@@ -141,7 +142,7 @@ async function doImport() {
   $("imGo").disabled = true; $("imGo").textContent = "Import…";
   try { await insertRows(add); imp = null; await loadAll();
     // après l'import : ses cartes à corriger (sans identifiant Cardmarket : inconnues ou plusieurs versions), sinon toutes ses cartes
-    const fixN = S.items.filter((i) => i.source === id && !cmIdOf(i)).length, src = encodeURIComponent(id);
+    const fixN = S.items.filter((i) => i.source === id && onCardmarket(i.game) && !cmIdOf(i)).length, src = encodeURIComponent(id);
     toast(`Import terminé : ${add.length} ligne(s) ajoutée(s)${merged.length ? `, ${merged.length} quantité(s) additionnée(s)` : ""} · ${fixN ? `<a class="lnk" href="#collection?src=${src}&issue=noid&view=table">${fixN} à corriger ›</a>` : `<a class="lnk" href="#collection?src=${src}">Voir ›</a>`}`); }
   catch (e) { toast("Import interrompu : " + esc(e.message || e)); $("imGo").disabled = false; }
 }
