@@ -709,7 +709,9 @@ async function startCamera() {
     audioCtx?.resume?.();
     if (liveTrack()) {
       // camera still open (we only left the Scanner for a moment): just resume
-      if (video.srcObject !== stream) video.srcObject = stream;
+      // iOS keeps the size the video had while its page was hidden (picture shrunk inside the frame until the
+      // app is reopened): plugging the stream in again rebuilds the picture at the right size
+      video.srcObject = null; video.srcObject = stream;
       await video.play().catch(() => {});
       await waitForFrames(1500).catch(async () => { await openCamera(); });
     } else {
