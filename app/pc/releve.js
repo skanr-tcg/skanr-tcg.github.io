@@ -23,7 +23,7 @@ function readCsv(text) {   // « ; », guillemets doublés (format de l'export C
   return rows;
 }
 /** lignes de commande de la relève : { key, orderId, game, pid, qty, name, set, price, comment, cond, lang, first } */
-function lines(rel) {
+export function lines(rel) {
   const out = [];
   // l'export Cardmarket couvre tous les jeux, une section par famille (« Yugioh Cartes », « Tapis de jeu »…) : le jeu vient
   // de l'en-tête de la section ; un même export relevé plusieurs fois n'est lu qu'une fois
@@ -50,7 +50,7 @@ export async function fetchReleve(force) {
     const r = await fetch(`http://127.0.0.1:${PORT}/api/releve`, { headers: { "X-SkanR": "1" }, cache: "no-store", signal: AbortSignal.timeout(2500) });
     if (!r.ok) throw new Error("refus " + r.status);
     REL = await r.json(); ERR = "";
-  } catch (e) { REL = null; ERR = /refus 403/.test(e.message) ? "Le programme local refuse le site (mets à jour BetterCardMarket)." : "Programme local éteint ou trop ancien : lance lancer.bat."; }
+  } catch (e) { REL = null; ERR = /refus 403/.test(e.message) ? "Le programme local refuse le site (mets à jour BetterCardMarket)." : "Programme local SkanR injoignable : extension SkanR pas installée, ou programme éteint (ouvre une page Cardmarket)."; }
   RELt = Date.now(); return REL;
 }
 export const releveError = () => ERR;

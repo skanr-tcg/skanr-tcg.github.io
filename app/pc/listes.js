@@ -6,8 +6,9 @@
 import { $, esc, eur, toast, uid, S, sb, imgTag, GAMES, rarIcon } from "./store.js";
 import { dataFor, loadGame, cmPrice, cardImage } from "../core/games.js";
 import { nat } from "./binders.js";
+import { openShare, absImg } from "./partage.js";
 
-let LISTS = [], cur = null, filt = "all", loaded = false, creating = null, q = "";
+let LISTS = [], cur = null, filt = "all", loaded = false, creating = null, q = "", SHARE = null;   // SHARE : de quoi partager la liste affichée
 const live = () => S.items.filter((i) => i.status !== "vendu");
 
 /* ---------- données ---------- */
@@ -52,11 +53,13 @@ function setView(l) {
     if (byV) for (const x of list.filter((x, i) => list.findIndex((y) => y[0] === x[0] && y[2] === x[2]) === i)) slots.push({ key, card: x[0], rarity: x[2], cm: x[3], n: own.get(key + "|" + x[2]) || 0 });
     else slots.push({ key, card: list[0][0], rarity: list.map((x) => x[2]).join(" / "), cm: list.flatMap((x) => [].concat(x[3] || [])), n: own.get(key) || 0 });
   }
+  const nm = (c) => ix.D.cards[c]?.[1] || ix.D.cards[c]?.[0] || "";
+  SHARE = { kind: "set", title: l.name, rows: (pr) => slots.map((x) => ({ n: nm(x.card), c: x.key, r: x.rarity, q: x.n, miss: x.n ? 0 : 1, g: l.game, i: absImg(cardImage(l.game, x.card, true)), a: absImg(cardImage(l.game, x.card)), ...(pr ? { p: cmPrice(x.cm)?.lo ?? null } : {}) })) };
   const got = slots.filter((x) => x.n > 0).length, miss = slots.filter((x) => !x.n), cost = miss.reduce((a, x) => a + (cmPrice(x.cm)?.lo || 0), 0);
   const shown = slots.filter((x) => filt === "all" || (filt === "miss" ? !x.n : x.n > 0));
   return `<div class="lhead"><div><span class="kind">Extension à compléter · ${esc(GAMES[l.game]?.name || l.game)}</span><h2>${esc(l.name)}</h2><small class="faint">${esc(s.pre)} · ${byV ? "chaque version (rareté) compte" : "une carte par numéro"}</small></div>
       <div class="stats"><div class="stat"><small>Possédées</small><b>${got} / ${slots.length}</b></div><div class="stat"><small>Progression</small><b>${slots.length ? Math.round(got / slots.length * 100) : 0} %</b></div><div class="stat"><small>Manquantes à la cote</small><b>${eur(cost)}</b></div></div>
-      <div class="lacts"><label class="chk2"><input type="checkbox" id="lByV"${byV ? " checked" : ""}> par version</label><button class="lnk del" data-ldel>Supprimer la liste</button></div></div>
+      <div class="lacts"><label class="chk2"><input type="checkbox" id="lByV"${byV ? " checked" : ""}> par version</label><button class="lnk" data-lshare>Partager</button><button class="lnk del" data-ldel>Supprimer la liste</button></div></div>
     <div class="lprog"><i style="width:${slots.length ? got / slots.length * 100 : 0}%"></i></div>
     <div class="bar2"><div class="seg" id="lFilt">${[["all", `Toutes (${slots.length})`], ["miss", `Manquantes (${miss.length})`], ["got", `Possédées (${got})`]].map(([k, t]) => `<button data-lf="${k}" class="${filt === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <div class="lgrid">${shown.map((x) => `<div class="lcard${x.n ? " got" : ""}" title="${esc(ix.D.cards[x.card]?.[0] || "")} · ${esc(x.key)}${x.rarity ? " · " + esc(x.rarity) : ""}">
@@ -91,11 +94,13 @@ function deckView(l) {
       return `<div class="drow${m ? " miss" : ""}"><span class="dim">${cardImage(l.game, c) ? `<img src="${esc(cardImage(l.game, c))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span><b>${esc(ix.D.cards[c]?.[1] || ix.D.cards[c]?.[0])}</b><i class="faint">${esc(ix.D.cards[c]?.[0] || "")}</i>
         <span class="dn">×${n}</span><span class="${m ? "dmiss" : "dok"}">${m ? `il en manque ${m}` : "✓ tu l'as"}${h && m ? ` (tu en as ${h})` : ""}</span><span class="r">${m ? eur(p != null ? p * m : null) : ""}</span></div>`; }).join("")}</div>`; };
   const all = [...(l.data.main || []), ...(l.data.extra || []), ...(l.data.side || [])];
+  SHARE = { kind: "deck", title: l.name, rows: (pr) => [["main", l.data.main], ["extra", l.data.extra], ["side", l.data.side]].flatMap(([part, rows]) => (rows || []).map(([c, n]) => {
+    const h = have.get(c) || 0; return { n: ix.D.cards[c]?.[1] || ix.D.cards[c]?.[0] || "", q: n, h: Math.min(h, n), miss: Math.max(0, n - h), part, g: l.game, i: absImg(cardImage(l.game, c, true)), a: absImg(cardImage(l.game, c)), ...(pr ? { p: cheapest(ix, c) } : {}) }; })) };
   const missN = all.reduce((a, [c, n]) => a + Math.max(0, n - (have.get(c) || 0)), 0), total = all.reduce((a, [, n]) => a + n, 0);
   const cost = all.reduce((a, [c, n]) => { const m = Math.max(0, n - (have.get(c) || 0)), p = cheapest(ix, c); return a + (m && p ? m * p : 0); }, 0);
   return `<div class="lhead"><div><span class="kind">Deck · ${esc(GAMES[l.game]?.name || l.game)}</span><h2>${esc(l.name)}</h2><small class="faint">${esc(l.data.source || "")}</small></div>
       <div class="stats"><div class="stat"><small>Cartes</small><b>${total}</b></div><div class="stat"><small>Déjà à toi</small><b>${total - missN} / ${total}</b></div><div class="stat"><small>Pour le compléter</small><b>${eur(cost)}</b></div></div>
-      <div class="lacts"><button class="lnk del" data-ldel>Supprimer la liste</button></div></div>
+      <div class="lacts"><button class="lnk" data-lshare>Partager</button><button class="lnk del" data-ldel>Supprimer la liste</button></div></div>
     <div class="lprog"><i style="width:${total ? (total - missN) / total * 100 : 0}%"></i></div>
     ${l.data.unknown?.length ? `<div class="issuebar"><i>!</i><div><b>${l.data.unknown.length} ligne(s) non reconnue(s)</b><small>${l.data.unknown.slice(0, 8).map(esc).join(" · ")}${l.data.unknown.length > 8 ? "…" : ""}</small></div></div>` : ""}
     ${part("Main deck", l.data.main)}${part("Extra deck", l.data.extra)}${part("Side deck", l.data.side)}
@@ -149,6 +154,8 @@ export function mountListes() {
   });
   body.addEventListener("click", async (e) => {
     if (e.target.closest("[data-lcancel]")) { creating = null; renderListes(); return; }
+    if (e.target.closest("[data-lshare]") && SHARE) { const sh = SHARE;
+      openShare({ kind: sh.kind, title: sh.title, build: (pr) => ({ rows: sh.rows(pr), mode: sh.kind }), note: sh.kind === "set" ? "Les cartes manquantes y sont signalées : pratique pour demander des échanges." : "Ce qui te manque y est signalé." }); return; }
     const f = e.target.closest("[data-lf]"); if (f) { filt = f.dataset.lf; renderListes(); return; }
     const st = e.target.closest("[data-lset]"); if (st) {
       const g = $("lnGame").value, s = index(g).sets.get(st.dataset.lset);

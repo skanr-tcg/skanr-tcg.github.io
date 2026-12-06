@@ -4,6 +4,7 @@ import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardIma
 import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
+import { openShare, rowOf } from "./partage.js";
 import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb } from "./store.js";
 
 const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
@@ -363,7 +364,15 @@ const step = (d) => { const rows = visible(), i = rows.findIndex((x) => x.id ===
 
 /* ================= événements ================= */
 export function mountCollection() {
-  addEventListener("skanr-photos", () => render());   // photos lues ou supprimées : icônes et fiche à jour
+  addEventListener("skanr-photos", () => render());
+  // « Partager » : lien en lecture seule vers les cartes affichées (filtres compris), vendues exclues
+  $("shareView").onclick = () => {
+    const rows = visible().filter((i) => i.status !== "vendu" && i.qty > 0), binder = F.view === "binder";
+    if (!rows.length) { toast("Aucune carte à partager avec ces filtres"); return; }
+    const title = [F.com ? `Classeur ${F.com}` : binder ? "Mon classeur" : "Ma collection", F.game ? GAMES[F.game]?.name : "", F.q ? `« ${F.q} »` : ""].filter(Boolean).join(" · ");
+    openShare({ kind: binder ? "classeur" : "vue", title, note: rows.length > 5000 ? "Seules les 5 000 premières lignes sont partagées." : "",
+      build: (prices) => ({ rows: rows.slice(0, 5000).map((it) => rowOf(it, prices)), mode: binder ? "binder" : "grid" }) });
+  };   // photos lues ou supprimées : icônes et fiche à jour
   $("issueBar").addEventListener("click", (e) => { if (e.target.id === "issueX") { F.issue = ""; F.src = ""; F.page = 1; render(); } });
   $("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { F.tab = b.dataset.tab; F.page = 1; render(); } };
   $("games").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) { if (away()) fresh(); F.game = b.dataset.g; F.page = 1; toCollection(); } };

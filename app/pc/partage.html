@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SkanR — cartes partagées</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preload" href="../fonts/saira-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="pc.css">
+<link rel="stylesheet" href="site.css">
+<style>
+/* page publique : un partage en lecture seule (table shares, lue par get_share) */
+body{overflow:auto;background:var(--bg)}
+.pw{max-width:1280px;margin:0 auto;padding:22px 24px 60px}
+.ptop{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.ptop img{width:40px;height:40px;border-radius:10px}
+.ptop .lnk{margin-left:auto;font-size:13.5px;text-decoration:none}
+.phead{background:var(--surface);padding:22px 26px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+.phead .kind{display:block;font:700 12px var(--ft);font-style:italic;text-transform:uppercase;color:var(--o);letter-spacing:.06em;margin-bottom:6px}
+.phead h1{margin:0;font:800 30px/1.1 var(--ft);font-style:italic;text-transform:uppercase}
+.phead small{color:var(--faint);font-size:12.5px}
+.pstats{margin-left:auto;display:flex;gap:22px}
+.pstats div{display:flex;flex-direction:column;align-items:flex-end}
+.pstats small{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.pstats b{font:800 22px var(--ft);font-style:italic}
+.pbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.pbar .find{flex:1;max-width:420px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pc{background:var(--surface);display:flex;flex-direction:column}
+.pc .im{position:relative;aspect-ratio:59/86;background:#05080f;overflow:hidden}
+.pc .im img{width:100%;height:100%;object-fit:cover;display:block}
+.pc .qb{position:absolute;top:6px;right:6px;background:rgba(3,6,12,.85);color:var(--ink);font:800 13px var(--ft);font-style:italic;padding:2px 8px}
+.pc .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pc .tx b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .tx small{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .tx .pr{color:var(--o);font-weight:800;font-size:13px}
+.pc.miss .im img{filter:grayscale(1) brightness(.45)}
+.pc.miss .qb{background:rgba(255,179,92,.95);color:#1b0d00}
+.pc.miss{outline:1px dashed var(--line-2);outline-offset:-1px}
+.psec h2{font:800 20px var(--ft);font-style:italic;text-transform:uppercase;margin:22px 0 10px}
+.psec h2 small{font:500 13px var(--f);color:var(--muted);text-transform:none}
+.pempty{background:var(--surface);padding:50px 20px;text-align:center;color:var(--muted)}
+.pempty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.pfoot{margin-top:30px;color:var(--faint);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="pw">
+  <div class="ptop"><img src="../icons/icon-192.png" alt="SkanR"><b style="font:800 20px var(--ft);font-style:italic">SkanR</b><a class="lnk" href="./">Découvrir SkanR ›</a></div>
+  <div id="pBody"><div class="pempty">Chargement…</div></div>
+  <p class="pfoot">Copie en lecture seule, faite avec SkanR. Les prix éventuels sont ceux du propriétaire ou la cote Cardmarket du jour du partage. SkanR n'est lié ni à Cardmarket ni aux éditeurs des jeux.</p>
+</div>
+<script>
+(() => {
+  const URL_ = "https://rolyrskjpqlbsiirskko.supabase.co", KEY = "sb_publishable_k30We2l_8JEPLvNjlxihgg_8lt2vdAd";   // clé publique ; lecture par get_share uniquement
+  const KIND = { vue: "Sélection de cartes", classeur: "Classeur", set: "Extension à compléter", deck: "Deck" };
+  const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const eur = (v) => v == null ? "" : Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  const id = new URLSearchParams(location.search).get("id") || "";
+  let SH = null, q = "", filt = "all";
+  const fail = (t, s) => { $("pBody").innerHTML = `<div class="pempty"><b>${esc(t)}</b>${esc(s)}</div>`; };
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(id)) return fail("Lien incomplet", "Vérifie que le lien a bien été copié en entier.");
+  fetch(`${URL_}/rest/v1/rpc/get_share`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: id }) })
+    .then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((s) => { if (!s) return fail("Lien introuvable", "Ce partage a été supprimé par son propriétaire, ou le lien est incomplet."); SH = s; document.title = `${s.title} — SkanR`; draw(); })
+    .catch(() => fail("Partage indisponible", "Réessaie dans un instant."));
+
+  const card = (r, deck) => `<div class="pc${r.miss ? " miss" : ""}"><div class="im">${r.i ? `<img src="${esc(r.i)}" alt="" loading="lazy" referrerpolicy="no-referrer"${r.a ? ` data-alt="${esc(r.a)}"` : ""} onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.style.visibility='hidden'">` : ""}
+      <span class="qb">${deck ? `${r.h}/${r.q}` : r.miss ? "manque" : "×" + r.q}</span></div>
+    <div class="tx"><b title="${esc(r.n)}">${esc(r.n)}</b><small>${esc([r.c, r.r].filter(Boolean).join(" · "))}</small>
+      ${r.e || r.l ? `<small>${esc([r.e, r.l, r.f ? "1re éd." : ""].filter(Boolean).join(" · "))}</small>` : ""}
+      ${SH.data.prices && r.p != null ? `<span class="pr">${eur(r.p)}${deck && r.miss ? ` <small style="color:var(--muted)">× ${r.miss} manquante${r.miss > 1 ? "s" : ""}</small>` : ""}</span>` : ""}</div></div>`;
+
+  function draw() {
+    const d = SH.data, rows = d.rows || [], kind = SH.kind, deck = kind === "deck", set = kind === "set";
+    const qq = q.trim().toLowerCase(), match = (r) => !qq || `${r.n} ${r.c || ""} ${r.r || ""}`.toLowerCase().includes(qq);
+    const shown = rows.filter((r) => match(r) && (filt === "all" || (filt === "miss" ? r.miss : !r.miss)));
+    const nCards = deck ? rows.reduce((a, r) => a + r.q, 0) : set ? rows.length : rows.reduce((a, r) => a + r.q, 0);
+    const got = set ? rows.filter((r) => !r.miss).length : deck ? rows.reduce((a, r) => a + r.h, 0) : null;
+    const value = d.prices ? rows.reduce((a, r) => a + (r.p || 0) * (deck ? r.miss : set ? (r.miss ? 1 : 0) : r.q), 0) : null;
+    const stats = [[deck ? "Cartes" : set ? "Cartes de l'extension" : "Cartes", nCards.toLocaleString("fr-FR")],
+      ...(got != null ? [[deck ? "Déjà là" : "Possédées", `${got} / ${nCards}`]] : []),
+      ...(value != null && value > 0 ? [[deck || set ? "Pour compléter" : "Valeur", eur(value)]] : [])];
+    const segs = set || deck ? `<div class="seg">${[["all", "Toutes"], ["miss", "Manquantes"], ["got", deck ? "Déjà là" : "Possédées"]].map(([k, t]) => `<button data-f="${k}" class="${filt === k ? "on" : ""}">${t}</button>`).join("")}</div>` : "";
+    const body = deck ? [["main", "Main deck"], ["extra", "Extra deck"], ["side", "Side deck"]].map(([p, t]) => { const l = shown.filter((r) => r.part === p); return l.length ? `<div class="psec"><h2>${t} <small>${l.reduce((a, r) => a + r.q, 0)} cartes</small></h2><div class="pgrid">${l.map((r) => card(r, true)).join("")}</div></div>` : ""; }).join("")
+      : `<div class="pgrid">${shown.map((r) => card(r)).join("")}</div>`;
+    $("pBody").innerHTML = `<div class="phead"><div><span class="kind">${esc(KIND[kind] || "Partage")}</span><h1>${esc(SH.title)}</h1><small>Mis à jour le ${new Date(SH.updated_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</small></div>
+      <div class="pstats">${stats.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div></div>
+      <div class="pbar"><label class="find"><input id="pQ" placeholder="Chercher une carte, un code…" value="${esc(q)}"></label>${segs}<span class="faint" style="font-size:13px">${shown.length} affichée${shown.length > 1 ? "s" : ""}</span></div>
+      ${shown.length ? body : '<div class="pempty">Aucune carte ne correspond.</div>'}`;
+  }
+  $("pBody").addEventListener("input", (e) => { if (e.target.id !== "pQ") return; q = e.target.value; const p = e.target.selectionStart; draw(); const i = $("pQ"); i.focus(); i.setSelectionRange(p, p); });
+  $("pBody").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { filt = b.dataset.f; draw(); } });
+})();
+</script>
+</body>
+</html>

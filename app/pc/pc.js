@@ -10,6 +10,8 @@ import { mountVentes, renderVentes, openVentes } from "./ventes.js";
 import { mountListes, renderListes } from "./listes.js";
 import { mountPhotos, renderPhotos, loadPhotoIndex } from "./photos.js";
 import { startPresence } from "./releve.js";
+import { startAlerts, mountAlertes, renderAlertes, titleBadge } from "./alertes.js";
+import { renderShares, mountShares } from "./partage.js";
 import "./annonce.js";   // « Préparer une annonce » (fiche carte)
 
 /* icônes de rareté des maquettes (dépôt privé, local seulement) : la page se redessine quand elles arrivent */
@@ -22,8 +24,8 @@ function route() {
   const v = ["io", "reglages", "sessions", "home", "ventes", "listes", "photos"].includes(page) ? page : "collection";
   for (const x of ["home", "collection", "io", "reglages", "sessions", "ventes", "listes", "photos"]) $("view-" + x).hidden = v !== x;
   document.querySelectorAll(".nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
-  document.title = "SkanR — " + { home: "Accueil", ventes: "Ventes", listes: "Listes", photos: "Photos", io: "Import / Export", reglages: "Réglages", sessions: "Sessions de scan", collection: "Ma collection" }[v];
-  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") renderReglages(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
+  document.title = "SkanR — " + { home: "Accueil", ventes: "Ventes", listes: "Listes", photos: "Photos", io: "Import / Export", reglages: "Réglages", sessions: "Sessions de scan", collection: "Ma collection" }[v]; titleBadge();
+  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); } else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
   renderGames();
   const c = $("content"); c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
 }
@@ -51,7 +53,7 @@ async function doStart() {
   $("login").hidden = !!S.user; $("app").hidden = !S.user;
   if (!S.user) return;
   $("who").textContent = S.user.email || "";
-  if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); mountHome(); mountVentes(); mountListes(); mountPhotos(); startPresence(); }
+  if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); mountHome(); mountVentes(); mountListes(); mountPhotos(); mountAlertes(); mountShares(); startPresence(); startAlerts(); }
   route(); loadPhotoIndex(); await loadAll(); route();
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !S.user && !started) start(); if (ev === "SIGNED_OUT") { S.user = null; S.items = []; start(); } });

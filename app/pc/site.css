@@ -730,3 +730,20 @@ tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
 .lsteps span{color:var(--muted);font-size:14px;line-height:1.5}
 .lfoot{color:var(--faint);font-size:12px;line-height:1.6;border-top:1px solid var(--line);padding-top:16px}
 @media (max-width:980px){.lhero{grid-template-columns:1fr;min-height:0;gap:30px}.lthree,.lsteps{grid-template-columns:1fr}.lsteps div+div{border-left:0;border-top:1px solid var(--line-2)}.ltop nav a:not(.btn){display:none}}
+
+/* Réglages : alertes de commandes */
+.alrt{display:flex;flex-direction:column;gap:8px;max-width:760px}
+.alrt .fld{margin-top:8px}
+.alrt .ctl{display:flex;gap:6px;align-items:center}
+
+/* partage en lecture seule : fenêtre et liste dans Réglages */
+.mbox.shbox{width:560px}
+.shbox .fld{margin-bottom:10px}
+.shres{margin-top:12px}
+.shlink{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.shlink input{flex:1;min-width:0;font-size:12.5px}
+.shlist{display:flex;flex-direction:column;gap:6px;max-width:900px}
+.shrow{display:flex;align-items:center;gap:12px;background:var(--surface);padding:10px 14px}
+.shrow .kind2{font:700 11px var(--ft);font-style:italic;text-transform:uppercase;color:var(--o);min-width:120px}
+.shrow b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shrow .acts{display:flex;gap:6px}
