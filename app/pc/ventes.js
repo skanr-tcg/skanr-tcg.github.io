@@ -13,7 +13,7 @@ import { publishItem, withdrawItem, blockers, priceOf, basePrice, listingUrl, eb
 const PF = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", avendre: "À vendre" };
 const LOGO = { cm: "pf-cardmarket.png", ebay: "pf-ebay.png", vinted: "pf-vinted.png" };
 let tab = "ship", pf = "all", period = "month", sellId = null, relLoaded = false;
-const logo = (k) => LOGO[k] ? `<img class="pfl" src="../web/${LOGO[k]}" alt="" onerror="this.remove()">` : "";
+const logo = (k) => LOGO[k] ? `<img class="pfl" src="../icons/brands/${LOGO[k]}" alt="" onerror="this.remove()">` : "";
 const same = (it) => [it.game, it.card_key, it.rarity, it.lang, it.condition || "", it.first_ed].join("|");
 /* ventes : celles de la collection, plus celles de la relève Cardmarket absentes de la collection (« hors collection ») */
 const sold = () => S.items.filter((i) => i.status === "vendu").concat(horsCollection().map((h) => ({ id: "h:" + h.key, hors: true, game: h.game || "", card_key: h.set, code: "", name: h.name,

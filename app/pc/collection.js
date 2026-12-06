@@ -63,7 +63,7 @@ const count = (get) => { const m = new Map(); S.items.filter((i) => !F.game || i
 function filtersHtml() {
   const chips = (k, list, lab = (v) => esc(v)) => list.map(([v, n]) => `<button class="chip${F[k].has(v) ? " on" : ""}" data-f="${k}" data-v="${esc(v)}" title="${esc(v)} · ${n}">${lab(v)}</button>`).join("");
   return `<div class="fg"><h5>Extension ${F.sets.size ? '<a data-clear="sets">Effacer</a>' : ""}</h5><div class="sets">${count((i) => i.set_name).map(([s, n]) => `<label class="chk"><input type="checkbox" data-f="sets" data-v="${esc(s)}"${F.sets.has(s) ? " checked" : ""}><span class="t">${esc(s || "—")}</span><span class="k">${n}</span></label>`).join("")}</div></div>
-    <div class="fg"><h5>Rareté</h5><div class="chips">${chips("rar", count((i) => i.rarity).filter(([r]) => r), (v) => rarIcon(v))}</div></div>
+    <div class="fg"><h5>Rareté</h5><div class="chips">${chips("rar", count((i) => i.rarity).filter(([r]) => r), (v) => rarIcon(v, F.game || S.items.find((i) => i.rarity === v)?.game))}</div></div>
     <div class="fg"><h5>État</h5><div class="chips">${chips("cond", count((i) => i.condition || "—"), (v) => v === "—" ? "Aucun" : condBadge(v))}</div></div>
     <div class="fg"><h5>Langue</h5><div class="chips">${chips("lang", count((i) => i.lang), (v) => LANG_SHORT[v] || esc(v))}</div></div>
     <div class="fg"><h5>Cote (€)</h5><div class="range"><input id="fmin" placeholder="Min" value="${esc(F.min)}"><input id="fmax" placeholder="Max" value="${esc(F.max)}"></div></div>
@@ -343,7 +343,7 @@ function drawer(id) {
     </div></div>
     <div class="sec"><h4>Ailleurs</h4><div class="links2">
       <button class="btn sm primary" data-annonce="${esc(it.id)}" title="Titre, prix, description et photos pour Vinted, eBay ou un autre site">Préparer une annonce</button>
-      <a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(cmLink(it))}"><img src="../web/pf-cardmarket.png" alt="" onerror="this.remove()">Cardmarket — offres filtrées</a>
+      <a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(cmLink(it))}"><img src="../icons/brands/pf-cardmarket.png" alt="" onerror="this.remove()">Cardmarket — offres filtrées</a>
       <a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent((it.code || it.card_key) + " " + (it.extra?.nameEN || it.name))}&LH_Sold=1&LH_Complete=1">eBay — ventes réussies</a>
     </div><p class="hint">Provenance : ${esc(it.source || "—")} · ajoutée le ${new Date(it.created_at).toLocaleDateString("fr-FR")}</p>
     <button class="lnk danger2" data-del>Retirer de la collection</button></div>`;
