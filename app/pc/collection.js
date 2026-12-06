@@ -3,11 +3,14 @@
 import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, LANG_SHORT } from "../core/games.js";
 import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
+import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
 import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb } from "./store.js";
 
 const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
 const sel = new Set(); let drawerId = null;
 const PER = 50, nat = new Intl.Collator("fr", { numeric: true });
+/** petite icône appareil photo quand la carte a des photos envoyées depuis l'appli */
+const camIco = (it) => { const n = photosOf(it.id).length; return n ? `<span class="camic" title="${n} photo${n > 1 ? "s" : ""} (fiche de la carte)"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13.5" rx="2"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/></svg>${n > 1 ? n : ""}</span>` : ""; };
 export const filters = F;
 export const selection = () => S.items.filter((i) => sel.has(i.id));
 
@@ -103,7 +106,7 @@ function renderList() {
   $("list").innerHTML = `<div class="tablewrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selAll"${allOn ? " checked" : ""} title="Tout cocher sur cette page"></th><th></th><th>Carte</th><th>Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th>Statut</th></tr></thead><tbody>
     ${vis.map((it) => { const c = cote(it);
       return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
-      <td><div class="cname"><b data-open title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}</small></div></td>
+      <td><div class="cname"><b data-open title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
       <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || "Non rangée")}</span>${it.comment ? `<small class="comm">Comm. « ${esc(it.comment)} »</small>` : ""}</div></td>
       <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[it.lang] || esc(it.lang)}</span></td>
       <td class="r"><span class="qty"><button data-q="-1">−</button><span>${it.qty}</span><button data-q="1">+</button></span></td>
@@ -126,7 +129,7 @@ function gridHtml(rows) {
     return `<div class="tile${sel.has(it.id) ? " sel" : ""}" data-id="${esc(it.id)}"><div class="im" data-open>${imgTag(it, "", true)}
       <label class="ck" onclick="event.stopPropagation()"><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></label>${it.qty > 1 ? `<span class="qb">×${it.qty}</span>` : ""}
       <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[it.lang] || esc(it.lang)}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
-      <div class="in"><b title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small>
+      <div class="in"><b title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}${camIco(it)}</small>
       <div class="pr"><strong title="${it.price != null ? "Mon prix" : "Cote"}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
     <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes<div class="pager">${pageButtons(pages)}</div></div>`;
 }
@@ -321,6 +324,7 @@ function drawer(id) {
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
       </div></div>
+    ${photoStrip(it.id)}
     ${!id0 && it.status !== "vendu" && onCardmarket(it.game) ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
     ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
       return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
@@ -342,6 +346,7 @@ function drawer(id) {
     </div><p class="hint">Provenance : ${esc(it.source || "—")} · ajoutée le ${new Date(it.created_at).toLocaleDateString("fr-FR")}</p>
     <button class="lnk danger2" data-del>Retirer de la collection</button></div>`;
   $("drawer").classList.add("show"); $("scrim").classList.add("show"); syncUrl();
+  fillPhotoStrip($("dBody"));
 }
 function closeDrawer() { drawerId = null; $("drawer").classList.remove("show"); $("scrim").classList.remove("show"); syncUrl(); }
 /* liste « à corriger » : une fois la carte corrigée, la suivante s'ouvre toute seule */
@@ -357,6 +362,7 @@ const step = (d) => { const rows = visible(), i = rows.findIndex((x) => x.id ===
 
 /* ================= événements ================= */
 export function mountCollection() {
+  addEventListener("skanr-photos", () => render());   // photos lues ou supprimées : icônes et fiche à jour
   $("issueBar").addEventListener("click", (e) => { if (e.target.id === "issueX") { F.issue = ""; F.src = ""; F.page = 1; render(); } });
   $("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { F.tab = b.dataset.tab; F.page = 1; render(); } };
   $("games").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) { if (away()) fresh(); F.game = b.dataset.g; F.page = 1; toCollection(); } };

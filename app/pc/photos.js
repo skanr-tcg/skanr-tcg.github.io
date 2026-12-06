@@ -4,13 +4,40 @@
 import { $, esc, eur, toast, sb, S, ST, GAMES, locName } from "./store.js";
 
 const BUCKET = "card-photos", TTL = 3600, MAX = 200;   // 200 photos par compte (aussi imposé par Supabase)
-let PH = [], loaded = false, q = "", fg = "all", idx = -1;
+let PH = [], loaded = false, q = "", fg = "all", idx = -1, VL = [];   // VL : photos parcourues par la visionneuse
 const URLS = new Map();   // chemin -> { u, t }
+let BY = new Map();       // carte de la collection (item_id) -> ses photos
 
+function reindex() { BY = new Map(); for (const p of PH) if (p.item_id) { if (!BY.has(p.item_id)) BY.set(p.item_id, []); BY.get(p.item_id).push(p); } }
+const changedPhotos = () => { reindex(); dispatchEvent(new Event("skanr-photos")); };   // la Collection se redessine (icônes, fiche)
 async function load() {
   const { data, error } = await sb.from("card_photos").select("*").eq("deleted", false).order("taken_at", { ascending: false });
-  if (error) { PH = []; loaded = "erreur"; return error; }
-  PH = data || []; loaded = true; return null;
+  if (error) { PH = []; loaded = "erreur"; reindex(); return error; }
+  PH = data || []; loaded = true; changedPhotos(); return null;
+}
+/** photos de la carte (ligne de la collection) */
+export const photosOf = (itemId) => BY.get(itemId) || [];
+/** liste des photos, lue une fois au démarrage du site (puis à chaque « Actualiser » de la page Photos) */
+export async function loadPhotoIndex() { if (loaded !== true) await load(); }
+/** photos d'autres exemplaires de la même carte : même jeu, même code (donc même édition et même langue),
+    et même rareté quand on la connaît des deux côtés */
+export function photosLike(itemId) {
+  const it = S.items.find((i) => i.id === itemId); if (!it) return [];
+  return PH.filter((p) => { if (p.item_id === itemId || p.game !== it.game || p.card_key !== it.card_key) return false;
+    const src = itemOf(p); return !src?.rarity || !it.rarity || src.rarity === it.rarity; });
+}
+const thumbs = (ps) => ps.map((p) => `<button data-phopen="${esc(p.id)}" title="Photo du ${when(p.taken_at)}"><img data-phpath="${esc(p.thumb_path)}" alt=""></button>`).join("");
+/** blocs « Mes photos » et « Même carte, autre exemplaire » de la fiche carte ; les vignettes arrivent ensuite par fillPhotoStrip */
+export function photoStrip(itemId) {
+  const ps = photosOf(itemId), like = photosLike(itemId);
+  return (ps.length ? `<div class="sec dph" data-phitem="${esc(itemId)}"><h4>Mes photos <small>${ps.length}</small></h4><div class="dphs">${thumbs(ps)}</div></div>` : "")
+    + (like.length ? `<div class="sec dph like" data-phlike="${esc(itemId)}"><h4>Même carte, autre exemplaire <small>${like.length}</small></h4><div class="dphs">${thumbs(like)}</div>
+        <p class="hint">Photos prises sur une autre ligne de ta collection (autre état, langue ou commentaire possible) : vérifie avant de t'en servir pour une annonce.</p></div>` : "");
+}
+export async function fillPhotoStrip(root) {
+  const imgs = [...(root?.querySelectorAll("img[data-phpath]") || [])]; if (!imgs.length) return;
+  await sign(imgs.map((i) => i.dataset.phpath));
+  for (const i of imgs) if (i.isConnected) i.src = url(i.dataset.phpath);
 }
 /** liens signés des chemins demandés (par paquets, réutilisés tant qu'ils ont plus de 10 minutes devant eux) */
 async function sign(paths) {
@@ -53,8 +80,8 @@ export async function renderPhotos(reload) {
 }
 
 /* ---------- visionneuse ---------- */
-async function openViewer(id) {
-  const list = shown(); idx = list.findIndex((p) => p.id === id); const p = list[idx]; if (!p) return;
+async function openViewer(id, from) {
+  if (from) VL = from; const list = VL; idx = list.findIndex((p) => p.id === id); const p = list[idx]; if (!p) return;
   await sign([p.path]);
   const it = itemOf(p), m = $("mPhoto");
   m.innerHTML = `<div class="mbox phbox">
@@ -75,7 +102,7 @@ async function openViewer(id) {
 }
 const fileName = (p) => `${(p.code || "carte").replace(/[^\w-]+/g, "")}${p.name ? "-" + p.name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\w]+/g, "-").slice(0, 40) : ""}.jpg`;
 async function viewerAct(a) {
-  const list = shown(), p = list[idx], m = $("mPhoto");
+  const list = VL, p = list[idx], m = $("mPhoto");
   if (a === "close" || a === "go") { m.classList.remove("show"); return; }
   if (!p) return;
   if (a === "prev" || a === "next") { const n = list.length; return openViewer(list[(idx + (a === "next" ? 1 : n - 1)) % n].id); }
@@ -90,9 +117,9 @@ async function viewerAct(a) {
     if (e1) { toast("Non supprimée : " + esc(e1.message)); return; }
     const { error: e2 } = await sb.from("card_photos").delete().eq("id", p.id);
     if (e2) { toast("Non supprimée : " + esc(e2.message)); return; }
-    PH = PH.filter((x) => x.id !== p.id); toast("Photo supprimée du site");
-    const rest = shown(); renderPhotos();
-    if (rest.length) openViewer(rest[Math.min(idx, rest.length - 1)].id); else m.classList.remove("show");
+    PH = PH.filter((x) => x.id !== p.id); VL = VL.filter((x) => x.id !== p.id); toast("Photo supprimée du site");
+    changedPhotos(); renderPhotos();
+    if (VL.length) openViewer(VL[Math.min(idx, VL.length - 1)].id); else m.classList.remove("show");
   }
 }
 
@@ -101,7 +128,13 @@ export function mountPhotos() {
   body.addEventListener("input", (e) => { if (e.target.id === "phQ") { q = e.target.value; const pos = e.target.selectionStart; renderPhotos().then(() => { const i = $("phQ"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); } });
   body.addEventListener("click", (e) => {
     const g = e.target.closest("[data-pg]"); if (g) { fg = g.dataset.pg; renderPhotos(); return; }
-    const c = e.target.closest("[data-ph]"); if (c) openViewer(c.dataset.ph);
+    const c = e.target.closest("[data-ph]"); if (c) openViewer(c.dataset.ph, shown());
+  });
+  // vignettes de la fiche carte (Collection)
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-phopen]"); if (!b) return;
+    const own = b.closest("[data-phitem]")?.dataset.phitem, like = b.closest("[data-phlike]")?.dataset.phlike;
+    openViewer(b.dataset.phopen, own ? photosOf(own) : photosLike(like));
   });
   $("phReload").addEventListener("click", () => renderPhotos(true));
   const m = $("mPhoto");

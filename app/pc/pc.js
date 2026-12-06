@@ -8,7 +8,7 @@ import { mountSessions, renderSessions } from "./sessions.js";
 import { mountHome, renderHome, openHome } from "./home.js";
 import { mountVentes, renderVentes, openVentes } from "./ventes.js";
 import { mountListes, renderListes } from "./listes.js";
-import { mountPhotos, renderPhotos } from "./photos.js";
+import { mountPhotos, renderPhotos, loadPhotoIndex } from "./photos.js";
 
 /* icônes de rareté des maquettes (dépôt privé, local seulement) : la page se redessine quand elles arrivent */
 const rs = document.createElement("script"); rs.src = "../web/maquette-raretes.js"; rs.onload = () => route(); document.head.append(rs);
@@ -50,7 +50,7 @@ async function doStart() {
   if (!S.user) return;
   $("who").textContent = S.user.email || "";
   if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); mountHome(); mountVentes(); mountListes(); mountPhotos(); }
-  route(); await loadAll(); route();
+  route(); loadPhotoIndex(); await loadAll(); route();
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !S.user && !started) start(); if (ev === "SIGNED_OUT") { S.user = null; S.items = []; start(); } });
 $("lgForm").onsubmit = async (e) => {
