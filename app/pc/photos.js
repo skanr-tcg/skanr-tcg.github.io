@@ -40,7 +40,7 @@ export async function renderPhotos(reload) {
   const list = shown();
   await sign(list.map((p) => p.thumb_path));
   const games = [...new Set(PH.map((p) => p.game))], bytes = PH.reduce((a, p) => a + (p.bytes || 0), 0);
-  $("phInfo").textContent = PH.length ? `${PH.length} photo${PH.length > 1 ? "s" : ""} · ${size(bytes)} sur ton compte (1 Go gratuit)` : "";
+  $("phInfo").textContent = PH.length ? `${PH.length} photo${PH.length > 1 ? "s" : ""} · ${size(bytes)} sur ton compte` : "";
   $("phBody").innerHTML = !PH.length
     ? `<div class="empty"><b>Aucune photo sur le site</b>Dans l'appli : Mes photos › Sélectionner, choisis tes photos puis « Envoyer au site ».<br>Une photo ouverte a aussi son bouton nuage.</div>`
     : `<div class="bar2"><label class="find" style="flex:1;max-width:420px"><input id="phQ" placeholder="Chercher un code ou un nom" value="${esc(q)}"></label>
