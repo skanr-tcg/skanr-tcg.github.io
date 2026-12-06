@@ -7,6 +7,7 @@ import { mountReglages, renderReglages } from "./reglages.js";
 import { mountSessions, renderSessions } from "./sessions.js";
 import { mountHome, renderHome, openHome } from "./home.js";
 import { mountVentes, renderVentes, openVentes } from "./ventes.js";
+import { mountListes, renderListes } from "./listes.js";
 
 /* icônes de rareté des maquettes (dépôt privé, local seulement) : la page se redessine quand elles arrivent */
 const rs = document.createElement("script"); rs.src = "../web/maquette-raretes.js"; rs.onload = () => route(); document.head.append(rs);
@@ -15,11 +16,11 @@ const rs = document.createElement("script"); rs.src = "../web/maquette-raretes.j
 function route() {
   if (!S.user) return;
   const [h, qs] = (location.hash.slice(1) || "home").split("?"), [page, ...rest] = h.split("/");
-  const v = ["io", "reglages", "sessions", "home", "ventes"].includes(page) ? page : "collection";
-  for (const x of ["home", "collection", "io", "reglages", "sessions", "ventes"]) $("view-" + x).hidden = v !== x;
+  const v = ["io", "reglages", "sessions", "home", "ventes", "listes"].includes(page) ? page : "collection";
+  for (const x of ["home", "collection", "io", "reglages", "sessions", "ventes", "listes"]) $("view-" + x).hidden = v !== x;
   document.querySelectorAll(".nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
-  document.title = "SkanR — " + { home: "Accueil", ventes: "Ventes", io: "Import / Export", reglages: "Réglages", sessions: "Sessions de scan", collection: "Ma collection" }[v];
-  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") renderReglages(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
+  document.title = "SkanR — " + { home: "Accueil", ventes: "Ventes", listes: "Listes", io: "Import / Export", reglages: "Réglages", sessions: "Sessions de scan", collection: "Ma collection" }[v];
+  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") renderReglages(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
   renderGames();
   const c = $("content"); c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
 }
@@ -47,7 +48,7 @@ async function doStart() {
   $("login").hidden = !!S.user; $("app").hidden = !S.user;
   if (!S.user) return;
   $("who").textContent = S.user.email || "";
-  if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); mountHome(); mountVentes(); }
+  if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); mountHome(); mountVentes(); mountListes(); }
   route(); await loadAll(); route();
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !S.user && !started) start(); if (ev === "SIGNED_OUT") { S.user = null; S.items = []; start(); } });
@@ -66,7 +67,7 @@ addEventListener("error", (e) => toast("Erreur : " + esc(e.message)));
 start();
 
 /* raccourcis clavier : « / » chercher, « g » puis une lettre pour changer de page, « ? » l'aide */
-const KEYS_HELP = [["/", "Chercher une carte"], ["g a", "Accueil"], ["g c", "Collection"], ["g s", "Sessions de scan"], ["g i", "Import / Export"], ["g r", "Réglages"], ["g v", "Ventes"],
+const KEYS_HELP = [["/", "Chercher une carte"], ["g a", "Accueil"], ["g c", "Collection"], ["g s", "Sessions de scan"], ["g i", "Import / Export"], ["g r", "Réglages"], ["g v", "Ventes"], ["g l", "Listes"],
   ["← →", "Carte précédente / suivante (fiche ouverte)"], ["Échap", "Fermer la fiche ou la fenêtre"], ["?", "Cette aide"]];
 let gWait = 0;
 function keyHelp() {
@@ -82,5 +83,5 @@ addEventListener("keydown", (e) => {
   if (e.key === "/") { e.preventDefault(); $("q").focus(); $("q").select(); return; }
   if (e.key === "?") { keyHelp(); return; }
   if (e.key === "g") { gWait = Date.now(); return; }
-  if (Date.now() - gWait < 1200) { const to = { a: "#home", c: "#collection", s: "#sessions", i: "#io/export", r: "#reglages", v: "#ventes" }[e.key.toLowerCase()]; gWait = 0; if (to) { e.preventDefault(); location.hash = to; } }
+  if (Date.now() - gWait < 1200) { const to = { a: "#home", c: "#collection", s: "#sessions", i: "#io/export", r: "#reglages", v: "#ventes", l: "#listes" }[e.key.toLowerCase()]; gWait = 0; if (to) { e.preventDefault(); location.hash = to; } }
 });
