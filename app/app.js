@@ -2640,7 +2640,9 @@ function cardImgId(it) {
 const itemPhoto = (it) => { if (!it.photos?.length || !photoCache) return null; for (const id of it.photos) { const p = photoCache.find((x) => x.id === id); if (p) return p; } return null; };
 /** Riftbound picture of the item's card (resized by the image server). */
 /** Naruto Mythos: some English pictures are missing on the official site; the French one (cards[i][5]) replaces it. */
-const altImgOf = (g, c) => (g === "nm" && c?.[5] ? GAMES[g].img(dataFor(g).img + c[5]) : "");
+// Pokémon: when TCGdex has no picture (trainer kits, galleries, promos…), the pokemontcg.io or TCGplayer one (cards[i][3])
+const pkAlt = (a) => (a.startsWith("tcg:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${a.slice(4)}_200w.jpg` : `https://images.pokemontcg.io/${a}.png`);
+const altImgOf = (g, c) => (g === "nm" && c?.[5] ? GAMES[g].img(dataFor(g).img + c[5]) : g === "pk" && c?.[3] ? pkAlt(c[3]) : "");
 const IMG_FALLBACK = `onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.remove()"`;
 function rbImg(it, alt = false) {
   const g = gameOf(it), D = dataFor(g); if (!D) { ensureGame(g); return ""; } // e.g. Pokémon cards synced from another device

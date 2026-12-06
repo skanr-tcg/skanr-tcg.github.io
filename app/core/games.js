@@ -69,7 +69,10 @@ export function cardImage(g, card, hd = false) {
 
 /** Image de secours (Naruto Mythos : version française, quand l'anglaise a disparu du site officiel) ; chaîne vide sinon. */
 export function cardImageAlt(g, card) {
-  const D = DB[g], f = g === "nm" && D?.cards?.[card]?.[5];
+  const D = DB[g], c = D?.cards?.[card];
+  if (g === "pk" && c?.[3])   // pas d'image chez TCGdex : celle de pokemontcg.io ou de TCGplayer (même règle que l'appli)
+    return c[3].startsWith("tcg:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${c[3].slice(4)}_200w.jpg` : `https://images.pokemontcg.io/${c[3]}.png`;
+  const f = g === "nm" && c?.[5];
   return f ? GAMES[g].img((D.img || "") + f) : "";
 }
 

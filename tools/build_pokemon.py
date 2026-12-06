@@ -5,6 +5,11 @@ Sources (downloaded fresh unless --cache is given):
     names, rarity, set code ("PAL", French "EAP"…), set size (the number after the slash) and the
     Cardmarket product id of every card
   - Cardmarket price guide for Pokémon (idGame 6)
+  - the pokemontcg.io data (github.com/PokemonTCG/pokemon-tcg-data, one archive): a second picture for each card
+    it has (cards[i][3], "sm75/1" -> images.pokemontcg.io/sm75/1.png), shown when TCGdex has none
+  - tools/pokemon_extra_images.json: for cards in none of these (trainer kits, McDonald's, Mega promos, My First
+    Battle…), the TCGplayer product whose picture to show ("tk-xy-su/15": 12345 -> cards[i][3] = "tcg:12345").
+    Found once with the tcgcsv.com copy of the TCGplayer catalogue (set name, number, name), every picture checked.
   - tools/pokemon_cm_ids.json (from a Cardmarket catalogue export, tools/import_pk_catalog.py): checks the
     Cardmarket id given by TCGdex (some are wrong: EX Sandstorm ids on EX Team Magma vs Team Aqua cards, the two
     halves of a trainer kit…) and finds the right one by expansion, number and name; a wrong id it cannot replace
@@ -20,6 +25,7 @@ only show "21/149": several sets can share that, the app then compares the name 
 import argparse, collections, datetime, difflib, io, json, os, re, sys, tarfile, unicodedata, urllib.request
 
 DB = "https://codeload.github.com/tcgdex/cards-database/tar.gz/refs/heads/master"
+PTCG = "https://codeload.github.com/PokemonTCG/pokemon-tcg-data/tar.gz/refs/heads/master"
 CM_PRICES = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json"
 IMG = "https://assets.tcgdex.net/"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,6 +137,50 @@ def check_cardmarket_ids(recs, cat):
     return st
 
 
+def ptcg_pictures(recs, cards, set_names, raw):
+    """Second picture of each card from the pokemontcg.io data: same set (id or English name), same number and name;
+    McDonald's collections by number (TCGdex names them after an attack); else the only card of that name in the set."""
+    t = tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz")
+    root = t.getnames()[0].split("/")[0] + "/"
+    psets = {x["id"]: x for x in json.load(t.extractfile(root + "sets/en.json"))}
+    pcards = {}
+    for sid in psets:
+        try:
+            pcards[sid] = json.load(t.extractfile(root + f"cards/en/{sid}.json"))
+        except KeyError:
+            pass
+    byname = {norm_name(x["name"]): sid for sid, x in psets.items()}
+
+    def candidates(tid):
+        if tid.endswith("-fr"):                                        # French McDonald's collections: other cards
+            return []
+        c = [tid, tid.replace(".", ""), tid.replace(".5", "pt5"), {"cel25cc": "cel25c"}.get(tid, "")]
+        m = re.fullmatch(r"20(\d\d)(bw|xy|sm|swsh|sv)", tid)            # TCGdex "2019sm" = McDonald's Collection 2019
+        if m:
+            c.append("mcd" + m.group(1))
+        c.append(byname.get(norm_name(set_names.get(tid, "")), ""))
+        return [x for x in dict.fromkeys(c) if x in pcards]
+
+    done = 0
+    for e, sid, abbr, local, en, has_en in recs:
+        card = cards[e[0]]
+        if len(card) > 3 or not has_en:
+            continue
+        n, num = norm_name(en), norm_num(local)
+        for ps in candidates(sid):
+            cs = pcards[ps]
+            hit = [c for c in cs if norm_num(c["number"]) == num and similar(norm_name(c["name"]), n)]
+            if not hit and ps.startswith("mcd"):
+                hit = [c for c in cs if norm_num(c["number"]) == num][:1] if len([c for c in cs if norm_num(c["number"]) == num]) == 1 else []
+            if not hit:
+                hit = [c for c in cs if norm_name(c["name"]) == n]
+                hit = hit if len(hit) == 1 else []
+            if hit:
+                card.append(f"{ps}/{hit[0]['number']}"); done += 1
+                break
+    return done
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "..", "app", "data", "pokemon.json"))
@@ -194,6 +244,22 @@ def main():
             for ab in st["abbr"]:
                 prints[f"{ab.upper()}-{local.upper()}"].append(entry)
             prints[f"#{local.upper()}"].append(entry)
+
+    try:
+        n = ptcg_pictures(recs, cards, {x["id"]: x["name"].get("en", "") for x in sets.values()}, download(PTCG, a.cache, "pk_ptcg.tgz"))
+        print(f"pokemon: second pictures (pokemontcg.io) {n}")
+    except Exception as ex:                                            # optional: TCGdex pictures still there
+        print(f"pokemon: pokemontcg.io unavailable ({ex})")
+
+    extra_path = os.path.join(HERE, "pokemon_extra_images.json")
+    if os.path.exists(extra_path):
+        extra, k = json.load(open(extra_path, encoding="utf-8")), 0
+        for e, sid, abbr, local, en, has_en in recs:
+            pid = extra.get(f"{sid}/{local}")
+            if pid:
+                card = cards[e[0]]
+                card[3:] = [f"tcg:{pid}"]; k += 1
+        print(f"pokemon: TCGplayer pictures {k}")
 
     cat_path = os.path.join(HERE, "pokemon_cm_ids.json")
     if os.path.exists(cat_path):
