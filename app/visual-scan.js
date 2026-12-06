@@ -13,12 +13,12 @@ let keysOfCard = null;    // card index -> its set-code keys (built once from th
 const CONFUSED = new Set(["O0", "Q0", "D0", "U0", "I1", "L1", "J1", "T7", "Z2", "S5", "B8", "G6", "A4", "EF", "IL", "OQ", "OD", "CG"].flatMap((p) => [p, p[1] + p[0]]));
 
 /** readArea(canvas) = the app's set-code reader on an area (text finder + recognition): { lines, matches }. */
-export function createVisualScanner(readArea, record = () => {}, { prints, cards, debug, readStrip, gpu = true, after = null, stripOf3 = 1, game = "ygo", readCode = game === "ygo", minScore = MIN_SCORE } = {}) {
+export function createVisualScanner(readArea, record = () => {}, { prints, cards, debug, readStrip, gpu = true, after = null, stripOf3 = 1, game = "ygo", readCode = game === "ygo", minScore = MIN_SCORE, opt = "" } = {}) {
   // One engine at a time: where the browser has WebGPU, the graphics chip one (iPhone 16e: ready in ~4 s, then
   // ~0.1 s a frame), started once `after` (the app's code reader) is loaded; the ordinary one only if WebGPU fails.
   // Both at once, with the camera and the code reader loading too, used too much memory: iOS closed the page.
   // Until an engine is ready the app reads codes its usual way.
-  const workerUrl = (gpu) => new URL(`./visual-scan/embed-worker.js?v=11${gpu ? "&gpu=1" : ""}`, import.meta.url);
+  const workerUrl = (gpu) => new URL(`./visual-scan/embed-worker.js?v=14${gpu ? "&gpu=1" : ""}${opt ? "&opt=" + opt : ""}`, import.meta.url);
   let worker = null, usingGpu = false, lastMem = null;
   const evidence = new CodeEvidence(true);
   const native = document.createElement("canvas");
@@ -168,7 +168,7 @@ export function createVisualScanner(readArea, record = () => {}, { prints, cards
       // score alike: that is the print to choose, not doubt about the card)
       const best = top[0]?.score ?? 0, other = top.find((t) => cards?.[t.card]?.[0] !== cards?.[top[0]?.card]?.[0]);
       const sure = top.length > 1 && best - (other ? other.score : 0) >= SURE_GAP;
-      record("visual-frame", { best: +best.toFixed(3), sure, posed: result.posed, poseMs: result.poseMs, embedMs: result.embedMs });
+      record("visual-frame", { best: +best.toFixed(3), sure, posed: result.posed, tracked: result.tracked, poseMs: result.poseMs, embedMs: result.embedMs });
       // the corners must outline something card-shaped and big enough: on an empty table the detector still
       // returns a shape, and a plain artwork can then look similar
       const pts = result.quad.map(([x, y]) => [x * width, y * height]);

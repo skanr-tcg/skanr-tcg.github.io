@@ -38,6 +38,7 @@ const memMB = () => Math.round(wasmMems.reduce((s, m) => s + m.buffer.byteLength
 // ?opt=asyncify forces the old one (comparisons).
 const JSPI = GPU && typeof WebAssembly.Suspending === "function" && !new URLSearchParams(self.location.search).get("opt")?.includes("asyncify");
 importScripts(!GPU ? "../vendor/ort-1.31/ort.wasm.min.js" : JSPI ? "../vendor/ort-1.31/ort.jspi.min.js" : "../vendor/ort-1.31/ort.webgpu.min.js");
+importScripts("track.js");   // corner tracking between two runs of the corner model (self.cardTrack)
 ort.env.wasm.wasmPaths = new URL("../vendor/ort-1.31/", self.location.href).href;
 ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
 const EP = GPU ? ["webgpu"] : ["wasm"];
@@ -49,6 +50,7 @@ const EP = GPU ? ["webgpu"] : ["wasm"];
 //   noarena no pre-reserved memory pool
 //   posecpu the corner model on the processor, only the fingerprint model on the graphics chip
 //   embedcpu the fingerprint model on the processor, only the corner model on the graphics chip
+//   nosuivi  no corner tracking: the corners of the last model run kept in between (scanner before 2026-12-06)
 const OPT = new Set((new URLSearchParams(self.location.search).get("opt") || "").split(",").filter(Boolean));
 const SPLIT = OPT.has("posecpu") || OPT.has("embedcpu");
 const CAPTURE = GPU && !SPLIT && OPT.has("capture"), GPU_IO = GPU && !SPLIT && (CAPTURE || OPT.has("gpuio"));
@@ -80,7 +82,7 @@ async function runModel(sess, which, buf, dims) {
 let ART = [0.12, 0.185, 0.76, 0.52];
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 const POSE = 640, EMB = 224, TOP = 10;
-let pose, embed, index, ids, dim, quad = null, lastTop = 0, sinceDetect = 0;
+let pose, embed, index, ids, dim, quad = null, lastTop = 0, sinceDetect = 0, prevGray = null;
 
 function half(u) {                                // float16 -> float32
   const e = (u >> 10) & 31, m = u & 1023, s = u & 32768 ? -1 : 1;
@@ -253,20 +255,46 @@ self.onmessage = async ({ data }) => {
     }
     const { pixels, width: W, height: H } = data;
     const t0 = performance.now();
-    // Corners are searched again when the card was lost, the match is weak, or every 6 frames.
-    let posed = false;
-    if (!quad || lastTop < 0.45 || ++sinceDetect >= 6) {
-      quad = await detect(pixels, W, H); posed = true; sinceDetect = 0;
+    // Corner model again when there is no card yet (score < 0.45), every 6 frames, when the card cannot be followed,
+    // and (graphics chip only: on the processor a run costs ~0.6 s) every other frame while the card is not well
+    // recognised (0.45–0.75: a run's corners can be off, a new one often fixes them). In between, the corners follow
+    // the card (track.js) instead of staying where the last run put them. On the recorded phone sessions
+    // (card-scanner-train/track_eval.py, and __cs.replayVisualSession with opt "nosuivi" for the old way):
+    // Riftbound 15 "sure" frames instead of 7 and cards sure up to 4 frames sooner, One Piece 6 instead of 2,
+    // Naruto 10 instead of 8, Yu-Gi-Oh the same codes; the model runs on ~64 % of the frames instead of 45 %
+    // (processor: ~52 %).
+    // gray copy for the tracking: only when there is a card to follow (no card: ~15 ms saved on the iPhone)
+    let gray = null, posed = false, tracked = false;
+    const old = OPT.has("nosuivi");
+    // alt: the corner model runs again on a card not well recognised; the tracked corners then compete with its
+    // new ones and the better fingerprint wins (a new run is not always better: a Yu-Gi-Oh card fell from 0.52 to 0.45)
+    const alt = GPU && !old && !!quad && lastTop >= 0.45 && lastTop < 0.75 && sinceDetect % 2 === 1;
+    const again = !quad || lastTop < 0.45 || sinceDetect + 1 >= 6 || alt;
+    let rival = null;
+    if (!again && old) tracked = true;   // old corners kept
+    else if (!again || alt) {
+      if (prevGray) gray = self.cardTrack.grayPyramid(pixels, W, H);
+      const q = gray && self.cardTrack.trackQuad(prevGray, gray, quad);
+      if (q && alt) rival = q;
+      else if (q) { quad = q; tracked = true; }
     }
+    if (again || !tracked) { quad = await detect(pixels, W, H); posed = true; sinceDetect = 0; }
+    else sinceDetect++;
     const t1 = performance.now();
     let top = search(await fingerprint(pixels, W, H, quad));
+    if (rival) {
+      const t = search(await fingerprint(pixels, W, H, rival));
+      if (t[0].score > top[0].score) { quad = rival; top = t; tracked = true; }
+    }
     if (!posed && top[0].score < 0.45) {              // the card moved: find it again on this frame
       quad = await detect(pixels, W, H); posed = true; sinceDetect = 0;
       top = search(await fingerprint(pixels, W, H, quad));
     }
     lastTop = top[0].score;
+    // kept for the next frame only if it may follow this card (below 0.45 the corner model runs again anyway)
+    prevGray = !old && lastTop >= 0.45 ? gray || self.cardTrack.grayPyramid(pixels, W, H) : null;
     const t2 = performance.now();
-    self.postMessage({ type: "result", quad: quad.map(([x, y]) => [x / W, y / H]), top, posed,
+    self.postMessage({ type: "result", quad: quad.map(([x, y]) => [x / W, y / H]), top, posed, tracked,
       poseMs: Math.round(t1 - t0), embedMs: Math.round(t2 - t1), memMB: memMB(), gpuMB: gpuMB() });
   } catch (error) {
     self.postMessage({ type: "error", message: String(error && error.message || error) });

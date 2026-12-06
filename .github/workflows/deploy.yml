@@ -49,6 +49,11 @@ jobs:
           python tools/build_mythos.py --out app/data/mythos.json || \
             curl -fsSL "https://skanr-tcg.github.io/data/mythos.json" -o app/data/mythos.json || \
             echo "Base Naruto Mythos indisponible ce soir"
+      - name: Construire la base Magic
+        run: |
+          python tools/build_magic.py --out app/data/magic.json || \
+            curl -fsSL "https://skanr-tcg.github.io/data/magic.json" -o app/data/magic.json || \
+            echo "Base Magic indisponible ce soir"
       - name: Construire la base des produits scellés (Pokémon, One Piece)
         run: |
           python tools/build_sealed.py || \
@@ -89,9 +94,9 @@ jobs:
           pip install --quiet onnxruntime numpy pillow
           python tools/build_visual_index.py --data app/data/cards.json --models app/models --art imgrepo/art --thumbs imgrepo || \
             { git checkout -- app/models/index-ygo.*; echo "Index d'illustrations non complété ce soir"; }
-          # Riftbound, One Piece, Pokémon, Naruto Mythos : une nouvelle extension décale les numéros des cartes de la base ; l'index est
+          # Riftbound, One Piece, Pokémon, Naruto Mythos, Magic : une nouvelle extension décale les numéros des cartes de la base ; l'index est
           # remis en face de la base de ce soir et complété avec les nouvelles cartes (illustrations gardées dans art-rb/, art-op/, art-pk/, art-nm/)
-          for g in rb:riftbound op:onepiece pk:pokemon nm:mythos; do
+          for g in rb:riftbound op:onepiece pk:pokemon nm:mythos mg:magic; do
             python tools/build_art_index.py --game ${g%%:*} --data app/data/${g#*:}.json --models app/models --art imgrepo/art-${g%%:*} || \
               python tools/build_art_index.py --game ${g%%:*} --data app/data/${g#*:}.json --models app/models --art imgrepo/art-${g%%:*} --no-download || \
               { git checkout -- app/models/index-${g%%:*}.*; echo "Index d'illustrations ${g#*:} non complété ce soir"; }

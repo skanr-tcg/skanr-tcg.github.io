@@ -1,6 +1,6 @@
 /* Card Scanner — reconnaissance du code de set sur le téléphone (PaddleOCR + ONNX Runtime), sans serveur. */
 import { createOfflineGames } from "./offline-games.js?v=2";
-const APP_VERSION = "69";
+const APP_VERSION = "70";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -114,7 +114,11 @@ const GAMES = {
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lazy: true, img: (u) => `${u}/low.jpg` },
   // NARUTO Mythos: recognised by its artwork only (no code reading yet), no Cardmarket prices yet
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lazy: true, img: (u) => u },
+  // Magic: big database (10 MB), loaded only when the game is used. Pictures: Scryfall id -> its address
+  mg: { name: "Magic", cm: "Magic", file: "magic.json", lazy: true, img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },
 };
+/* games sold as Foil / non-Foil (a "Foil" button, the "isFoil" column of the export) instead of 1st edition */
+const FOIL_GAMES = ["rb", "mg"];
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
 /* « Jeux hors connexion » (offline-games.js): a game's database and artwork index kept on the phone on request,
    offered at the first visit of the Scanner and in Réglages */
@@ -315,7 +319,7 @@ function makeItem(m, extra = {}) {
     id: uid(), createdAt: Date.now(), key: m.key, code: m.code, prefix: m.key.split("-")[0], cn: m.key.split("-")[1],
     // Riftbound cards are printed in English unless the code line says otherwise
     lang: REGION[m.region] || GAMES[g].lang || settings.lang, firstEd: false, condition: settings.cond, comment: settings.comment,
-    qty: 1, price: "", cands, ...(g !== "ygo" ? { game: g } : {}), ...(g === "rb" && scanFoil ? { foil: true } : {}), ...extra,
+    qty: 1, price: "", cands, ...(g !== "ygo" ? { game: g } : {}), ...(FOIL_GAMES.includes(g) && scanFoil ? { foil: true } : {}), ...extra,
   };
   applyCandidate(it, pick || cands[0]);
   if (!pick && cands.length > 1) { it.rarity = ""; it.cm = [...new Set(cands.flatMap((c) => Array.isArray(c.cm) ? c.cm : c.cm ? [c.cm] : []))]; }
@@ -507,10 +511,70 @@ function matchMythos(raw) {
   if (!key && (m = s.match(/^(\d{1,3})\s*\/\s*(\d{2,3})/)) && D.totals?.[m[2]]) key = `${D.totals[m[2]]}-${m[1].padStart(3, "0")}`;
   return key && D.prints[key] ? { key, code: key, region: "", game: "nm" } : null;
 }
+/* ----- Magic: printed at the bottom left since 2019, the collector number over the set and the language:
+   "C 0526" (or "100/271 U" in 2019–2022) then "FDN • EN" (Secret Lair: "SLD ★ EN"). Key: FDN-526. ----- */
+let mgSets = null, mgSetsOf = null;
+/** Set codes the read could be: as read, a 0/O mistaken for the other, or the bullet read as a last letter. */
+function mgSetVariants(tok) {
+  const D = EXTRA.mg; if (mgSetsOf !== D) { mgSetsOf = D; mgSets = new Set(Object.keys(D.prints).map((k) => k.slice(0, k.indexOf("-")))); }
+  const out = [], add = (x) => { if (mgSets.has(x) && !out.includes(x)) out.push(x); };
+  for (const t of [tok, tok.slice(0, -1)]) {
+    add(t);
+    for (let i = 0; i < t.length; i++) if (t[i] === "0" || t[i] === "O") add(t.slice(0, i) + (t[i] === "0" ? "O" : "0") + t.slice(i + 1));
+  }
+  return out;
+}
+/** Codes read on the lines of the bottom-left corner (all lines together: the number and the set are on two lines). */
+function matchMagicLines(texts) {
+  const D = EXTRA.mg; if (!D) return [];
+  const lines = texts.map((t) => String(t || "").toUpperCase()), sets = [];
+  for (const t of lines) for (const mm of t.matchAll(/(?:^|[^A-Z0-9])([A-Z0-9]{3,6})\s*[•·★*.,:+°]?\s*(EN|FR|DE|IT|ES|SP|PT|JP|JA)(?![A-Z])/g))
+    for (const set of mgSetVariants(mm[1])) if (!sets.some((x) => x.set === set)) sets.push({ set, lang: mm[2] === "ES" ? "SP" : mm[2] });
+  if (!sets.length) return [];
+  const out = [];
+  // the number is above the set or before it, never after it (artist name, its brush icon read as a digit)
+  const before = lines.map((t) => t.replace(/[A-Z0-9]{3,6}\s*[•·★*.,:+°]?\s*(EN|FR|DE|IT|ES|SP|PT|JP|JA)(?![A-Z]).*$/, ""));
+  for (const t of before) for (const nm of t.matchAll(/(?<![0-9A-Z])([0-9OIL]{1,4})(?:\s*\/\s*[0-9OIL]{2,4})?[A-Z]?(?![0-9A-Z])/g)) {
+    if (!/\d/.test(nm[1])) continue;
+    const num = String(parseInt(nm[1].replace(/O/g, "0").replace(/[IL]/g, "1"), 10));
+    for (const { set, lang } of sets) {
+      const key = `${set}-${num}`;
+      if (D.prints[key] && !out.some((o) => o.key === key))
+        out.push({ key, code: `${set} ${num.padStart(4, "0")}`, region: REGION[lang] ? lang : "", game: "mg", exact: /^\d+$/.test(nm[1]), unsure: false });
+    }
+  }
+  return out;
+}
+/** Magic code typed by hand: "FDN 0526", "FDN-526", "fdn526". */
+function matchMagicManual(raw) {
+  const D = EXTRA.mg; if (!D) return null;
+  const m = String(raw).toUpperCase().trim().match(/^([A-Z0-9]{2,6}?)\s*[-–•·\s]?\s*0*(\d+[A-Z★]?)$/);
+  if (!m) return null;
+  for (const set of [m[1], ...mgSetVariants(m[1])]) {
+    const key = `${set}-${m[2]}`;
+    if (D.prints[key]) return { key, code: `${set} ${m[2].padStart(4, "0")}`, region: "", game: "mg" };
+  }
+  return null;
+}
+/** Reads the bottom-left corner of card rectangle r in src (camera or recorded frame). */
+async function readMagicCode(src, r, enhanced = false) {
+  const zx = Math.max(0, r.x - r.w * 0.02), zy = Math.max(0, r.y + r.h * 0.86);
+  const zw = Math.min((src.videoWidth || src.width) - zx, r.w * 0.62), zh = Math.min((src.videoHeight || src.height) - zy, r.h * 0.16);
+  if (zw <= 0 || zh <= 0) return { zone: null, res: { boxes: [], lines: [], matches: [] }, m: null };
+  let zone = grab(src, zx, zy, zw, zh, 1280);
+  if (enhanced) zone = enhance(zone);
+  // the code is two short lines at the left: those first, the artist and the copyright line last
+  const prefer = (b) => b.x / zone.width - (b.w / zone.width > 0.5 ? 0 : 0.3);
+  const res = await readCodes(zone, { prefer, maxLines: 4, match: () => [] });
+  res.matches = matchMagicLines(res.lines.map((l) => l.text));
+  return { zone, res, m: res.matches[0] || null };
+}
+
 function matchManual(raw) {
   if (game === "pk") return matchPokemon(String(raw).toUpperCase().replace(/^([A-Z0-9]{2,4})[- ]+(\d{1,3})$/, (x, a, n) => `${a} ${n}/999`))[0] || matchPokemon(String(raw))[0] || null;
   if (game === "op") return matchOnePiece(String(raw))[0] || null;
   if (game === "nm") return matchMythos(raw);
+  if (game === "mg") return matchMagicManual(raw);
   if (game === "rb") return matchRiftbound(String(raw).toUpperCase().replace(/^([A-Z]{3})-/, "$1 ").replace(/\s+/g, " ").replace(/^([A-Z]{3} [A-Z]{0,2}\d+[A-Z*]?)$/, (x) => { const [setc] = x.split(" "); return `${x}/${RB?.totals[setc] || ""}`; }))[0] || null;
   const s = String(raw).toUpperCase().replace(/\s+/g, "");
   const m = s.match(/^([A-Z0-9]{2,5})-([A-Z]{0,2})(\d{1,3})$/);
@@ -1020,6 +1084,7 @@ function showHint(kind) {
   if (!kind) { box.hidden = true; return; }
   const [title, text] = kind === "nocode" && game === "rb" ? ["Code illisible", "Vérifie que le code en bas à gauche de la carte (ex. VEN · 136a/166) est bien visible : pas de doigt ni de reflet dessus."]
     : kind === "nocode" && game === "pk" ? ["Numéro illisible", "Vérifie que le numéro en bas de la carte (ex. 21/149 ou PBL FR 071/084) est bien visible : pas de doigt ni de reflet dessus."]
+    : kind === "nocode" && game === "mg" ? ["Code illisible", "Vérifie que le code en bas à gauche de la carte (ex. FDN • EN, sous 0526) est bien visible : pas de doigt ni de reflet dessus. Les cartes d'avant 2019 n'en ont pas : elles sont reconnues par l'illustration."]
     : kind === "nocode" && game === "op" ? ["Code illisible", "Vérifie que le code en bas à droite de la carte (ex. OP12-118) est bien visible : pas de doigt ni de reflet dessus."] : HINTS[kind];
   box.innerHTML = `<span class="hint-ico">${ico(kind === "dark" ? "flash" : kind === "far" || kind === "close" ? "scan" : "card")}</span><div><strong>${esc(title)}</strong><span>${esc(text)}</span></div>`;
   box.hidden = false;
@@ -1053,6 +1118,11 @@ const gpuLive = (on) => { if (on) store.set("cs-gpu-live", Date.now()); else loc
 const gpuStep = (s) => store.set("cs-gpu-step", s);
 addEventListener("pagehide", () => gpuLive(false));
 const VISUAL_KEEP_MS = 5 * 60_000, VISUAL_MIN_FRAME_MS = 200;
+// a card in front of the camera (outlined less than 1 s ago): 10 frames a second instead of 5. With the corners
+// followed between two runs of the corner model, a frame with a card takes ~50 ms on the iPhone 16e (recording
+// of 2026-12-06): the outline follows the card twice as often. No card: still 5 a second (heat, battery).
+const VISUAL_CARD_FRAME_MS = 100;
+let visualCardAt = 0;
 let visualFrameAt = 0;
 let visualIdleTimer = null;
 /* The code reader's engine waits for the WebGPU engine to be ready (or to fail): loaded first, its WebAssembly
@@ -1062,7 +1132,7 @@ let visualIdleTimer = null;
 let ocrGate = null, ocrGateOpen = null;
 const gpuPath = () => gpuAllowed() && !!navigator.gpu;
 function releaseVisualScanner(now = false, force = false) {
-  const cv = $("cardOutline"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+  drawCardOutline(null, false);   // also stops a gliding outline
   visualEngaged = false;
   clearTimeout(visualIdleTimer); visualIdleTimer = null;
   if (!force && visualScanner && gpuPath() && visualScanner.engine !== "cpu") { visualScanner.reset?.(); return; }
@@ -1163,13 +1233,25 @@ const OP_MIN_SCORE = 0.65;
 const PK_MIN_SCORE = 0.75;
 // Naruto Mythos (612 cards, simulation): same model and index kind as One Piece; threshold to check on a phone
 const NM_MIN_SCORE = 0.65;
-const ART_GAMES = { rb: { minScore: RB_MIN_SCORE }, op: { minScore: OP_MIN_SCORE }, pk: { minScore: PK_MIN_SCORE }, nm: { minScore: NM_MIN_SCORE } }; // games scanned by their artwork alone
+// Magic (51 000 artworks, simulation only): like Pokémon, the bigger index needs the stricter threshold
+const MG_MIN_SCORE = 0.75;
+const ART_GAMES = { rb: { minScore: RB_MIN_SCORE }, op: { minScore: OP_MIN_SCORE }, pk: { minScore: PK_MIN_SCORE }, nm: { minScore: NM_MIN_SCORE }, mg: { minScore: MG_MIN_SCORE } }; // games scanned by their artwork alone
 const artKeyOf = {}; // game -> Map card index -> its print key ("UNL-131", "OP12-118")
 function artKey(g, card) {
+  if (g === "mg") return mgArtKeys(card)[0];
   const D = dataFor(g), m = artKeyOf[g] ??= new Map();
   // Pokémon cards have two keys, "B2-001" and "1/130" (shared by every set with that number): the set one is kept
   if (!m.size) for (const [k, rows] of Object.entries(D.prints)) for (const r of rows) if (!m.has(r[0]) || (k.includes("-") && !m.get(r[0]).includes("-"))) m.set(r[0], k);
   return m.get(card);
+}
+/** Magic: every print of an artwork (reprints share it), the one the "Édition" setting prefers first. */
+let mgArt = null, mgArtOf = null;
+function mgArtKeys(card) {
+  const D = dataFor("mg");
+  if (mgArtOf !== D) { mgArtOf = D; mgArt = new Map(); for (const [k, rows] of Object.entries(D.prints)) for (const r of rows) { if (!mgArt.has(r[0])) mgArt.set(r[0], []); mgArt.get(r[0]).push([k, Number(r[3]) || 0]); } }
+  const list = mgArt.get(card) || [];
+  if (settings.edition === "cheapest") return list.map(([k, id]) => [k, cmPrice(id)?.lo ?? Infinity]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  return [...list].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 }
 function artPrintOf(g, cards) {
   const D = dataFor(g), cheapest = settings.edition === "cheapest";
@@ -1200,25 +1282,36 @@ async function scanVisualArt() {
       $("debugText").textContent = `${m ? `Mémoire du moteur : ${m.wasm} Mo${m.gpu ? ` + puce graphique ${m.gpu} Mo` : ""}\n` : ""}Image : ${D.cards[result.card]?.[0] || "—"} (score ${result.best?.toFixed(2)}${result.sure ? ", sûr" : ""})\nCoins ${t.pose} ms · empreinte ${t.embed} ms · total ${t.total} ms (${visualScanner?.engine === "gpu" ? "WebGPU" : "processeur"}) · image seule`;
     }
     drawCardOutline(result.handled ? result.quad : null, visual.done === result.card);
+    if (result.handled) visualCardAt = performance.now();
     if (!result.handled) {
       if (result.released) { visual.done = null; visual.card = null; }
       return false;
     }
-    if (result.card !== visual.card) { visual.card = result.card; visual.since = performance.now(); visual.tries = 0; }
+    if (result.card !== visual.card) { visual.card = result.card; visual.since = performance.now(); visual.tries = 0; visual.codeTries = 0; }
     if (!result.sure) return false; // unsure: the code reading decides
     visual.tries++;
     const name = D.cards[result.card][0];
     if (visual.done === result.card) { setStatus("Déjà ajoutée — présente la suivante"); return true; }
     if (visual.tries < 2) { setStatus(`${esc(name)} — reconnaissance…`); return true; }
     const same = (result.top || []).filter((t) => D.cards[t.card]?.[0] === name && t.score >= result.best - 0.03).map((t) => t.card);
-    const guess = same.length > 1, card = guess ? artPrintOf(g, same) : result.card;
-    const key = artKey(g, card);
+    let guess = same.length > 1, card = guess ? artPrintOf(g, same) : result.card, region = "";
+    let key = artKey(g, card);
     if (!key) return false;
+    // Magic: an artwork reprinted in several sets: the code at the bottom left (cards since 2019) gives the set;
+    // read on up to 2 frames, else the print of the "Édition" setting, to check
+    if (g === "mg" && (guess || mgArtKeys(card).length > 1)) {
+      const { m } = await readMagicCode(result.source || cam, result.rect);
+      if (stale()) return true;
+      const row = m && D.prints[m.key]?.find((x) => D.cards[x[0]]?.[0] === name);
+      if (row) { key = m.key; card = row[0]; region = m.region; guess = false; }
+      else if (++visual.codeTries < 2) { setStatus(`${esc(name)} — lecture de l'extension…`); return true; }
+      else guess = true;
+    }
     // cards: the exact print of the artwork (One Piece: base, alternate art and SP share one code)
     // One Piece artwork close to another print of the same card (base / alternate art): no guess, the close
     // pictures are offered ("Quelle rareté ?"); other games keep the chosen print, to check
     const opAsk = g === "op" && guess && same.every((c) => artKey(g, c) === key);
-    const it = makeItem({ key, code: key, region: "", game: g, cards: opAsk ? same : [card] }, guess && !opAsk ? { edGuess: true } : {});
+    const it = makeItem({ key, code: key, region, game: g, cards: opAsk ? same : [card] }, guess && !opAsk ? { edGuess: true } : {});
     const shot = camMode === "photo" ? capturePhoto(result.rect, result.source) : null;
     commit(it, "scan");
     if (shot) attachPhoto(shot, it, lastAdded?.id, scanSession);
@@ -1250,7 +1343,24 @@ function askVisualCard(cands) {
   box.firstElementChild.style.maxHeight = box.style.maxHeight;
 }
 /** Outline of the card found by the artwork scanner, drawn over the video (green once added or confirmed). */
+/* The outline glides to each new position (≈ 5 results a second) instead of jumping: drawn at the screen's
+   rate, each corner moves to its new place in 150 ms. A card that appears or is lost: drawn or cleared at once. */
 function drawCardOutline(quad, done) {
+  // state kept on the function: it can be called before this line of the script has run (no TDZ)
+  const outline = drawCardOutline.s ??= { shown: null, from: null, to: null, done: false, t0: 0, raf: 0 };
+  cancelAnimationFrame(outline.raf);
+  outline.done = done;
+  if (!quad || !outline.shown) { outline.shown = quad; outline.to = quad; paintOutline(quad, done); return; }
+  outline.from = outline.shown; outline.to = quad; outline.t0 = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - outline.t0) / 150), e = 1 - (1 - t) ** 3;
+    outline.shown = outline.to.map(([x, y], i) => [outline.from[i][0] + (x - outline.from[i][0]) * e, outline.from[i][1] + (y - outline.from[i][1]) * e]);
+    paintOutline(outline.shown, outline.done);
+    if (t < 1) outline.raf = requestAnimationFrame(step);
+  };
+  outline.raf = requestAnimationFrame(step);
+}
+function paintOutline(quad, done) {
   const cv = $("cardOutline"), st = $("stage").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(st.width * dpr) || cv.height !== Math.round(st.height * dpr)) { cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr); }
   const g = cv.getContext("2d");
@@ -1291,6 +1401,7 @@ async function scanVisualCard() {
       $("debugText").textContent = `${(() => { const m = visualScanner?.mem; return m ? `Mémoire du moteur : ${m.wasm} Mo${m.gpu ? ` + puce graphique ${m.gpu} Mo` : ""}\n` : ""; })()}Image : ${fr || en || "—"} (score ${result.best?.toFixed(2)}${result.sure ? ", sûr" : ""})\nCoins ${t.pose} ms · empreinte ${t.embed} ms · code ${t.ocr} ms · total ${t.total} ms (${visualScanner?.engine === "gpu" ? "WebGPU" : gpuAllowed() ? "processeur" : `processeur, WebGPU coupé après un plantage pendant : ${store.get("cs-gpu-crash", "?")}`})\nCode lu : ${result.confirmed || "—"} · vidéo ${cam.videoWidth}×${cam.videoHeight}`;
     }
     drawCardOutline(result.handled ? result.quad : null, result.confirmed || visual.done === result.card);
+    if (result.handled) visualCardAt = performance.now();
     if (!result.handled) {
       if (result.released) { visual.done = null; visual.card = null; }
       return false;
@@ -1373,9 +1484,10 @@ async function scanFrame() {
   // ordinary reading only runs when it sees no known card or is not loaded yet.
   if (visualOn() && !replaying) {
     visualEngaged = true;
-    // at most ~7 frames a second: with WebGPU an empty frame takes under 0.1 s, analysing more would only
-    // heat the phone
-    const wait = visualFrameAt + VISUAL_MIN_FRAME_MS - performance.now();
+    // at most 5 frames a second without a card (with WebGPU an empty frame takes ~0.1 s, analysing more would
+    // only heat the phone), 10 while a card is in front of the camera
+    const gap = performance.now() - visualCardAt < 1000 ? VISUAL_CARD_FRAME_MS : VISUAL_MIN_FRAME_MS;
+    const wait = visualFrameAt + gap - performance.now();
     if (wait > 0) await sleep(wait);
     visualFrameAt = performance.now();
     if (await (ART_GAMES[game] ? scanVisualArt() : scanVisualCard())) return;
@@ -1401,6 +1513,7 @@ async function scanFrame() {
   if (game === "rb") return scanRiftbound(r, sig);
   if (game === "op") return scanOnePiece(r, sig);
   if (game === "pk") return scanPokemon(r, sig);
+  if (game === "mg") return scanMagic(r, sig);
   // Naruto Mythos: artwork only for now, no code reading
   if (game === "nm") { if (!EXTRA.nm) { ensureGame("nm"); setStatus("La base Naruto Mythos charge…"); } await sleep(150); return; }
   // One reading per frame, in turn (measured on a real recording: the code line alone finds most cards in
@@ -1606,6 +1719,37 @@ async function scanPokemon(r, sig) {
   celebrate(it);
   setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${addedPrice(it)}`);
 }
+async function scanMagic(r, sig) {
+  if (!EXTRA.mg) { ensureGame("mg"); setStatus("La base Magic charge…"); await sleep(500); return; }
+  const token = loopToken;
+  let { zone, res, m } = await readMagicCode(cam, r);
+  if (!scanning || token !== loopToken) return;
+  if (!m && zone && rescueTick++ % 2 === 0) {
+    ({ res, m } = await readMagicCode(cam, r, true));
+    if (!scanning || token !== loopToken) return;
+  }
+  if (zone && (settings.debug || replaying)) showDebug(zone, res, r);
+  if (replaying) return;
+  reads.push(m ? m.key : null); if (reads.length > 4) reads.shift();
+  if (!m) {
+    if (!res.boxes.length || res.lines.every((l) => !l.text)) sawEmpty = true;
+    setStatus("Recherche du code…");
+    if (zone && ++failStreak >= 3) showHint(diagnose(zone, res, 0));
+    return;
+  }
+  failStreak = 0; showHint(null);
+  if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
+  if (reads.filter((k) => k === m.key).length < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; } // short numbers: read twice
+  const shot = camMode === "photo" ? capturePhoto(r) : null;
+  if (!m.region) m.region = REGION_OF[settings.lang] || "";
+  const it = makeItem(m);
+  commit(it, "scan");
+  if (shot) attachPhoto(shot, it, lastAdded?.id);
+  last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
+  changed = false; changedHits = 0; reads = []; sawEmpty = false;
+  celebrate(it);
+  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${addedPrice(it)}`);
+}
 /** "BANDAI MADE IN JAPAN FR" printed bottom-up along the right edge: turn that strip and read the last word. */
 async function readOnePieceLang(r) {
   try {
@@ -1797,7 +1941,7 @@ $("debugRec").addEventListener("click", async () => {
 /* ----- replay (computer, from the console): a recorded artwork-scanner session, frame by frame, through the
    current scanner. `base` = URL of the unzipped recording folder (session.json + frames/). Each frame is rebuilt
    at camera size: the 1280 px frame enlarged, with the full-resolution card pasted back where it was. ----- */
-async function replayVisualSession(base, { log = true, gpu = false } = {}) {
+async function replayVisualSession(base, { log = true, gpu = false, opt = "" } = {}) {
   const info = await (await fetch(base + "session.json")).json();
   if (info.game && info.game !== "ygo") await ensureGame(info.game);   // simulated sessions of the artwork-only games
   const frames = info.frames.filter((f) => f.kind === "visual");
@@ -1806,8 +1950,8 @@ async function replayVisualSession(base, { log = true, gpu = false } = {}) {
   const scanner = createVisualScanner(readCodeArea, (t, d) => {
     if (t === "visual-ready") ready = true; if (t === "visual-error") failed = d;
     if (t === "visual-gpu-ready" || t === "visual-gpu-failed") { gpuDone = true; if (log) console.log(t, d); }
-  }, ART_GAMES[info.game] ? { game: info.game, prints: dataFor(info.game).prints, cards: dataFor(info.game).cards, gpu, minScore: ART_GAMES[info.game].minScore }
-    : { prints: DATA.prints, cards: DATA.cards, readStrip: visualStrip });
+  }, ART_GAMES[info.game] ? { game: info.game, prints: dataFor(info.game).prints, cards: dataFor(info.game).cards, gpu, minScore: ART_GAMES[info.game].minScore, opt }
+    : { prints: DATA.prints, cards: DATA.cards, readStrip: visualStrip, opt });
   while ((!ready || !gpuDone) && !failed) await sleep(100);
   if (failed) throw new Error("scanner: " + JSON.stringify(failed));
   const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
@@ -2276,7 +2420,7 @@ $("binderAdd").addEventListener("click", () => {
 
 /* ================= list operations ================= */
 const mergeKey = (it) => [gameOf(it), it.key, it.rarity, it.lang, it.firstEd, !!it.foil, it.condition, it.comment].join("|");
-const foilBtn = (it, cls = "") => gameOf(it) !== "rb" ? "" : `<button class="chip ${cls} ${it.foil ? "on" : ""}" data-act="foil" aria-pressed="${!!it.foil}" aria-label="Foil" title="Foil">Foil</button>`;
+const foilBtn = (it, cls = "") => !FOIL_GAMES.includes(gameOf(it)) ? "" : `<button class="chip ${cls} ${it.foil ? "on" : ""}" data-act="foil" aria-pressed="${!!it.foil}" aria-label="Foil" title="Foil">Foil</button>`;
 /** Merging two lines keeps the pictures of both. */
 function mergePhotos(target, source) {
   if (source.photos?.length) target.photos = [...new Set([...(target.photos || []), ...source.photos])];
@@ -2342,7 +2486,7 @@ function setRarity(it, rarity) {
   if (twin) { twin.qty += it.qty; mergePhotos(twin, it); items = items.filter((x) => x !== it); if (lastAdded?.id === it.id) lastAdded = { id: twin.id, merged: true }; }
 }
 /** eBay search on the printed set code (MP20-FR167): finds that exact print and language. */
-const ebayQuery = (it) => isSealed(it) ? `${gameOf(it) === "pk" ? "Pokemon" : "One Piece"} ${(it.lang === "French" ? it.nameFR : it.nameEN) || it.nameEN || ""}`.replace(/\s*\((?:V\.\d+|\d+ (?:Boosters?|Cards?|cartes|boosters))\)/gi, "").trim() : gameOf(it) === "rb" ? `Riftbound ${it.nameEN || ""}` : gameOf(it) === "op" ? `One Piece ${it.code || ""} ${LANG_WORD[it.lang] || ""}`.trim() : gameOf(it) === "pk" ? `Pokemon ${(it.lang === "English" ? it.nameEN : it.nameFR) || it.nameEN || ""} ${it.code || ""}` : it.code || it.nameEN || "";
+const ebayQuery = (it) => isSealed(it) ? `${gameOf(it) === "pk" ? "Pokemon" : "One Piece"} ${(it.lang === "French" ? it.nameFR : it.nameEN) || it.nameEN || ""}`.replace(/\s*\((?:V\.\d+|\d+ (?:Boosters?|Cards?|cartes|boosters))\)/gi, "").trim() : gameOf(it) === "rb" ? `Riftbound ${it.nameEN || ""}` : gameOf(it) === "mg" ? `MTG ${it.nameEN || ""} ${it.set || ""}`.trim() : gameOf(it) === "op" ? `One Piece ${it.code || ""} ${LANG_WORD[it.lang] || ""}`.trim() : gameOf(it) === "pk" ? `Pokemon ${(it.lang === "English" ? it.nameEN : it.nameFR) || it.nameEN || ""} ${it.code || ""}` : it.code || it.nameEN || "";
 /** eBay site matching the card's language (no eBay Portugal: ebay.com); unknown language → ebay.fr. */
 const EBAY_HOST = { French: "www.ebay.fr", English: "www.ebay.com", German: "www.ebay.de", Italian: "www.ebay.it", Spanish: "www.ebay.es", Portuguese: "www.ebay.com" };
 const ebayHost = (it) => EBAY_HOST[it.lang] || "www.ebay.fr";
@@ -2388,7 +2532,7 @@ const LANG_WORD = { French: "Français", English: "English", German: "Deutsch", 
 /** Vinted: name + printed code ("Galant Granite MP20-FR167", "Kumacy OP14-102"); Riftbound: name only. */
 const vintedLink = (it) => {
   const g = gameOf(it), name = String(it.nameFR || it.nameEN || "").replace(/^"+|"+$/g, "");
-  const q = isSealed(it) ? ebayQuery({ ...it, lang: "French" }) : [name, g !== "rb" ? it.code : ""].filter(Boolean).join(" ");
+  const q = isSealed(it) ? ebayQuery({ ...it, lang: "French" }) : [name, g !== "rb" && g !== "mg" ? it.code : ""].filter(Boolean).join(" ");
   return `https://www.vinted.fr/catalog?search_text=${encodeURIComponent(q)}`;
 };
 // Cardmarket language ids (offer filter "language=").
@@ -2427,6 +2571,8 @@ const PKR = {
   "Shiny Ultra Rare": ["SUR", "r-gold"], "ACE SPEC Rare": ["ACE", "r-gold"], "Rare PRIME": ["PRIME", "r-ur"], "Pikachu Rare": ["PIKA", "r-gold"],
   "LEGEND": ["LEG", "r-gold"], "Classic Collection": ["CC", "r-gold"], "Radiant Rare": ["RAD", "r-ur"], "Amazing Rare": ["AR", "r-scr"],
   "Mega Attack Rare": ["MAR", "r-ur"], "Mega Hyper Rare": ["MHR", "r-gold"], "Promo": ["PR", "r-c"], "Carte": ["—", "r-c"],
+  // Magic (tools/build_magic.py)
+  "Mythique": ["M", "r-gold"], "Spéciale": ["S", "r-scr"], "Bonus": ["B", "r-scr"],
 };
 function rarBadge(r) {
   if (!r) return `<span class="rar r-q" title="Rareté à choisir">?</span>`;
@@ -2800,7 +2946,7 @@ function editPanel(it) {
     <p class="full muted small scanned">Scannée le ${new Date(it.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} à ${new Date(it.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
     <div class="edit-row full">
       <span class="qty"><button data-act="minus" aria-label="Retirer un exemplaire">${ico("minus")}</button><span>${it.qty}</span><button data-act="plus" aria-label="Ajouter un exemplaire">${ico("plus")}</button></span>
-      ${gameOf(it) === "rb" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}">1re édition</button>`}
+      ${FOIL_GAMES.includes(gameOf(it)) ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}">1re édition</button>`}
       ${foilBtn(it)}
       ${marketLinks(it)}
       <button class="del" data-act="del" aria-label="Supprimer">${ico("trash")}</button>
@@ -3287,8 +3433,8 @@ function buildCsv(list = listSource()) {
   }
   // cards Cardmarket cannot recognise (no product id): counted, so the export can warn about them
   const missing = [...rows.values()].filter((r) => !r.id && !isSealed(r.it)).reduce((n, r) => n + r.qty, 0);
-  // Riftbound exports use the "isFoil" column instead of "isFirstEd"
-  const rb = list.length && list.every((it) => gameOf(it) === "rb");
+  // Riftbound and Magic exports use the "isFoil" column instead of "isFirstEd"
+  const rb = list.length && list.every((it) => FOIL_GAMES.includes(gameOf(it)));
   const lines = [(rb ? HEAD.map((h) => h === "isFirstEd" ? "isFoil" : h) : HEAD).map(q).join(",")];
   for (const { it, id, price, qty } of rows.values())
     lines.push([id, qty, it.nameEN, it.set, it.prefix, it.cn, it.condition, it.lang, (rb ? it.foil : it.firstEd) ? "true" : "", "", price, it.comment, "", "", it.nameFR, "", isSealed(it) ? "" : it.rarity, "",
@@ -3481,10 +3627,10 @@ $("status").addEventListener("click", () => { if (!scanning && !starting && view
 /* ================= photo mode: pictures of cards for listings ================= */
 function renderGame() {
   $("gameMode").querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b.dataset.game === game));
-  $("manualCode").placeholder = game === "rb" ? "Code, ex. VEN-136a" : game === "op" ? "Code, ex. OP12-118" : game === "pk" ? "Numéro, ex. 21/149 ou PBL 071" : game === "nm" ? "Numéro, ex. 108/130" : "Code ou nom de carte";
+  $("manualCode").placeholder = game === "rb" ? "Code, ex. VEN-136a" : game === "op" ? "Code, ex. OP12-118" : game === "pk" ? "Numéro, ex. 21/149 ou PBL 071" : game === "nm" ? "Numéro, ex. 108/130" : game === "mg" ? "Code, ex. FDN 0526 ou M21-123" : "Code ou nom de carte";
   $("sealedWrap").hidden = !SEALED_GAMES.includes(game);
   $("binderBtn").hidden = game !== "ygo";
-  $("foilBtn").hidden = game !== "rb";
+  $("foilBtn").hidden = !FOIL_GAMES.includes(game);
   $("foilBtn").classList.toggle("on", scanFoil); $("foilBtn").setAttribute("aria-pressed", scanFoil);
   $("sealedSummary").textContent = `Ajouter un produit scellé ${GAME_NAME[game] || ""}`;
   $("sealedQuery").placeholder = game === "op" ? "Ex. display OP-05, starter deck" : "Ex. display règne de glace, ETB 151";
@@ -3776,6 +3922,7 @@ $("manualForm").addEventListener("submit", (e) => {
   if (game === "op") { toast("Code One Piece non reconnu. Exemple : OP12-118 ou ST01-001"); return; }
   if (game === "pk") { toast("Numéro Pokémon non reconnu. Exemple : 21/149 ou PBL 071"); return; }
   if (game === "nm") { toast("Numéro Naruto Mythos non reconnu. Exemple : 108/130 ou S2-045"); return; }
+  if (game === "mg") { toast("Code Magic non reconnu. Exemple : FDN 0526 ou M21-123 (pour un nom : « + Singles » dans la liste)"); return; }
   const hits = looksLikeCode(v) ? [] : searchNames(v);
   if (hits.length === 1) return suggestPrints(hits[0]);
   if (hits.length) return suggestCards(v);
@@ -3826,7 +3973,7 @@ $("bulkBody").addEventListener("click", (e) => {
 });
 /* "+ Singles" in the list: add a card by hand, without scanning (set code or name, any game). It goes to the
    current session and its detail panel opens, to set language, condition, price, Cardmarket comment… */
-const SINGLE_GAMES = ["ygo", "pk", "op", "rb", "nm"];
+const SINGLE_GAMES = ["ygo", "pk", "op", "rb", "nm", "mg"];
 let singleGame = "ygo", singleT, singleHits = [], singleGroups = [];
 const singleIdx = {};
 /** Per game: names grouped (same name = one result) and every version of each card. */
@@ -4227,6 +4374,6 @@ bindSettings(); renderList(); renderSessionBar(); renderLast(); renderAccount();
 if (!sb) route();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 window.__cs = { // debug helpers
-  binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, commit, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },
+  binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, matchMagicLines, mgArtKeys, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, commit, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },
   async testStream(s) { stream = s; video.srcObject = s; await video.play(); await getEngine(); scanning = wantScan = true; reads = []; changed = true; loop(); },
 };

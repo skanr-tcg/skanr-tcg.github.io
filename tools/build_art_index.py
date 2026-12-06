@@ -1,4 +1,4 @@
-"""Keep an artwork index (app/models/index-<game>.*) in step with the game's card base, for Riftbound, One Piece, Pokémon.
+"""Keep an artwork index (app/models/index-<game>.*) in step with the game's card base, for Riftbound, One Piece, Pokémon, Naruto Mythos, Magic.
 (Yu-Gi-Oh has its own script, build_visual_index.py: its index is keyed by card id, not by image.)
 
 The app looks a recognised artwork up by its card index in the base ("ids"). The base is rebuilt each night and
@@ -12,7 +12,7 @@ With no index yet (or another art box) the whole index is built: run it once on 
 The index carries a short hash in index-<game>.json: phones download index-<game>.bin again only when it changed.
 If an image cannot be downloaded, the card is left out and tried again on the next run.
 
-Usage: python tools/build_art_index.py --game rb|op|pk --data app/data/riftbound.json --models app/models --art imgrepo/art-rb
+Usage: python tools/build_art_index.py --game rb|op|pk|nm|mg --data app/data/riftbound.json --models app/models --art imgrepo/art-rb
        [--no-download] [--max N] [--full DIR (also keep the whole card images, for tests)]
 Needs: numpy, pillow, onnxruntime.
 """
@@ -32,6 +32,10 @@ GAMES = {
     # Landscape cards (Missions, some Attachments) do not fit a portrait box: left out for now.
     # alt: column of the card row with another picture of the same card (French), tried when the first one is missing
     "nm": {"art": [0.12, 0.17, 0.76, 0.26], "query": "", "threads": 4, "portrait_only": True, "alt": 5},
+    # Magic: ~51 000 artworks (one per picture, reprints share it). Image keys are Scryfall picture ids (path rebuilt
+    # here as in the app); crops kept at the model's size (224 × 224) so the card-images branch stays small.
+    "mg": {"art": [0.10, 0.13, 0.80, 0.40], "query": "", "threads": 6, "crop_size": 224,
+           "url": lambda base, k: f"{base}front/{k[0]}/{k[1]}/{k}.jpg"},
 }
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
@@ -78,6 +82,8 @@ def fetch(key, url, a, art, alt=None):
         a.missing.update((key, key + "|alt"))
         return None
     cut = img.crop((w * art[0], h * art[1], w * (art[0] + art[2]), h * (art[1] + art[3])))
+    if GAMES[a.game].get("crop_size"):
+        n = GAMES[a.game]["crop_size"]; cut = cut.resize((n, n), Image.BILINEAR)
     cut.save(path, quality=92)
     return cut
 
@@ -104,6 +110,7 @@ def main():
     keys = meta.get("keys", []) if meta.get("art") == art else []    # another art box: build it all again
     vecs = np.fromfile(bpath, dtype=np.float16).reshape(-1, dim)[: len(keys)] if keys else np.zeros((0, dim), np.float16)
     data = json.load(open(a.data, encoding="utf-8"))
+    url = g.get("url") or (lambda base, k: base + k + g["query"])
     pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
     ac = g.get("alt")
     alt = {c[2]: data["img"] + c[ac] + g["query"] for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}
@@ -127,7 +134,7 @@ def main():
         for s in range(0, len(todo), 64):
             part = todo[s: s + 64]
             with ThreadPoolExecutor(g["threads"]) as ex:
-                imgs = list(ex.map(lambda k: fetch(k, data["img"] + k + g["query"], a, art, alt.get(k)), part))
+                imgs = list(ex.map(lambda k: fetch(k, url(data["img"], k), a, art, alt.get(k)), part))
             batch = [((np.asarray(im.resize((224, 224), Image.BILINEAR), np.float32) / 255.0 - MEAN) / STD).transpose(2, 0, 1)
                      for im in imgs if im is not None]
             if batch:

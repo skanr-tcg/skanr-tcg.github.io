@@ -8,6 +8,7 @@ export const GAMES = {
   op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u },
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u },
+  mg: { name: "Magic", cm: "Magic", file: "magic.json", lang: "French", img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },
 };
 
 /* adresse des données et des vignettes : à côté du site une fois en ligne, sinon (en local) celles du site publié */
