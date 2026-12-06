@@ -37,6 +37,25 @@ create policy "own photos: delete" on public.card_photos for delete using (auth.
 grant select, insert, update, delete on public.card_photos to authenticated;
 revoke all on public.card_photos from anon;
 
+-- limite : 200 photos par compte (renvoyer une photo déjà sur le site reste permis)
+create or replace function public.card_photos_limit() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.card_photos where id = new.id)
+     and (select count(*) from public.card_photos where user_id = new.user_id and not deleted) >= 200 then
+    raise exception 'Limite de 200 photos par compte atteinte' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists card_photos_limit on public.card_photos;
+create trigger card_photos_limit before insert on public.card_photos for each row execute function public.card_photos_limit();
+
+-- même limite pour les fichiers : un nouveau fichier n'est accepté que si sa photo est déjà sur le site ou s'il reste de la place
+create or replace function public.card_photo_slot(obj_name text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.card_photos where user_id = auth.uid() and id = regexp_replace(split_part(obj_name, '/', 2), '(-t)?\.jpg$', ''))
+      or (select count(*) from public.card_photos where user_id = auth.uid() and not deleted) < 200
+$$;
+grant execute on function public.card_photo_slot(text) to authenticated;
+
 -- espace de stockage privé : JPEG seulement, 3 Mo au plus par fichier
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('card-photos', 'card-photos', false, 3145728, array['image/jpeg'])
@@ -48,6 +67,6 @@ drop policy if exists "card photos: insert own" on storage.objects;
 drop policy if exists "card photos: update own" on storage.objects;
 drop policy if exists "card photos: delete own" on storage.objects;
 create policy "card photos: read own"   on storage.objects for select to authenticated using (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy "card photos: insert own" on storage.objects for insert to authenticated with check (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "card photos: insert own" on storage.objects for insert to authenticated with check (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text and public.card_photo_slot(name));
 create policy "card photos: update own" on storage.objects for update to authenticated using (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "card photos: delete own" on storage.objects for delete to authenticated using (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text);

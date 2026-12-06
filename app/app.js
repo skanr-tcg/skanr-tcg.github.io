@@ -3791,11 +3791,16 @@ async function sharePhotos(list) {
 }
 /** « Envoyer au site » : image réduite (1600 px) + vignette dans le stockage privé du compte (card-photos/<compte>/…),
     fiche dans card_photos (supabase/schema-photos.sql). La photo reste aussi sur le téléphone ; p.sent la marque envoyée. */
-let sendingPhotos = false;
+let sendingPhotos = false; const PHOTO_MAX = 200;
 async function sendPhotos(list, btn) {
   if (!sb || !user) { toast("Connecte-toi (Réglages › Compte) pour envoyer tes photos au site"); return; }
   if (sendingPhotos) return;
-  const todo = list; // déjà envoyée : renvoyée quand même (remplace celle du site, utile si elle y a été supprimée)
+  // 200 photos au plus par compte sur le site (aussi vérifié par Supabase) ; une photo déjà là est renvoyée quand même
+  const { data: there, error: ec } = await sb.from("card_photos").select("id").eq("deleted", false);
+  if (ec) { toast("Envoi impossible : " + ec.message); return; }
+  const on = new Set((there || []).map((r) => r.id)), fresh = list.filter((p) => !on.has(p.id)), room = Math.max(0, PHOTO_MAX - on.size);
+  const todo = [...list.filter((p) => on.has(p.id)), ...fresh.slice(0, room)], over = fresh.length - Math.min(fresh.length, room);
+  if (!todo.length) { toast(`Limite de ${PHOTO_MAX} photos sur le site atteinte : supprimes-en sur le site pour en envoyer d'autres`); return; }
   sendingPhotos = true; const span = btn?.querySelector("span"), label = span?.textContent;
   let ok = 0, fail = "";
   for (const p of todo) {
@@ -3817,7 +3822,8 @@ async function sendPhotos(list, btn) {
   }
   sendingPhotos = false; if (span) span.textContent = label;
   if (view === "photos") renderPhotos();
-  toast(fail ? `${ok} envoyée${ok > 1 ? "s" : ""}, envoi interrompu : ${esc(fail)}` : `${ok} photo${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""} au site`);
+  toast(fail ? `${ok} envoyée${ok > 1 ? "s" : ""}, envoi interrompu : ${fail}`
+    : `${ok} photo${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""} au site${over ? ` · ${over} non envoyée${over > 1 ? "s" : ""} (limite de ${PHOTO_MAX} photos atteinte)` : ""}`, over ? 6000 : undefined);
 }
 async function deletePhotos(ids) {
   for (const id of ids) { try { await idb.delPhoto(id); } catch {} dropUrls(id); }
@@ -4143,7 +4149,7 @@ $("bulkBody").addEventListener("click", (e) => {
   openId = lastAdded?.id || null; renderList();
 });
 let toastT;
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); }
+function toast(msg, ms = 2800) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
 
 /* ================= account & sync (Supabase) ================= */
 // Public project address and publishable key: safe in the app, the table's row-level security

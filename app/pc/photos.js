@@ -3,7 +3,7 @@
    valables une heure. Chaque photo est reliée à sa carte de la collection (item_id = identifiant de la ligne de scan). */
 import { $, esc, eur, toast, sb, S, ST, GAMES, locName } from "./store.js";
 
-const BUCKET = "card-photos", TTL = 3600;
+const BUCKET = "card-photos", TTL = 3600, MAX = 200;   // 200 photos par compte (aussi imposé par Supabase)
 let PH = [], loaded = false, q = "", fg = "all", idx = -1;
 const URLS = new Map();   // chemin -> { u, t }
 
@@ -40,7 +40,7 @@ export async function renderPhotos(reload) {
   const list = shown();
   await sign(list.map((p) => p.thumb_path));
   const games = [...new Set(PH.map((p) => p.game))], bytes = PH.reduce((a, p) => a + (p.bytes || 0), 0);
-  $("phInfo").textContent = PH.length ? `${PH.length} photo${PH.length > 1 ? "s" : ""} · ${size(bytes)} sur ton compte` : "";
+  $("phInfo").textContent = PH.length ? `${PH.length} / ${MAX} photos · ${size(bytes)} sur ton compte${PH.length >= MAX ? " · limite atteinte : supprimes-en pour en envoyer d'autres" : ""}` : "";
   $("phBody").innerHTML = !PH.length
     ? `<div class="empty"><b>Aucune photo sur le site</b>Dans l'appli : Mes photos › Sélectionner, choisis tes photos puis « Envoyer au site ».<br>Une photo ouverte a aussi son bouton nuage.</div>`
     : `<div class="bar2"><label class="find" style="flex:1;max-width:420px"><input id="phQ" placeholder="Chercher un code ou un nom" value="${esc(q)}"></label>
