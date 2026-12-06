@@ -55,6 +55,8 @@ async function doStart() {
   route(); loadPhotoIndex(); await loadAll(); route();
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !S.user && !started) start(); if (ev === "SIGNED_OUT") { S.user = null; S.items = []; start(); } });
+// page publique : « Fonctions », « Se connecter » défilent dans la page (sans toucher à l'adresse, qui sert aux pages du site)
+document.querySelectorAll('#login a[href^="#"]').forEach((a) => a.onclick = (e) => { e.preventDefault(); $(a.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth" }); if (a.getAttribute("href") === "#connexion") setTimeout(() => $("lgMail").focus({ preventScroll: true }), 400); });
 $("lgForm").onsubmit = async (e) => {
   e.preventDefault(); $("lgErr").textContent = "";
   const { error } = await sb.auth.signInWithPassword({ email: $("lgMail").value.trim(), password: $("lgPass").value });

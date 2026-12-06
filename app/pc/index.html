@@ -14,10 +14,27 @@
 <body>
 <!-- ===== connexion (même compte que l'appli) ===== -->
 <div id="login" hidden>
-  <div class="lg">
+ <div class="land">
+  <header class="ltop">
     <div class="brand"><img src="../icons/icon-192.png" alt=""><b>Skan<span>R</span></b></div>
+    <nav><a href="#fonctions">Fonctions</a><a href="extension.html">Extension Cardmarket</a><a href="../">Ouvrir l'appli</a><a class="btn ghost sm" href="#connexion">Se connecter</a></nav>
+  </header>
+
+  <section class="lhero">
+    <div class="lcopy">
+      <span class="kick">Cartes à collectionner · Cardmarket · eBay · Vinted</span>
+      <h1>Scanne tes cartes.<br><em>Vends-les</em> plus vite.</h1>
+      <p>SkanR reconnaît tes cartes à la caméra du téléphone, range ta collection avec les cotes Cardmarket du jour, et prépare tes ventes : fichier CSV pour Cardmarket, annonces eBay et Vinted, commandes à expédier.</p>
+      <div class="lcta"><a class="btn primary" href="../">Ouvrir l'appli sur ton téléphone</a><a class="btn ghost" href="extension.html">Installer l'extension Cardmarket</a></div>
+      <div class="lgames" aria-label="Jeux reconnus">
+        <img src="../icons/games/yugioh.png" alt="Yu-Gi-Oh!" title="Yu-Gi-Oh!"><img src="../icons/games/pokemon.png" alt="Pokémon" title="Pokémon">
+        <img src="../icons/games/onepiece.png" alt="One Piece" title="One Piece"><img src="../icons/games/riftbound.svg" alt="Riftbound" title="Riftbound">
+        <img src="../icons/games/magic.svg" alt="Magic" title="Magic : l'Assemblée"><img src="../icons/games/mythos.png" alt="Naruto Mythos" title="Naruto Mythos">
+      </div>
+    </div>
+  <div class="lg" id="connexion">
     <h2>Connexion</h2>
-    <p>Le même compte que dans l'appli : tes sessions de scan sont déjà là.</p>
+    <p>Le même compte que dans l'appli : tes sessions de scan sont déjà là. Pas encore de compte ? Continue avec Google ou Discord, ou crée-le dans l'appli (Réglages › Compte).</p>
     <form id="lgForm">
       <div class="fld"><label>E-mail</label><input type="email" id="lgMail" autocomplete="email" required></div>
       <div class="fld"><label>Mot de passe</label><input type="password" id="lgPass" autocomplete="current-password" required></div>
@@ -27,6 +44,28 @@
     <div class="sep">ou</div>
     <div class="oauth"><button type="button" class="btn oauth-btn google" data-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continuer avec Google</span></button><button type="button" class="btn oauth-btn discord" data-provider="discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span>Continuer avec Discord</span></button></div>
   </div>
+  </section>
+
+  <section class="lthree" id="fonctions">
+    <article><span class="ln">1</span><h3>L'appli sur ton téléphone</h3>
+      <ul><li>Scanne tes cartes une par une : code de set et illustration reconnus</li><li>Version, rareté, langue, état, cote du jour</li><li>Photos de tes cartes pour tes annonces</li><li>Marche aussi sans réseau, une fois les jeux téléchargés</li></ul>
+      <a class="lnk" href="../">Ouvrir l'appli ›</a></article>
+    <article><span class="ln">2</span><h3>Le site sur ordinateur</h3>
+      <ul><li>Ta collection en tableau, en grille ou en classeur</li><li>Import et export CSV Cardmarket, mise à jour du stock</li><li>Ventes : commandes à expédier, bilan, annonces eBay et Vinted</li><li>Listes : extensions à compléter, decks à monter</li></ul>
+      <a class="lnk" href="#connexion">Se connecter ›</a></article>
+    <article><span class="ln">3</span><h3>L'extension Cardmarket</h3>
+      <ul><li>Mise en vente de masse depuis un CSV</li><li>Messages aux acheteurs, étiquettes, suivi La Poste</li><li>Export du stock et bilan des ventes</li><li>Tes commandes payées arrivent toutes seules sur SkanR</li></ul>
+      <a class="lnk" href="extension.html">Installer l'extension ›</a></article>
+  </section>
+
+  <section class="lsteps">
+    <div><b>Scanne</b><span>Une carte devant la caméra, et elle est reconnue en une seconde.</span></div>
+    <div><b>Range</b><span>Tes sessions de scan arrivent dans ta collection, avec la cote du jour.</span></div>
+    <div><b>Vends</b><span>CSV Cardmarket, eBay, Vinted : tes cartes partent, tes ventes sont suivies.</span></div>
+  </section>
+
+  <footer class="lfoot">SkanR est un projet indépendant, sans lien avec Cardmarket, Konami, The Pokémon Company, Bandai, Riot Games, Wizards of the Coast ni les éditeurs des autres jeux : les noms et marques cités appartiennent à leurs propriétaires.</footer>
+ </div>
 </div>
 
 <!-- ===== site ===== -->
