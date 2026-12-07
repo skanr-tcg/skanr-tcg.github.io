@@ -2268,11 +2268,13 @@ function binderRectsOk(rects) {
 /** Where the video is drawn in its element (object-fit: contain) and the guide rectangle, in screen pixels. */
 function binderGeometry() {
   const v = $("binderVideo"), r = v.getBoundingClientRect(), [cols, rows] = BINDER_LAYOUTS[settings.binderLayout] || BINDER_LAYOUTS["3x3"];
-  const vw = v.videoWidth || 1, vh = v.videoHeight || 1, sc = Math.min(r.width / vw, r.height / vh);
+  // vidéo en plein écran (object-fit: cover) : la grille tient dans la partie visible, entre le texte du haut et le déclencheur
+  const vw = v.videoWidth || 1, vh = v.videoHeight || 1, sc = Math.max(r.width / vw, r.height / vh);
   const dw = vw * sc, dh = vh * sc, dx = r.left + (r.width - dw) / 2, dy = r.top + (r.height - dh) / 2;
-  const aspect = (cols * BINDER_CELL) / rows, maxW = dw * 0.94, maxH = dh * 0.86;
+  const top = r.top + Math.min(90, r.height * 0.12), bottom = r.bottom - Math.min(130, r.height * 0.17);
+  const aspect = (cols * BINDER_CELL) / rows, maxW = r.width * 0.94, maxH = (bottom - top) * 0.96;
   const gw = Math.min(maxW, maxH * aspect), gh = gw / aspect;
-  return { sc, dx, dy, gx: dx + (dw - gw) / 2, gy: dy + (dh - gh) / 2 + dh * 0.02, gw, gh, cols, rows };
+  return { sc, dx, dy, gx: r.left + (r.width - gw) / 2, gy: top + (bottom - top - gh) / 2, gw, gh, cols, rows };
 }
 function drawBinderGuide() {
   const g = binderGeometry(), el = $("binderGuide");
@@ -2293,7 +2295,7 @@ window.addEventListener("resize", () => { if (!$("binderCam").hidden) drawBinder
 setBinderLayout(settings.binderLayout);
 /** Prints of a card (all sets), sorted by set. */
 const binderPrints = (i) => { buildNameIndex(); return (cardPrints.get(i) || []).slice().sort((a, b) => a.set.localeCompare(b.set, "fr")); };
-const binderOpen = (on) => { $("binderSheet").hidden = !on; };
+const binderOpen = (on) => { $("binderSheet").hidden = !on; if (!on) resumeScanCam(); };
 function binderRender(progress) {
   const body = $("binderBody"), read = binder.rows.filter((x) => x.item).length, add = $("binderAdd");
   const head = progress != null
@@ -2364,9 +2366,14 @@ async function scanBinderPages(files) {
 }
 /* ----- binder page camera: a dedicated full-screen camera asking for the highest resolution (like the scanner's 4K stream) ----- */
 let binderStream = null;
-function closeBinderCam() {
+function closeBinderCam(resume = true) {
   binderStream?.getTracks().forEach((t) => t.stop()); binderStream = null;
   $("binderVideo").srcObject = null; $("binderCam").hidden = true;
+  if (resume) resumeScanCam();
+}
+/** Retour sur le Scanner après la caméra classeur ou ses résultats : la caméra du scan repart. */
+function resumeScanCam() {
+  if (view === "scan" && $("binderCam").hidden && $("binderSheet").hidden && !scanning && !starting) startCamera();
 }
 async function openBinderCam() {
   if (!DATA) { toast("La base de cartes charge encore…"); return; }
@@ -2388,7 +2395,7 @@ async function openBinderCam() {
 }
 const waitForVideo = async (v) => { for (let i = 0; i < 40 && !v.videoWidth; i++) await sleep(50); };
 $("binderCamBtn").addEventListener("click", openBinderCam);
-$("binderCamClose").addEventListener("click", closeBinderCam);
+$("binderCamClose").addEventListener("click", () => closeBinderCam());
 $("binderShot").addEventListener("click", async () => {
   const v = $("binderVideo"); if (!binderStream || !v.videoWidth) return;
   // keep only what is inside the guide, at full camera resolution
@@ -2396,7 +2403,7 @@ $("binderShot").addEventListener("click", async () => {
   const sw = Math.min(v.videoWidth - sx, g.gw / g.sc), sh = Math.min(v.videoHeight - sy, g.gh / g.sc);
   const shot = document.createElement("canvas"); shot.width = Math.round(sw); shot.height = Math.round(sh);
   shot.getContext("2d").drawImage(v, sx, sy, sw, sh, 0, 0, shot.width, shot.height);
-  closeBinderCam();
+  closeBinderCam(false); // la caméra du scan repart quand les résultats sont fermés
   scanBinderPages([{ canvas: shot, grid: [g.cols, g.rows] }]);
 });
 $("binderInput").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; scanBinderPages(fs); });

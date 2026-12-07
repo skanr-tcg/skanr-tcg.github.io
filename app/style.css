@@ -501,14 +501,14 @@ textarea.title-input{display:block;width:100%;resize:none;overflow:hidden;color:
 .binder-bar .ghost-btn{flex:0 0 auto}
 .binder-cam{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column}
 .binder-cam[hidden]{display:none}
-.binder-cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.binder-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 .binder-layout{width:auto;min-width:0;min-height:36px;padding:4px 8px;border-radius:var(--r-sm);font-size:14px;flex:0 0 auto}
 .binder-guide{position:absolute;border:2px solid var(--gold);border-radius:6px;pointer-events:none;box-shadow:0 0 0 9999px #0007}
 .binder-guide i{position:absolute;background:#fff8}
 .binder-guide i.v{top:0;bottom:0;width:1px}
 .binder-guide i.h{left:0;right:0;height:1px}
 .binder-cam-top{display:flex;flex-direction:column;align-items:center;gap:6px;position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:linear-gradient(#000a,#0000);color:#fff;text-align:center}
-.binder-cam-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:#000}
+.binder-cam-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:24px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(#0000,#0008)}
 .b-row{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .b-row.bad{opacity:.9;border-style:dashed}
 .b-row img{width:52px;height:74px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:#000}
@@ -823,3 +823,7 @@ body:has(#view-scan:not([hidden])) .toast{bottom:auto;top:calc(var(--safe-t) + 1
 .dr-tool .ico{width:20px;height:20px;color:var(--gold)}
 .dr-tool .badge{position:absolute;top:4px;right:6px}
 .dr-tool #galleryThumb{display:none}
+/* badge de rareté : il dépasse sous la vignette, le panneau ne doit pas le couper */
+#view-scan .drawer .last{overflow:visible}
+#view-scan .drawer .last-top{padding:2px 0 7px}
+.dr-it{padding-bottom:7px}
