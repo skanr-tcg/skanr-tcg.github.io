@@ -88,7 +88,7 @@ async function doLoad(full) {
   const key = "items:" + S.user.id, cached = full ? null : await kv("readonly", key);
   const side = Promise.all([
     sb.from("locations").select("*").eq("deleted", false).order("position"),
-    sb.from("scan_sessions").select("id,name,created_at,updated_at,deleted").eq("deleted", false).order("updated_at", { ascending: false }),
+    sb.from("scan_sessions").select("id,name,created_at,updated_at,deleted").eq("deleted", false).not("id", "like", "sale-%").order("updated_at", { ascending: false }),
   ]);
   try {
     if (cached?.items?.length && !S.items.length) {   // affichage immédiat depuis la copie locale

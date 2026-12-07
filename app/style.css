@@ -1089,3 +1089,128 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .ord-confirm span{font-size:13px}
 .ord-confirm b{color:var(--cyan)}
 .ord-ohead .ord-trackbtn.draft small{color:var(--cyan)}
+
+/* ===== Mise en vente (maquette app/web/maquette-appli-mise-en-vente.html, proposition A) ===== */
+/* boutons « nageoire » */
+.fin-btn{position:relative;isolation:isolate;background:none;border:0;padding:7px 14px;font:800 italic 13.5px var(--f-title);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;min-height:34px;text-shadow:none}
+.fin-btn::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);border-radius:5px;background:rgba(10,12,18,.35);border:1px solid rgba(255,255,255,.25)}
+.fin-btn.on,.fin-btn.pri{color:var(--gold-ink)}
+.fin-btn.on::before,.fin-btn.pri::before{background:var(--cyan);border-color:var(--cyan)}
+.fin-btn.v.on{color:#fff} .fin-btn.v.on::before{background:#1f6fff;border-color:#1f6fff}
+.fin-btn .ico{width:15px;height:15px}
+/* haut du scanner : interrupteur au milieu, pastille dessous, centrée */
+#view-scan .scan-switch{flex:1;min-width:0;display:flex;justify-content:center;gap:2px;padding:4px;border-radius:14px;background:rgba(10,12,18,.45);margin:0 4px}
+#view-scan .scan-switch .fin-btn{padding:7px 11px;font-size:13px}
+#view-scan .scan-switch .fin-btn:not(.on)::before{background:transparent;border-color:transparent}
+#view-scan .topbar .session-chip{position:absolute;left:0;right:0;top:54px;margin:0 auto;width:max-content;max-width:80%;min-height:34px;padding:5px 12px}
+#view-scan .session-chip.sale{background:rgba(0,40,110,.55);border:1px solid rgba(111,179,255,.5)}
+#view-scan .session-chip.sale .sc-dot{display:none}
+#view-scan .session-chip.photo{border-color:var(--cyan);color:var(--cyan)}
+.sc-pf{display:inline-flex;align-items:center;background:#fff;border-radius:4px;padding:1px 2px;flex:none}
+.sc-pf[hidden]{display:none}
+#view-scan .session-chip.photo .sc-pf{background:none;padding:0}
+#view-scan .session-chip .sc-pf .ico{width:15px;height:15px;color:var(--cyan)}
+/* tiroir : plateformes au-dessus de la carte ; tiroir serré, poignée basse */
+.sale-pf{display:grid;grid-template-columns:1.35fr .9fr 1fr;gap:4px;padding:0 6px}
+.sale-pf[hidden]{display:none}
+.sale-pf .fin-btn{padding:3px 6px;font-size:12.5px;gap:5px;min-height:30px;line-height:1.2}
+.sale-pf .fin-btn:not(.on)::before{background:rgba(10,12,18,.5)}
+.pf-lg{background:#fff;border-radius:4px;padding:1px 2px;display:inline-flex;align-items:center;flex:none}
+.pf-lg img{display:block;border-radius:3px}
+.sale-pf .pf-lg .ebay-logo{display:block;width:28px;height:11px}
+.pf-n{font:700 10.5px var(--f-body,system-ui);font-style:normal;opacity:.8}
+#view-scan .drawer{gap:6px;padding-top:0}
+#view-scan .drawer .grab{height:16px;padding:5px 0}
+#view-scan .drawer .photo-pm .seg{padding-top:3px;padding-bottom:3px;min-height:0}
+/* ticket de la dernière carte */
+#view-scan .drawer .last{background:rgba(16,19,27,.9);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 12px}
+#view-scan .drawer .last .thumb.lg{width:42px;height:61px}
+#view-scan .drawer .last .thumb > .rar:not(.ed-q){display:none}
+#view-scan .drawer .last .meta.lt-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;white-space:normal;overflow:visible;font-size:11.5px}
+.lt-meta .code{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--gold);font-size:11.5px}
+.lt-meta .rar{position:static;height:18px;font-size:10px;padding:0 5px;box-shadow:none}
+.lt-cond,.lt-lang{font-weight:700;font-size:10.5px;border:1.5px solid currentColor;border-radius:4px;padding:0 4px;line-height:15px}
+.lt-lang{color:#8a9ab5}
+.lt-cond.MT{color:#4fb2ff} .lt-cond.NM{color:#4fd18b} .lt-cond.EX{color:#b9e06a} .lt-cond.GD{color:#f2c641} .lt-cond.LP{color:#f2a541} .lt-cond.PL,.lt-cond.PO{color:#f2766b}
+.last-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+#view-scan .last-end .last-quick .chip{min-height:26px;height:26px;min-width:32px;padding:0 8px;border-radius:13px;font-size:12px}
+#view-scan .last-end .last-quick .chip .ico{width:13px;height:13px}
+.lt-st{font:700 10.5px/16px var(--f-body,system-ui);border-radius:4px;padding:0 6px;white-space:nowrap;background:rgba(138,154,181,.18);color:#c9d4e6;display:inline-flex;align-items:center;gap:3px;height:16px}
+.lt-st.ph{background:rgba(47,211,255,.16);color:var(--cyan)}
+.lt-st .ico{width:11px;height:11px}
+.last-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:9px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px}
+.last-foot>span{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+.last-foot .lf-name{overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.last-foot .pf-lg .ebay-logo{display:block}
+.last-foot .fin-btn{padding:5px 14px;font-size:13px;flex:none}
+.last-foot .fin-btn .ico{width:13px;height:13px}
+.last.only-foot .last-foot{padding-top:0;border-top:0}
+/* « Photos pour les annonces ? » */
+.sale-ask{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);animation:fade .2s}
+.sale-dlg{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);max-width:440px;margin:0 auto;background:#0b111c;border:1px solid var(--line);border-top:2px solid var(--cyan);border-radius:18px;padding:18px 16px 14px;color:var(--ink)}
+.sale-hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sale-hd h2{margin:0;font:800 italic 20px/1.15 var(--f-title)}
+.sale-lgb{background:#fff;border-radius:8px;padding:5px 6px;display:inline-flex;flex:none}
+.sale-dlg p{margin:0 0 12px;color:#c9d4e6;font-size:13.5px}
+.sale-ill{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 16px;color:var(--muted)}
+.sale-ill .thumb.lg{width:58px;height:84px}
+.sale-ill .thumb .rar{display:none}
+.sale-ill-ph{position:relative}
+.cam-dot{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;border-radius:50%;background:var(--cyan);color:var(--gold-ink);display:grid;place-items:center;box-shadow:0 0 0 2px #0b111c}
+.cam-dot .ico{width:13px;height:13px}
+.sale-acts{display:flex;flex-direction:column;gap:10px}
+.sale-acts .fin-btn{width:100%;padding:12px;font-size:15px}
+.sale-acts .fin-btn:not(.pri)::before{background:var(--surface-2);border-color:var(--line-2,#2b3140)}
+.sale-rem{display:flex;align-items:center;gap:8px;margin-top:12px;background:none;border:0;color:var(--muted);font-size:12.5px;text-align:left;padding:0;cursor:pointer;min-height:36px}
+.sale-box{width:20px;height:20px;border-radius:5px;border:2px solid var(--line-2,#2b3140);display:grid;place-items:center;flex:none;color:var(--gold-ink)}
+.sale-box.on{background:var(--cyan);border-color:var(--cyan)}
+.sale-box .ico{width:14px;height:14px;stroke-width:3}
+/* Listes : bande Mise en vente (Historique passe à droite), puis les trois plateformes */
+.band.b-sale{--bc:linear-gradient(90deg,#0d3b8a,#1f6fff);color:#fff}
+.band.b-sale .ico{color:#fff}
+.sale-lgs{display:flex!important;gap:5px;margin-top:6px!important;opacity:1!important}
+.sale-lgs i{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:22px;padding:0 4px;border-radius:5px;background:#fff}
+.sale-lgs img{display:block;border-radius:3px}
+.sale-lgs .ebay-logo{display:block;width:33px;height:13px}
+.band.pf-band{color:#fff}
+.pf-lw{width:64px;height:46px;border-radius:10px;background:#fff;display:grid;place-items:center;flex:none}
+.pf-lw img{border-radius:6px}
+.pf-lw .ebay-logo{width:52px;height:21px}
+.band.r.pf-band .pf-lw{order:2}
+#listHub .sale-back{display:none}
+#view-list:not(.sale-hub) #listHub .pf-band{display:none}
+#view-list.sale-hub #listHub > .hub-band:not(.pf-band),#view-list.sale-hub #hubRanger{display:none}
+#view-list.sale-hub #listHub .sale-back{display:flex}
+#view-list.sale-hub #listHub .pf-band[data-sale-pf="eb"]{margin-top:auto}
+#view-list.sale-hub #listHub .pf-band[data-sale-pf="vt"]{margin-bottom:auto}
+/* liste d'une plateforme */
+.sale-pfseg{margin:0 0 10px;display:flex}
+.sale-pfseg[hidden]{display:none}
+.sale-pfseg .seg{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1}
+.sale-pfseg img{border-radius:4px}
+.sale-pfseg .ebay-logo{width:33px;height:13px}
+#view-list.sale #addSinglesBtn,#view-list.sale #addSealedBtn,#view-list.sale .session-acts,#view-list.sale #listGames{display:none!important}
+.tag.pub{background:rgba(79,209,139,.16);color:#4fd18b}
+.tag.ph{background:rgba(47,211,255,.16);color:var(--cyan)}
+.bulk-actions button[hidden]{display:none}
+.sess-link .pf-lg{margin-right:4px}
+/* fiche d'annonce */
+.sale-of{display:flex;align-items:center;gap:6px}
+.sale-gal{display:flex;gap:6px;margin:4px 0 10px;overflow-x:auto;scrollbar-width:none}
+.sale-gal>*{width:52px;height:74px;border-radius:6px;border:2px solid transparent;padding:0;overflow:hidden;background:var(--surface-2);display:grid;place-items:center;color:var(--muted);flex:none}
+.sale-gal>button:first-child:has(img){border-color:var(--cyan)}
+.sale-gal img{width:100%;height:100%;object-fit:cover}
+.edit textarea{min-height:64px;font:inherit;font-size:15px;text-transform:none;letter-spacing:normal;resize:vertical}
+.sale-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.sale-panel h3{margin:0;display:flex;align-items:center;gap:8px;font:800 italic 17px var(--f-title)}
+.sale-panel h3 small{margin-left:auto;font:600 11px var(--f-body,system-ui);color:var(--muted)}
+.sale-panel p{margin:0}
+.sale-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sale-kpis div{background:var(--surface-2);border-radius:10px;padding:7px 4px;text-align:center}
+.sale-kpis b{display:block;font:800 italic 16px var(--f-title);color:var(--price)}
+.sale-kpis small{color:var(--muted);font-size:10.5px}
+.sale-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;color:inherit;text-decoration:none}
+.sale-row b{font:800 italic 14px var(--f-title);color:var(--price);min-width:62px}
+.sale-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sale-row small{color:var(--muted);flex:none}
+.sale-pub{margin:12px 0 30px}

@@ -16,7 +16,7 @@ const doubt = (r) => !!r._raw.edGuess || (Array.isArray(r._raw.cands) && r._raw.
 const value = (rows) => rows.reduce((a, r) => a + (r.price ?? cote(r) ?? 0) * r.qty, 0);
 
 async function fetchSessions() {
-  const { data, error } = await sb.from("scan_sessions").select("id,name,created_at,updated_at,items").eq("deleted", false).order("updated_at", { ascending: false });
+  const { data, error } = await sb.from("scan_sessions").select("id,name,created_at,updated_at,items").eq("deleted", false).not("id", "like", "sale-%").order("updated_at", { ascending: false });
   if (error) { toast("Sessions indisponibles : " + esc(error.message)); return; }
   SES = data || []; loaded = Date.now();
 }

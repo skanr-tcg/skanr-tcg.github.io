@@ -53,6 +53,15 @@ let sessions = store.get("cs-sessions", null);
 if (!Array.isArray(sessions) || !sessions.length) sessions = [newSession(store.get("cs-items", []))]; // migrate the single list of v1–v4
 let current = sessions.find((s) => s.id === store.get("cs-current", "")) || sessions[0];
 let items = current.items;
+/* Mise en vente : une liste par plateforme (Cardmarket, eBay, Vinted) = une session à part, d'identifiant
+   « sale-<cm|eb|vt>-<uuid> », gardée hors de `sessions` (ni dans Historique, ni dans Ma collection) et synchronisée
+   dans la même table scan_sessions. Le scanner (et la liste de vente ouverte) prennent cette session comme `current` :
+   ajout, +1, annulation et photos marchent comme pour une session. Le reste de l'appli revient à la session normale. */
+const SALE_PF = { cm: "Cardmarket", eb: "eBay", vt: "Vinted" };
+const isSaleId = (id) => /^sale-(cm|eb|vt)-/.test(id || "");
+const salePfOf = (s) => (s && isSaleId(s.id) ? s.id.slice(5, 7) : null);
+let saleSess = store.get("cs-sale", []);
+const lastBy = new Map();   // dernière carte de chaque session, retrouvée en revenant dessus
 let dataReady = false; // true once the sessions saved in IndexedDB are loaded
 /* Collection du compte (table collection_items, la même que sur le site) : lue seulement une fois connecté,
    hors du Scanner (jamais pendant un scan). mod : core/collection.js, chargé à la demande. */
@@ -68,6 +77,8 @@ async function loadSessions() {
     } else {
       await idb.set("sessions", sessions); // first run of this version: move the localStorage copy
     }
+    const sale = await idb.get("sale");
+    if (Array.isArray(sale)) { saleSess = sale; for (const s of saleSess) fixItems(s.items); mergeSaleDupes(); }
     try { localStorage.removeItem("cs-sessions"); localStorage.removeItem("cs-items"); } catch {}
   } catch (e) { console.warn("IndexedDB unavailable, staying on localStorage", e); idbBroken = true; }
   dataReady = true;
@@ -91,13 +102,13 @@ function saveSession(s) {
 }
 function updateTabCount() { const n = items.reduce((t, x) => t + x.qty, 0); $("tabCount").textContent = n; $("tabCount").classList.toggle("zero", !n); }
 function persist() {
-  store.set("cs-current", current.id);
-  if (idbBroken) { if (!store.set("cs-sessions", sessions)) toast("Impossible d'enregistrer sur ce téléphone. Exporte ta liste."); return; }
+  if (!isSaleId(current.id)) store.set("cs-current", current.id);   // la session normale à retrouver
+  if (idbBroken) { if (!store.set("cs-sessions", sessions) || !store.set("cs-sale", saleSess)) toast("Impossible d'enregistrer sur ce téléphone. Exporte ta liste."); return; }
   clearTimeout(persistT);
-  persistT = setTimeout(() => idb.set("sessions", sessions).catch((e) => { console.warn(e); toast("Impossible d'enregistrer sur ce téléphone. Exporte ta liste."); }), 250);
+  persistT = setTimeout(() => Promise.all([idb.set("sessions", sessions), idb.set("sale", saleSess)]).catch((e) => { console.warn(e); toast("Impossible d'enregistrer sur ce téléphone. Exporte ta liste."); }), 250);
 }
 // write immediately when the app is hidden or closed
-document.addEventListener("visibilitychange", () => { if (document.hidden && persistT && !idbBroken) { clearTimeout(persistT); persistT = null; idb.set("sessions", sessions).catch(() => {}); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden && persistT && !idbBroken) { clearTimeout(persistT); persistT = null; idb.set("sessions", sessions).catch(() => {}); idb.set("sale", saleSess).catch(() => {}); } });
 function switchSession(s) { current = s; items = s.items; lastAdded = null; saveItems(); renderLast(); }
 function startNewSession() {
   if (!items.length) { toast("Cette session est encore vide : continue de scanner dedans."); return; }
@@ -1214,7 +1225,9 @@ function commitVisualGuess(card, scanner, scanSession) {
   const it = makeItem({ ...match, cards: [card] }, { edGuess: true });
   const cand = it.cands.find((c) => c.rarity === p.rarity);
   if (cand && it.cands.length > 1) applyCandidate(it, cand);
+  const shot = autoShot() ? capturePhoto() : null;   // mode Photo : aussi quand la carte est reconnue sans son code
   commit(it, "scan");
+  if (shot) attachPhoto(shot, it, lastAdded?.id, scanSession);
   scanner?.accept(match.code);
   visual.done = card;
   last = { sig: signature(guideInVideo()), key: match.key, code: match.code, itemId: lastAdded?.id, edPending: 0, edFrom: 0.75 };
@@ -2670,6 +2683,11 @@ const thumb = (it, big = false) => {
 function renderLast() {
   const box = $("last");
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
+  const pf = salePfOf(current), nIn = items.reduce((t, x) => t + x.qty, 0);
+  // bas du ticket : la liste de vente (ou la session) et le bouton pour l'ouvrir
+  const foot = pf ? `<div class="last-foot"><span><span class="pf-lg">${pfLogo(pf, pf === "eb" ? 11 : 15)}</span> <b>${nIn}</b> à mettre en vente</span><button class="fin-btn pri" data-act="salelist" type="button">Voir la liste ${ico("chev")}</button></div>`
+    : `<div class="last-foot"><span><span class="sc-dot" aria-hidden="true"></span><span class="lf-name">${esc(current.name)}</span> · <b>${nIn}</b> carte${nIn > 1 ? "s" : ""}</span><button class="fin-btn pri" data-act="sesslist" type="button">Voir la session ${ico("chev")}</button></div>`;
+  if (!it && pf) { box.hidden = false; box.className = "last only-foot"; box.dataset.id = ""; box.innerHTML = foot; renderDrawer(); return; }
   if (!it) { box.hidden = true; box.classList.remove("full"); renderDrawer(); return; }
   refreshCands(it);
   const fresh = box.dataset.id !== it.id + ":" + it.qty;
@@ -2679,17 +2697,18 @@ function renderLast() {
   box.hidden = false; box.className = "last" + (it.rarity ? "" : " todo") + (fresh ? " enter" : "") + (full ? " full" : "");
   const ask = it.cands.length > 1 && !it.rarity;
   const rarChips = `<div class="chips">${it.cands.map((c) => `<button class="chip ${c.rarity === it.rarity ? "on" : ""}" data-rar="${esc(c.rarity)}">${esc(c.rarity)}</button>`).join("")}</div>`;
+  const quick = `<span class="last-quick"><button class="chip" data-act="plus" aria-label="Ajouter un exemplaire">+1</button><button class="chip" data-act="undo" aria-label="Annuler le dernier ajout" title="Annuler">${ico("undo")}</button></span>`;
+  // ticket : vignette, nom, code + rareté + état + langue, prix ; dessous +1 / annuler (session) ou la liste de vente
   box.innerHTML = `
     <div class="last-top" title="Toucher pour voir toute la fiche">
       ${thumb(it, true)}
       <div class="last-main">
         <span class="eyebrow">${isSealed(it) ? "Dernier ajout" : "Dernière carte"}${it.qty > 1 ? ` · ×${it.qty}` : ""}</span>
         <span class="name">${esc(it.nameFR)}${it.qty > 1 ? ` <em class="last-qty">×${it.qty}</em>` : ""}</span>
-        <span class="meta">${isSealed(it) ? metaHtml(it) : `<span class="code">${esc(it.code)}</span><span class="last-set"> · ${esc(it.set)}</span>`}</span>
+        <span class="meta lt-meta">${isSealed(it) ? metaHtml(it) : `<span class="code">${esc(it.code)}</span><span class="last-set"> · ${esc(it.set)}</span>${it.rarity ? rarBadge(it.rarity, gameOf(it)) : ""}`}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}<span class="lt-lang">${LANG_SHORT[it.lang] || ""}</span></span>
         ${(() => { const s = stockOf(it); return s ? `<span class="stock-pill">${ico("stack")} Déjà ${s.n} en stock${s.lang && s.lang !== s.n ? ` (${s.lang} ${LANG_SHORT[it.lang] || ""})` : ""}</span>` : ""; })()}
       </div>
-      ${priceHtml(it)}
-      <span class="last-quick"><button class="chip" data-act="plus" aria-label="Ajouter un exemplaire">+1</button><button class="chip" data-act="undo" aria-label="Annuler le dernier ajout" title="Annuler">${ico("undo")}</button></span>
+      <span class="last-end">${priceHtml(it)}${pf ? (it.photos?.length ? `<span class="lt-st ph">${ico("camera")} photo reliée</span>` : `<span class="lt-st">liste ${SALE_PF[pf]}</span>`) : quick}</span>
     </div>
     ${ask ? `<div class="last-ask">${rarChips}</div>` : ""}
     ${!ask && versionTodo(it) ? `<div class="last-ask">${versionChips(it)}</div>` : ""}
@@ -2697,17 +2716,21 @@ function renderLast() {
       ${it.cands.length > 1 && !ask ? rarChips : ""}
       ${!ask && versionTodo(it) ? "" : versionChips(it)}
       <div class="actions">
+        ${pf ? quick : ""}
         ${gameOf(it) !== "ygo" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}" aria-label="1re édition" title="1re édition">1re éd.</button>`}
         ${foilBtn(it)}
         ${marketLinks(it)}
       </div>
-    </div>`;
+    </div>
+    ${foot}`;
   renderDrawer();
 }
 $("last").addEventListener("click", (e) => {
   // toucher la ligne (hors boutons) : déplie / replie la fiche de la carte
   if (e.target.closest(".last-top") && !e.target.closest("button,a")) { $("last").classList.toggle("full"); renderDrawer(); return; }
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.act === "salelist") { openSaleList(salePfOf(current)); return; }
+  if (b.dataset.act === "sesslist") { showView("list"); setListMode("session"); return; }
   const it = lastAdded && items.find((x) => x.id === lastAdded.id); if (!it) return;
   if (b.dataset.rar) setRarity(it, b.dataset.rar);
   else if (b.dataset.ver) it.cm = Number(b.dataset.ver);
@@ -2825,7 +2848,7 @@ function accLoad(force = false) {
       if (ACC.rows) accChanged();
     }
     const [rows, ses] = await Promise.all([CI.loadItems(sb, ACC.rows, ACC.rows && ACC.at),
-      sb.from("scan_sessions").select("id,name,created_at,updated_at").eq("deleted", false).order("updated_at", { ascending: false })]);
+      sb.from("scan_sessions").select("id,name,created_at,updated_at").eq("deleted", false).not("id", "like", "sale-%").order("updated_at", { ascending: false })]);
     if (ACC.uid !== uidNow || user?.id !== uidNow) return;
     for (const r of rows) { const p = ACC.pending.get(r.id); if (p) Object.assign(r, p); }   // modifications pas encore envoyées
     ACC.rows = rows; ACC.at = CI.newest(rows) || ACC.at || new Date().toISOString(); ACC.fetched = Date.now();
@@ -2973,7 +2996,7 @@ function collection() {
 }
 /* ----- one game at a time in the lists (logos above the list): the numbers and the CSV export follow it ----- */
 let listGame = GAMES[settings.listGame] ? settings.listGame : "all";
-const listSource = () => { const src = listMode === "collection" ? collection() : items; return listGame === "all" ? src : src.filter((it) => gameOf(it) === listGame); };
+const listSource = () => { const src = listMode === "collection" ? collection() : items; return listGame === "all" || listMode === "sale" ? src : src.filter((it) => gameOf(it) === listGame); };
 function renderListGames() {
   const all = listMode === "collection" ? collection() : items, n = {};
   for (const it of all) n[gameOf(it)] = (n[gameOf(it)] || 0) + it.qty;
@@ -3093,12 +3116,13 @@ function renderList() {
         </span>
         <span class="row-side">
           ${priceHtml(it)}
-          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}<span class="tag">${LANG_SHORT[it.lang] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}</span>
+          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}<span class="tag">${LANG_SHORT[it.lang] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}${listMode === "sale" ? saleTag(it) : ""}</span>
         </span>
       </button>
       ${open && !coll ? editPanel(it) : ""}
     </div>`;
   }).join("");
+  renderSaleChrome();
 }
 /** Second line of a row: "MP20-FR167 · set", or for a sealed product "Display · Règne de Glace". */
 const metaHtml = (it) => isSealed(it)
@@ -3159,6 +3183,7 @@ $("list").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const a = b.dataset.act, rowId = b.closest("[data-id]")?.dataset.id;
   if (a === "toggle" && listMode === "collection") { openCardPage(rowId); return; }
+  if (a === "toggle" && listMode === "sale") { openSaleCard(rowId); return; }
   if (a === "toggle") { openId = openId === rowId ? null : rowId; renderList(); return; }
   if (a === "pick") { selected.has(rowId) ? selected.delete(rowId) : selected.add(rowId); renderList(); return; }
   if (a === "photo") { openViewer(photoCache.findIndex((p) => p.id === b.dataset.photo)); return; }
@@ -3193,13 +3218,16 @@ function setListMode(m) {
 }
 /** "Liste" page: 3 big buttons (Sessions / Ma Collection / Historique) before the list itself. */
 function setListHub(on) {
-  $("view-list").classList.toggle("hub", on);
+  $("view-list").classList.toggle("hub", on); $("view-list").classList.remove("sale-hub");
   if (on) {
+    if (listMode === "sale") listMode = "session";
+    useRegular();
     selecting = false; selected.clear(); renderBulkBar();
     const n = items.reduce((t, x) => t + x.qty, 0), coll = collection().reduce((t, x) => t + x.qty, 0);
     $("hubSessionSub").textContent = `« ${current.name} » · ${n} carte${n > 1 ? "s" : ""}`;
     $("hubCollSub").textContent = `${coll} carte${coll > 1 ? "s" : ""} au total`;
     $("hubHistSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
+    renderSaleHubSubs();
     renderHome();   // calcule l'en-tête de l'accueil (total, cote) et le recopie ici
     renderRanger(); accLoad();
     $("view-list").scrollTop = 0;
@@ -3212,12 +3240,14 @@ $("listView").addEventListener("click", (e) => {
 // même animation que l'accueil : les bandes sortent sur le côté, puis la liste s'ouvre
 let hubOut = 0;
 $("listHub").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-mode]"); if (!b || hubOut) return;
-  const go = () => { hubOut = 0; $("listHub").classList.remove("leaving"); setListMode(b.dataset.mode); };
+  if (e.target.closest("[data-sale-back]")) { setListHub(true); return; }
+  const b = e.target.closest("[data-mode],[data-sale-hub],[data-sale-pf]"); if (!b || hubOut) return;
+  const go = () => { hubOut = 0; $("listHub").classList.remove("leaving");
+    if (b.dataset.salePf) openSaleList(b.dataset.salePf); else if (b.hasAttribute("data-sale-hub")) openSaleHub(); else setListMode(b.dataset.mode); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
   $("listHub").classList.add("leaving"); hubOut = setTimeout(go, 460);
 });
-$("listBackBtn").addEventListener("click", () => setListHub(true));
+$("listBackBtn").addEventListener("click", () => (listMode === "sale" ? openSaleHub() : setListHub(true)));
 /** From "Ma collection": open the session and scroll to (and unfold) that card. */
 function openCardInSession(s, key) {
   listMode = "session"; switchSession(s); setListMode("session");
@@ -3248,13 +3278,14 @@ function openCardPage(colId) {
   cardPg = { sid: s.id, id: s.items.find((y) => colKey(y) === key).id, key };
   showView("card"); renderCardPage();
 }
-function cardCtx() { const s = sessions.find((x) => x.id === cardPg?.sid); return { s, it: s?.items.find((x) => x.id === cardPg.id) }; }
+function cardCtx() { const s = sessions.concat(saleSess).find((x) => x.id === cardPg?.sid); return { s, it: s?.items.find((x) => x.id === cardPg.id) }; }
 function closeCardPage() {
   cardPg = null; showView("list", true); renderList();
   const sc = $("view-list"); sc.scrollTop = collScroll; requestAnimationFrame(() => (sc.scrollTop = collScroll));
 }
 function renderCardPage() {
   if (cardPg?.ci) { renderAccCard(); return; }
+  if (cardPg?.sale) { renderSaleCard(); return; }
   const { s, it } = cardCtx();
   if (!it) { closeCardPage(); return; }
   cardPg.key = colKey(it);
@@ -3288,6 +3319,7 @@ $("cardPage").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]"); if (!b || !cardPg) return;
   if (cardPg.ci) { accCardClick(b); return; }
   const a = b.dataset.act, { s, it } = cardCtx(); if (!it) return;
+  if (cardPg.sale && saleCardClick(a, b, s, it)) return;
   if (a === "csess") { const o = sessions.find((x) => x.id === b.dataset.sid), c = o?.items.find((y) => colKey(y) === cardPg.key); if (c) { cardPg.sid = o.id; cardPg.id = c.id; renderCardPage(); } return; }
   if (a === "photo") { openViewer(photoCache.findIndex((p) => p.id === b.dataset.photo)); return; }
   if (a === "ownphoto") { pickOwnPhoto(it, s); return; }
@@ -3464,7 +3496,10 @@ function renderBulkBar() {
   if (!on) return;
   const n = selected.size, coll = listMode === "collection";
   $("bulkCount").textContent = `${n} sélectionnée${n > 1 ? "s" : ""}`;
-  $("bulkBar").querySelectorAll(".bulk-actions button").forEach((b) => { b.disabled = !n; b.hidden = coll && b.dataset.bulk !== "del"; });
+  const sale = listMode === "sale";
+  $("bulkBar").querySelectorAll(".bulk-actions button").forEach((b) => { b.disabled = !n;
+    b.hidden = b.classList.contains("sale-only") ? !sale : (sale && b.dataset.bulk !== "del") || (coll && b.dataset.bulk !== "del"); });
+  if (!bulkDelArmed) $("bulkBar").querySelector('[data-bulk="del"] span').textContent = sale ? "Retirer" : "Supprimer";
   $("bulkBar").querySelector('[data-bulk="all"]').textContent = n && n === visibleItems(listSource()).length ? "Aucune" : "Tout";
 }
 const picked = () => items.filter((x) => selected.has(x.id));
@@ -3478,12 +3513,13 @@ $("bulkBar").addEventListener("click", (e) => {
   if (act === "done") { selecting = false; selected.clear(); renderList(); return; }
   if (act === "all") { const vis = visibleItems(listSource()); if (n && n === vis.length) selected.clear(); else vis.forEach((x) => selected.add(x.id)); renderList(); return; }
   if (!n) return;
+  if (listMode === "sale" && saleBulk(act, b)) return;
   if (act === "cond") openBulk(`État de ${n} carte${n > 1 ? "s" : ""}`, `<div class="chips big">${COND.map((c) => `<button class="chip" data-set-cond="${c}">${c}</button>`).join("")}</div>`);
   if (act === "comment") openBulk(`Commentaire de ${n} carte${n > 1 ? "s" : ""}`, `<form id="bulkCommentForm" class="acc-form"><input id="bulkComment" placeholder="ex. CM40-01 (vide pour effacer)"><button class="btn primary wide" type="submit">Appliquer</button></form>`);
   if (act === "move") openBulk(`Déplacer ${n} carte${n > 1 ? "s" : ""} vers…`, `<div class="slist">${sessions.filter((s) => s !== current).map((s) => `<button class="sess-link" data-move="${s.id}"><span>${esc(s.name)}</span><span class="muted small">${sessionStats(s).n} cartes</span>${ico("chev")}</button>`).join("")}<button class="btn primary wide" data-move="new">${ico("plus")} Nouvelle session</button></div>`);
   if (act === "del") {
     if (Date.now() - bulkDelArmed > 4000) { bulkDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => (b.querySelector("span").textContent = "Supprimer"), 4000); return; }
-    bulkDelArmed = 0; b.querySelector("span").textContent = "Supprimer";
+    bulkDelArmed = 0; b.querySelector("span").textContent = listMode === "sale" ? "Retirer" : "Supprimer";
     if (listMode === "collection" && accOn()) { accDelete([...selected].filter((id) => id.startsWith("ci:")).map((id) => id.slice(3))); closeBulk(); selected.clear(); toast(`${n} ligne${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""} de ta collection`); return; }
     if (listMode === "collection") removeFromAllSessions((it) => selected.has("col:" + colKey(it)));
     else items = items.filter((x) => !selected.has(x.id));
@@ -3493,6 +3529,7 @@ $("bulkBar").addEventListener("click", (e) => {
 $("bulkClose").addEventListener("click", closeBulk);
 $("bulkSheet").addEventListener("click", (e) => {
   if (e.target === $("bulkSheet")) return closeBulk();
+  if (saleSheetClick(e)) return;
   const c = e.target.closest("[data-set-cond]");
   if (c) { picked().forEach((it) => (it.condition = c.dataset.setCond)); return endBulk(`État ${c.dataset.setCond} appliqué`); }
   const m = e.target.closest("[data-move]");
@@ -3512,6 +3549,7 @@ $("bulkSheet").addEventListener("click", (e) => {
   }
 });
 $("bulkSheet").addEventListener("submit", (e) => {
+  if (e.target.id === "salePriceForm") { e.preventDefault(); salePriceSubmit(); return; }
   if (e.target.id !== "bulkCommentForm") return;
   e.preventDefault();
   const v = $("bulkComment").value.trim();
@@ -3608,7 +3646,12 @@ function sessionStats(s) {
   return { n, v };
 }
 function renderSessionBar() {
-  $("sessionName").textContent = current.name;
+  const pf = salePfOf(current), photo = !!pf && $("stage").classList.contains("photo-mode");
+  $("sessionBar").classList.toggle("sale", !!pf); $("sessionBar").classList.toggle("photo", photo);
+  $("sessionBar").setAttribute("aria-label", pf ? `Voir la liste ${SALE_PF[pf]}` : "Voir mes sessions");
+  $("sessionPf").hidden = !pf; if (pf) $("sessionPf").innerHTML = photo ? ico("camera") : pfLogo(pf, pf === "eb" ? 12 : 16);
+  if (pf) renderSalePfCounts();
+  $("sessionName").textContent = pf ? `${photo ? "Photo auto · " : ""}Liste ${SALE_PF[pf]}` : current.name;
   const { n } = sessionStats(current);
   $("sessionCount").textContent = n;
   if ($("drawer").classList.contains("open")) renderDrawer();
@@ -3632,7 +3675,7 @@ function renderSessions() {
   }).join("");
 }
 function openSheet() { delArmed = null; renderSessions(); $("sheet").hidden = false; }
-$("sessionBar").addEventListener("click", (e) => { if (!e.target.closest("#newSessionBtn")) openSheet(); });
+$("sessionBar").addEventListener("click", (e) => { if (salePfOf(current)) { openSaleList(salePfOf(current)); return; } if (!e.target.closest("#newSessionBtn")) openSheet(); });
 $("switchSessionBtn").addEventListener("click", openSheet); // same session list, from the List page
 $("newSessionBtn").addEventListener("click", startNewSession);
 $("sheetNew").addEventListener("click", () => { startNewSession(); $("sheet").hidden = true; });
@@ -3700,6 +3743,7 @@ function buildCsv(list = listSource()) {
   return { csv: lines.join("\r\n") + "\r\n", count: rows.size, missing };
 }
 $("exportBtn").addEventListener("click", async () => {
+  if (listMode === "sale" && salePfOf(current) !== "cm") { salePublish(visibleItems(listSource())); return; }
   // a Cardmarket export holds one game: with "Tous" and several games in the list, ask which one
   const games = new Set(listSource().map(gameOf));
   if (games.size > 1) { toast("Cette liste mélange plusieurs jeux : choisis un jeu avec les logos en haut, puis exporte."); bump($("listGames")); return; }
@@ -3759,6 +3803,7 @@ renderExportDir();
 /* ================= settings & navigation ================= */
 function bindSettings() {
   $("setCond").value = settings.cond; $("setLang").value = settings.lang; $("setComment").value = settings.comment; $("setEdition").value = settings.edition;
+  $("setSaleAsk").checked = !Object.values(settings.saleNoAsk || {}).some(Boolean);
   $("setPriceTrend").checked = settings.priceTrend; $("setSound").checked = settings.sound; $("setDebug").checked = settings.debug;
   $("setGem").value = settings.gem;
   const save = () => {
@@ -3776,6 +3821,416 @@ $("clearBtn").addEventListener("click", () => {
   if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $("clearBtn").innerHTML = `${ico("trash")} Confirmer ?`; setTimeout(() => ($("clearBtn").innerHTML = idle), 4000); return; }
   clearArmed = 0; deleteSession(current); $("clearBtn").innerHTML = idle; toast("Session supprimée");
 });
+/* ================= Mise en vente (maquette app/web/maquette-appli-mise-en-vente.html) =================
+   Scanner : interrupteur Session | Mise en vente, plateforme dans le tiroir, photo auto proposée pour eBay et Vinted.
+   Listes : bande « Mise en vente » → trois plateformes → la liste (vue Liste de l'appli) → fiche d'annonce.
+   eBay : publication par la fonction Supabase « ebay » (même compte que le site) ; offres en cours par la Browse API
+   (les ventes réussies ne sont pas dans l'API publique d'eBay : Marketplace Insights, accès restreint). */
+function saleSession(pf, create = true) {
+  let s = saleSess.filter((x) => salePfOf(x) === pf).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1))[0];
+  if (!s && create) { s = { id: `sale-${pf}-${uid()}`, name: `Mise en vente · ${SALE_PF[pf]}`, items: [], createdAt: Date.now(), updatedAt: Date.now() }; saleSess.push(s); }
+  return s;
+}
+/** Deux téléphones ont pu créer chacun leur liste pour la même plateforme : réunies dans la plus ancienne. */
+function mergeSaleDupes() {
+  const gone = [];
+  for (const pf of Object.keys(SALE_PF)) {
+    const main = saleSession(pf, false); if (!main) continue;
+    for (const o of saleSess.filter((x) => salePfOf(x) === pf && x !== main)) {
+      for (const it of o.items) if (!main.items.some((x) => x.id === it.id)) main.items.push(it);
+      main.updatedAt = Date.now(); gone.push(o);
+    }
+  }
+  if (gone.length) {
+    saleSess = saleSess.filter((x) => !gone.includes(x));
+    const dead = store.get("cs-deleted", []); for (const g of gone) dead.push({ id: g.id, at: Date.now() }); store.set("cs-deleted", dead);
+    if (gone.includes(current)) { current = saleSession(salePfOf(current)); items = current.items; lastAdded = null; }
+  }
+  return gone;
+}
+/** Change la session de travail (normale ou liste de vente) ; la dernière carte de chacune est retenue. */
+function useSession(s) {
+  if (!s || s === current) return;
+  lastBy.set(current.id, lastAdded);
+  current = s; items = s.items; lastAdded = lastBy.get(s.id) || null;
+  if (lastAdded && !items.some((x) => x.id === lastAdded.id)) lastAdded = null;
+  $("pick").hidden = true;
+  persist(); renderSessionBar(); renderLast(); updateTabCount();
+}
+function useRegular() { if (isSaleId(current.id)) useSession(sessions.find((x) => x.id === store.get("cs-current", "")) || sessions[0]); }
+function saleOn() { return !!settings.saleMode; }
+function salePf() { return SALE_PF[settings.salePf] ? settings.salePf : "eb"; }
+function saleCount(pf) { return (saleSession(pf, false)?.items || []).reduce((n, x) => n + x.qty, 0); }
+/** Logo de plateforme ; celui d'eBay garde sa forme (viewBox 60 × 24). */
+function pfLogo(pf, h = 15) {
+  return pf === "eb" ? `<svg class="ebay-logo" viewBox="0 0 60 24" style="width:${Math.round(h * 2.5)}px;height:${h}px" aria-label="eBay"><use href="#logo-ebay"/></svg>`
+    : `<img src="icons/brands/${pf === "cm" ? "cardmarket" : "vinted"}.png" alt="${SALE_PF[pf]}" width="${h}" height="${h}">`;
+}
+function renderSalePfCounts() {
+  $("salePf").querySelectorAll("[data-spf]").forEach((b) => { b.classList.toggle("on", b.dataset.spf === salePf()); b.querySelector(".pf-n").textContent = saleCount(b.dataset.spf); });
+}
+function renderScanMode() {
+  const on = saleOn();
+  $("scanModes").querySelectorAll("[data-smode]").forEach((b) => { const m = (b.dataset.smode === "sale") === on; b.classList.toggle("on", m); b.setAttribute("aria-selected", String(m)); });
+  $("view-scan").classList.toggle("sale", on);
+  $("salePf").hidden = !on;
+  renderSalePfCounts();
+}
+function applyScanMode() { if (saleOn()) useSession(saleSession(salePf())); else useRegular(); renderScanMode(); renderSessionBar(); }
+$("scanModes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-smode]"); if (!b) return;
+  const on = b.dataset.smode === "sale"; if (on === saleOn()) return;
+  settings.saleMode = on; store.set("cs-settings", settings);
+  applyScanMode();
+  if (on) { toast(`Mise en vente · ${SALE_PF[salePf()]} : chaque carte scannée va dans la liste`); askSalePhotos(salePf()); }
+  else { salePhotoOff(); toast("Session : les cartes vont dans la session"); }
+});
+$("salePf").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-spf]"); if (!b || b.dataset.spf === salePf()) return;
+  settings.salePf = b.dataset.spf; store.set("cs-settings", settings);
+  applyScanMode(); askSalePhotos(salePf());
+});
+/* ----- photo auto pour les annonces (eBay, Vinted) : le mode Photo du scanner, en Auto ----- */
+function setCam(mode) {
+  if (camMode === mode) return;
+  camMode = mode; settings.camMode = mode; store.set("cs-settings", settings);
+  renderCamMode();
+  if (mode === "photo") enterPhotoMode(); else setStatus(scanning ? "Place une carte dans le cadre" : "Touche ici pour lancer la caméra");
+}
+function salePhotoOn() { settings.photoMode = "auto"; settings.salePhotoSet = true; store.set("cs-settings", settings); setCam("photo"); renderDrawer(); enterPhotoMode(); renderSessionBar(); }
+function salePhotoOff() { if (!settings.salePhotoSet) return; settings.salePhotoSet = false; store.set("cs-settings", settings); setCam("scan"); renderSessionBar(); }
+function askSalePhotos(pf) {
+  if (pf === "cm") { salePhotoOff(); return; }
+  const pref = settings.salePhoto?.[pf];
+  if (pref != null && settings.saleNoAsk?.[pf]) { if (pref) salePhotoOn(); else salePhotoOff(); return; }
+  openSaleAsk(pf);
+}
+function openSaleAsk(pf) {
+  $("saleAsk")?.remove();
+  let remember = true;
+  const it = lastAdded && items.find((x) => x.id === lastAdded.id);
+  const ov = document.createElement("div"); ov.className = "sale-ask"; ov.id = "saleAsk";
+  const check = `<svg class="ico" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
+  ov.innerHTML = `<div class="sale-dlg" role="dialog" aria-modal="true" aria-labelledby="saleAskT">
+    <div class="sale-hd"><span class="sale-lgb">${pfLogo(pf, pf === "eb" ? 18 : 30)}</span><h2 id="saleAskT">Photos pour les annonces ${SALE_PF[pf]} ?</h2></div>
+    <p>Le scanner peut prendre une photo de chaque carte au moment du scan (mode <b>Photo</b> en <b>Auto</b>). Elle reste reliée à la carte dans la liste ${SALE_PF[pf]}, pour l'annonce plus tard.</p>
+    ${it ? `<div class="sale-ill">${thumb(it, true)}${ico("chev")}<span class="sale-ill-ph">${thumb(it, true)}<i class="cam-dot">${ico("camera")}</i></span></div>` : ""}
+    <div class="sale-acts"><button class="fin-btn pri" data-ask="1" type="button">${ico("camera")} Oui, photo auto à chaque carte</button><button class="fin-btn" data-ask="0" type="button">Non, juste la liste</button></div>
+    <button class="sale-rem" type="button" data-ask="rem" role="checkbox" aria-checked="true"><span class="sale-box on">${check}</span>Ne plus demander pour ${SALE_PF[pf]} (modifiable dans Réglages)</button></div>`;
+  ov.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ask]");
+    if (!b) { if (e.target === ov) ov.remove(); return; }
+    if (b.dataset.ask === "rem") {   // la case se coche sur place, la fenêtre reste
+      remember = !remember; b.setAttribute("aria-checked", String(remember));
+      const bx = b.querySelector(".sale-box"); bx.classList.toggle("on", remember); bx.innerHTML = remember ? check : ""; return;
+    }
+    const yes = b.dataset.ask === "1";
+    settings.salePhoto = { ...(settings.salePhoto || {}), [pf]: yes }; settings.saleNoAsk = { ...(settings.saleNoAsk || {}), [pf]: remember };
+    store.set("cs-settings", settings); ov.remove();
+    if (yes) { salePhotoOn(); toast("Mode Photo auto : une photo par carte, reliée à l'annonce"); } else { salePhotoOff(); toast(`Liste ${SALE_PF[pf]} sans photo`); }
+  });
+  document.body.appendChild(ov);
+}
+$("setSaleAsk").addEventListener("change", (e) => { settings.saleNoAsk = e.target.checked ? {} : { eb: true, vt: true }; store.set("cs-settings", settings); });
+
+/* ----- Listes : bande « Mise en vente », puis les trois plateformes ----- */
+const saleVal = (it) => { const p = itemPrice(it); return p && p.lo === p.hi ? p.lo : 0; };
+function saleSummary(pf) {
+  const l = saleSession(pf, false)?.items || [];
+  return { n: l.reduce((t, x) => t + x.qty, 0), v: l.reduce((t, x) => t + saleVal(x) * x.qty, 0), ph: l.filter((x) => x.photos?.length).length, on: l.filter(salePublished).length };
+}
+function renderSaleHubSubs() {
+  const all = Object.keys(SALE_PF).map(saleSummary), n = all.reduce((t, x) => t + x.n, 0);
+  $("hubSaleSub").textContent = n ? `${n} carte${n > 1 ? "s" : ""} à publier` : "Scanne en mode Mise en vente";
+  for (const pf of Object.keys(SALE_PF)) {
+    const s = saleSummary(pf);
+    $("listHub").querySelector(`[data-pf-sub="${pf}"]`).textContent = s.n ? `${s.n} carte${s.n > 1 ? "s" : ""} · ${eur(s.v)}${s.ph ? ` · ${s.ph} photo${s.ph > 1 ? "s" : ""}` : ""}${s.on ? ` · ${s.on} en ligne` : ""}` : "Liste vide";
+  }
+}
+function openSaleHub() {
+  if (view !== "list") showView("list");
+  setListHub(true); $("view-list").classList.add("sale-hub"); $("view-list").scrollTop = 0;
+}
+function openSaleList(pf) {
+  if (!SALE_PF[pf]) return;
+  listMode = "sale";
+  if (view !== "list") showView("list", true);
+  openId = null; selecting = false; selected.clear(); showMax = PAGE;
+  setListHub(false);
+  useSession(saleSession(pf));
+  renderList(); $("view-list").scrollTop = 0;
+}
+const EXPORT_HTML = $("exportBtn").innerHTML;
+function salePublished(it) { return !!(it.ebay?.listing || it.vtAt); }
+function saleTag(it) { return it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
+/** Haut de la liste d'une plateforme : plateformes, titre, stats, « Publier ». */
+function renderSaleChrome() {
+  const sale = listMode === "sale", pf = salePfOf(current);
+  $("view-list").classList.toggle("sale", sale);
+  $("salePfSeg").hidden = !sale;
+  if (!sale || !pf) {
+    if ($("exportBtn").dataset.sale) { $("exportBtn").innerHTML = EXPORT_HTML; delete $("exportBtn").dataset.sale; $("collTitle").textContent = "Ma collection"; $("statTodoBox").querySelector(".stat-l").textContent = "à vérifier"; }
+    return;
+  }
+  const src = listSource(), n = src.reduce((t, x) => t + x.qty, 0), on = src.filter(salePublished).length;
+  $("listModeName").textContent = `Mise en vente · ${SALE_PF[pf]}`;
+  $("listGames").hidden = true;
+  $("sessionTitle").closest(".title-box").hidden = true; $("collTitle").hidden = false; $("collTitle").textContent = `Liste ${SALE_PF[pf]}`;
+  $("sessionDates").hidden = false;
+  $("sessionDates").textContent = `Cartes scannées en mode Mise en vente${on ? ` · ${on} ${pf === "eb" ? "en ligne" : "préparée" + (on > 1 ? "s" : "")}` : ""}`;
+  $("salePfSeg").querySelectorAll("[data-spf]").forEach((b) => { b.classList.toggle("on", b.dataset.spf === pf); b.querySelector(".pf-n").textContent = saleCount(b.dataset.spf); });
+  $("statValueL").textContent = pf === "cm" ? "cote Cardmarket" : "prix de vente";
+  if (pf !== "cm") { const noPh = src.filter((x) => !x.photos?.length).length; $("statTodo").textContent = noPh; $("statTodoBox").classList.toggle("has", noPh > 0); $("statTodoBox").querySelector(".stat-l").textContent = "sans photo"; }
+  else $("statTodoBox").querySelector(".stat-l").textContent = "à vérifier";
+  $("exportBtn").dataset.sale = "1";
+  $("exportBtn").innerHTML = `${ico("tag")} ${pf === "cm" ? "Exporter CSV" : "Publier"}${n ? " " + n : ""}`;
+  $("empty").querySelector("p").textContent = `Liste ${SALE_PF[pf]} vide : passe le scanner en « Mise en vente ».`;
+  const w = $("wipeBtn").querySelector("span"); w.textContent = w.textContent.replace("cette session", "cette liste").replace("vider la session", "vider la liste");
+}
+$("salePfSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-spf]"); if (b && b.dataset.spf !== salePfOf(current)) openSaleList(b.dataset.spf); });
+
+/* ----- Sélectionner : Publier, Prix, Plateforme, Retirer ----- */
+function saleBulk(act) {
+  const n = selected.size, pf = salePfOf(current);
+  if (act === "pub") { salePublish(picked()); return true; }
+  if (act === "price") {
+    openBulk(`Prix de ${n} carte${n > 1 ? "s" : ""}`, `<div class="chips big">${[["1", "Cote"], ["1.1", "Cote +10 %"], ["1.2", "Cote +20 %"], ["0.9", "Cote −10 %"], ["0", "Effacer"]].map(([f, l]) => `<button class="chip" data-sale-price="${f}">${l}</button>`).join("")}</div>
+      <form id="salePriceForm" class="acc-form"><input id="salePriceIn" inputmode="decimal" placeholder="Prix pour chaque carte (€)"><button class="btn primary wide" type="submit">Appliquer</button></form>
+      <p class="muted small">Cote = prix moyen 1 jour Cardmarket.${pf === "eb" ? " Les ventes réussies eBay ne sont pas dans l'API publique d'eBay : regarde-les depuis la fiche de la carte." : ""}</p>`);
+    return true;
+  }
+  if (act === "pf") {
+    openBulk(`Déplacer ${n} carte${n > 1 ? "s" : ""} vers…`, `<div class="slist">${Object.keys(SALE_PF).filter((k) => k !== pf).map((k) => `<button class="sess-link" data-move-pf="${k}"><span class="pf-lg">${pfLogo(k, k === "eb" ? 12 : 18)}</span><span>Liste ${SALE_PF[k]}</span><span class="muted small">${saleCount(k)} cartes</span>${ico("chev")}</button>`).join("")}</div>`);
+    return true;
+  }
+  return false;
+}
+function saleSheetClick(e) {
+  const pr = e.target.closest("[data-sale-price]");
+  if (pr) {
+    const f = Number(pr.dataset.salePrice); let k = 0;
+    for (const it of picked()) { if (!f) { it.price = ""; k++; continue; } const p = cmPrice(it.cm); if (p && p.lo === p.hi) { it.price = (Math.round(p.lo * f * 100) / 100).toFixed(2); k++; } }
+    endBulk(f ? `Prix posé sur ${k} carte${k > 1 ? "s" : ""}` : "Prix effacés : la cote s'applique"); return true;
+  }
+  const mv = e.target.closest("[data-move-pf]");
+  if (mv) {
+    const target = saleSession(mv.dataset.movePf), moving = picked();
+    for (const it of moving) { const twin = target.items.find((x) => mergeKey(x) === mergeKey(it)); if (twin) { twin.qty += it.qty; mergePhotos(twin, it); } else target.items.unshift(it); }
+    target.updatedAt = Date.now();
+    items = items.filter((x) => !selected.has(x.id));
+    if (lastAdded && selected.has(lastAdded.id)) lastAdded = null;
+    endBulk(`${moving.length} carte${moving.length > 1 ? "s" : ""} déplacée${moving.length > 1 ? "s" : ""} vers la liste ${SALE_PF[mv.dataset.movePf]}`); return true;
+  }
+  return false;
+}
+function salePriceSubmit() {
+  const v = parseFloat(String($("salePriceIn").value).replace(",", "."));
+  if (!(v > 0)) { toast("Prix invalide"); return; }
+  picked().forEach((it) => (it.price = v.toFixed(2)));
+  endBulk(`Prix ${eur(v)} appliqué`);
+}
+
+/* ----- fiche d'annonce : la fiche carte, avec les photos et le texte de la plateforme ----- */
+function openSaleCard(id) {
+  collScroll = $("view-list").scrollTop;
+  cardPg = { sale: salePfOf(current), sid: current.id, id };
+  showView("card"); renderCardPage();
+}
+const saleName = (it) => (it.lang === "French" ? it.nameFR : it.nameEN) || it.nameFR || it.nameEN || "";   // carte française : nom français
+const LANG_WORD_FR = { French: "Français", English: "Anglais", German: "Allemand", Italian: "Italien", Spanish: "Espagnol", Portuguese: "Portugais", Japanese: "Japonais" };
+const COND_TXT = { MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor" };
+function autoEbTitle(it) {
+  const tail = [it.code, it.rarity, LANG_SHORT[it.lang] || "", it.condition, it.firstEd ? "1st" : ""].filter(Boolean).join(" ");
+  const nm = saleName(it), room = 80 - tail.length - 1, name = nm.length > room ? nm.slice(0, Math.max(10, room - 1)).trimEnd() + "…" : nm;
+  return (name + " " + tail).slice(0, 80);
+}
+const ebTitle = (it) => it.ebTitle || autoEbTitle(it);
+const vtDesc = (it) => it.vtDesc || `${saleName(it)} – ${it.code}${it.set ? ` (${it.set})` : ""}${it.rarity ? `, ${it.rarity}` : ""}. Langue : ${LANG_WORD_FR[it.lang] || it.lang}. État : ${COND_TXT[it.condition] || it.condition}${it.firstEd ? ", 1re édition" : ""}. Envoi sous sleeve + toploader.`;
+/** Image officielle de la carte (lien complet, pour eBay). */
+function officialImg(it) {
+  if (gameOf(it) === "ygo") { const id = cardImgId(it); return id ? `https://images.ygoprodeck.com/images/cards/${id}.jpg` : ""; }
+  const u = rbImg(it); return u ? new URL(u, location.href).href : "";
+}
+const salePrice = (it, pf) => { const o = ownPrice(it); if (o != null) return o; const v = saleVal(it); return v ? Math.round(v * (pf === "eb" ? ebCoef() : 1) * 100) / 100 : null; };
+function renderSaleCard() {
+  const { s, it } = cardCtx(); if (!it) { closeCardPage(); return; }
+  const pf = salePfOf(s), ps = (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean), off = officialImg(it);
+  refreshCands(it);
+  const extra = pf === "eb" ? `<label class="full">Titre de l'annonce eBay (80 caractères)<input data-f="ebTitle" maxlength="80" value="${esc(ebTitle(it))}"></label>`
+    : pf === "vt" ? `<label class="full">Description Vinted<textarea data-f="vtDesc" rows="3">${esc(vtDesc(it))}</textarea></label>` : "";
+  const panel = editPanel(it).replace('<div class="edit">', '<div class="edit">' + extra).replace(">Commentaire<input", pf === "cm" ? ">Commentaire Cardmarket<input" : ">Note<input");
+  const price = salePrice(it, pf);
+  const pubTxt = pf === "eb" ? (it.ebay?.listing ? "Mettre à jour sur eBay" : "Publier sur eBay") : pf === "vt" ? "Préparer l'annonce Vinted" : "Exporter pour Cardmarket (CSV)";
+  $("cardPage").innerHTML = `
+    <div class="card-hero">
+      ${thumb(it, true)}
+      <div class="card-hero-txt">
+        <h1 class="card-name">${esc(it.nameFR)}</h1>
+        <span class="meta">${metaHtml(it)}</span>
+        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${ps.length ? `<span class="tag ph">photo du scan</span>` : ""}${saleTag(it)}</span>
+        <span class="muted small sale-of">${pfLogo(pf, pf === "eb" ? 11 : 16)} Annonce ${SALE_PF[pf]}</span>
+      </div>
+      ${priceHtml(it)}
+    </div>
+    <div class="sale-gal">${ps.map((p) => `<button type="button" data-act="photo" data-photo="${p.id}" aria-label="Photo du scan"><img src="${blobUrl(p)}" alt=""></button>`).join("")}${off ? `<span class="sg-off" title="Image officielle"><img src="${esc(off)}" alt="Image officielle" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>` : ""}<button type="button" data-act="ownphoto" aria-label="Ajouter une photo">${ico("camera")}</button></div>
+    <p class="muted small card-count">Ces réglages valent pour l'annonce ${SALE_PF[pf]} ; la carte de ta collection ne change pas.</p>
+    <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${panel}</div>
+    ${pf === "eb" ? `<div class="sale-panel" id="ebLive"></div>` : ""}
+    ${it.ebay?.listing ? `<a class="btn wide" href="${esc(ebListingUrl(it.ebay))}" target="_blank" rel="noopener">${ico("ext")} Voir mon annonce sur eBay</a>` : ""}
+    <button class="btn primary wide sale-pub" data-act="salepub" type="button">${ico("tag")} ${pubTxt}${price ? ` · ${eur(price)}` : ""}</button>`;
+  if (pf === "eb") renderEbayLive(it);
+}
+function saleCardClick(a, b, s, it) {
+  if (a === "salepub") { salePublish([it], s); return true; }
+  if (a === "ebtab") { ebTab = b.dataset.tab; renderEbayLive(it); return true; }
+  return false;
+}
+
+/* ----- eBay : fonction Supabase « ebay » (le Cert ID et les jetons restent chez Supabase) ----- */
+async function ebayCall(route, body, method = "POST") {
+  const { data, error } = await sb.functions.invoke("ebay/" + route, { method, body });
+  if (error) {
+    let m = error.message, j = null;
+    try { j = await error.context.json(); const e = j.errors?.[0]; m = j.error || (e && (e.longMessage || e.message)) || m; } catch { /* réponse sans détail */ }
+    throw Object.assign(new Error(m), { status: error.context?.status, ebay: j?.errors || [], reconnect: !!j?.reconnect });
+  }
+  return data;
+}
+const ebayApi = (method, path, opts = {}) => ebayCall("api", { method, path, ...opts });
+let EB_ENV = "production";
+const ebCfg = () => { try { return JSON.parse(localStorage.getItem("skanr-ebay-" + EB_ENV)) || {}; } catch { return {}; } };   // réglages du site (même adresse)
+const ebCoef = () => (ebCfg().coef > 0 ? ebCfg().coef : 1);
+const ebListingUrl = (e) => `https://www.${e.env === "sandbox" ? "sandbox.ebay.com" : "ebay.fr"}/itm/${e.listing}`;
+/* offres en cours (Browse API) : gardées 10 minutes par recherche */
+const ebLive = new Map(); let ebTab = "live";
+async function renderEbayLive(it) {
+  const box = $("ebLive"); if (!box) return;
+  const q = ebayQuery(it), host = ebayHost(it);
+  const head = `<h3>${pfLogo("eb", 15)} Sur eBay <small id="ebLiveAt"></small></h3>`;
+  const links = `<div class="chips"><a class="chip" href="${esc(ebayUrl(host, q))}" target="_blank" rel="noopener">${ico("ext")} Annonces</a><a class="chip" href="${esc(ebayUrl(host, q, true))}" target="_blank" rel="noopener">${ico("ext")} Ventes réussies</a></div>`;
+  const tabs = `<div class="segmented" role="tablist"><button class="seg${ebTab === "live" ? " on" : ""}" data-act="ebtab" data-tab="live" type="button">Offres en cours</button><button class="seg${ebTab === "sold" ? " on" : ""}" data-act="ebtab" data-tab="sold" type="button">Ventes réussies</button></div>`;
+  if (ebTab === "sold") { box.innerHTML = head + tabs + `<p class="muted small">Les ventes réussies ne sont pas données par l'API publique d'eBay (Marketplace Insights, accès réservé aux partenaires) : ouvre-les sur eBay.</p>` + links; return; }
+  if (!sb || !user) { box.innerHTML = head + tabs + `<p class="muted small">Connecte-toi (Réglages › Compte) pour voir les offres en cours.</p>` + links; return; }
+  let r = ebLive.get(q);
+  if (!r || Date.now() - r.at > 600e3) {
+    box.innerHTML = head + tabs + `<p class="muted small">Lecture des offres en cours…</p>`;
+    try { r = { at: Date.now(), d: await ebayApi("GET", "/buy/browse/v1/item_summary/search", { query: { q, limit: "50", sort: "price" } }) }; ebLive.set(q, r); }
+    catch (e) {
+      if ($("ebLive") !== box) return;
+      box.innerHTML = head + tabs + `<p class="muted small">${/refus/i.test(e.message) ? "Offres en cours : la fonction eBay de Supabase doit être mise à jour (Browse API)." : "eBay indisponible : " + esc(e.message)}</p>` + links; return;
+    }
+    if ($("ebLive") !== box || cardPg?.id !== it.id || ebTab !== "live") return;
+  }
+  const list = (r.d.itemSummaries || []).filter((x) => x.price?.currency === "EUR"), pr = list.map((x) => +x.price.value).sort((a, b) => a - b);
+  const med = pr.length ? pr[Math.floor(pr.length / 2)] : null;
+  box.innerHTML = head + `<div class="sale-kpis"><div><b>${r.d.total ?? list.length}</b><small>annonces en ligne</small></div><div><b>${pr.length ? eur(pr[0]) : "—"}</b><small>moins chère</small></div><div><b>${med != null ? eur(med) : "—"}</b><small>prix médian</small></div></div>`
+    + tabs + (list.length ? list.slice(0, 6).map((x) => `<a class="sale-row" href="${esc(x.itemWebUrl || "#")}" target="_blank" rel="noopener"><b>${eur(+x.price.value)}</b><span>${esc(x.title || "")}</span><small>${esc([x.condition, x.itemLocation?.country].filter(Boolean).join(" · "))}</small></a>`).join("") : `<p class="muted small">Aucune offre en cours pour « ${esc(q)} ».</p>`) + links;
+  $("ebLiveAt").textContent = `relu à ${new Date(r.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+}
+/* publication : même annonce que le site (catégorie 183454, état « Non gradée » + état de la carte, SKU SKANR-<id>) */
+const EB_JEU = { ygo: "Yu-Gi-Oh!", pk: "Pokémon JCC", op: "One Piece (JCC)", rb: "Riftbound: League of Legends TCG", nm: "Naruto (JCC)", mg: "Magic : l'assemblée (MTG)" };
+const EB_COND = { MT: "400010", NM: "400010", EX: "400015", GD: "400016", LP: "400016", PL: "400017", PO: "400017" };
+async function ebSeller() {
+  const st = await ebayCall("status", undefined, "GET");
+  if (!st.connected) throw new Error("relie d'abord ton compte eBay sur le site (Réglages › eBay)");
+  EB_ENV = st.env || "production";
+  const get = (p, q) => ebayApi("GET", p, { query: q }).catch(() => ({}));
+  const [loc, fp, pp, rp] = await Promise.all([get("/sell/inventory/v1/location/SKANR"), get("/sell/account/v1/fulfillment_policy", { marketplace_id: "EBAY_FR" }),
+    get("/sell/account/v1/payment_policy", { marketplace_id: "EBAY_FR" }), get("/sell/account/v1/return_policy", { marketplace_id: "EBAY_FR" })]);
+  const cfg = ebCfg(), pick = (l, k, id) => ((l || []).find((p) => p[id] === cfg[k]) || (l || []).find((p) => /^SkanR/i.test(p.name)) || (l || [])[0])?.[id];
+  const pol = { fulfillmentPolicyId: pick(fp.fulfillmentPolicies, "fulfillment", "fulfillmentPolicyId"), paymentPolicyId: pick(pp.paymentPolicies, "payment", "paymentPolicyId"), returnPolicyId: pick(rp.returnPolicies, "return", "returnPolicyId") };
+  if (!loc.location || !pol.fulfillmentPolicyId || !pol.paymentPolicyId || !pol.returnPolicyId) throw new Error("prépare ton compte vendeur eBay sur le site (lieu d'expédition et politiques)");
+  return { env: EB_ENV, pol };
+}
+/** Photos de la carte hébergées chez eBay : envoyées au site si besoin, puis copiées par eBay depuis un lien signé. */
+async function ebPhotoUrls(it) {
+  const ps = (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean).slice(0, 12);
+  if (!ps.length) return [];
+  const unsent = ps.filter((p) => !p.sent);
+  if (unsent.length) { await sendPhotos(unsent); if (unsent.some((p) => !p.sent)) throw new Error("photos non envoyées au site"); }
+  const out = [];
+  for (const p of ps) {
+    if (p.eps?.u && p.eps.e > Date.now() + 2 * 864e5) { out.push(p.eps.u); continue; }
+    const { data, error } = await sb.storage.from("card-photos").createSignedUrl(`${user.id}/${p.id}.jpg`, 3600);
+    if (error || !data?.signedUrl) throw new Error("photo introuvable sur le site");
+    const r = await ebayApi("POST", "/commerce/media/v1_beta/image/create_image_from_url", { body: { imageUrl: data.signedUrl } });
+    if (!/^https:\/\//.test(r?.imageUrl || "")) throw new Error("photo refusée par eBay");
+    p.eps = { u: r.imageUrl, e: Date.parse(r.expirationDate) || Date.now() + 30 * 864e5 }; await idb.putPhoto(p).catch(() => {}); out.push(r.imageUrl);
+  }
+  return out;
+}
+function ebBlockers(it) {
+  const b = [], p = salePrice(it, "eb");
+  if (!it.rarity && !isSealed(it)) b.push("rareté à choisir");
+  if (!(p > 0)) b.push("pas de prix"); else if (p < 1) b.push("prix sous 1 €");
+  if (!EB_JEU[gameOf(it)] || isSealed(it)) b.push("pas vendue sur eBay depuis l'appli");
+  if (!it.photos?.length && !officialImg(it)) b.push("pas d'image");
+  return b;
+}
+async function ebPublishOne(it, st) {
+  const lang = LANG_WORD_FR[it.lang] || it.lang, nm = saleName(it), urls = [...await ebPhotoUrls(it), officialImg(it)].filter((u) => /^https:\/\//.test(u) && u.length <= 500).slice(0, 24);
+  const aspects = { "Jeu": [EB_JEU[gameOf(it)]], "Nom de la carte": [nm.slice(0, 65)], "Langue": [lang] };
+  if (it.code) aspects["Numéro de carte"] = [it.code];
+  if (it.rarity) aspects["Rareté"] = [it.rarity.slice(0, 65)];
+  if (it.set) aspects["Set"] = [it.set.slice(0, 65)];
+  if (it.foil) aspects["Finition"] = ["Holo"];
+  if (it.firstEd) aspects["Caractéristiques"] = ["1ère édition"];
+  const h = (x) => esc(String(x ?? ""));
+  const description = `<p><b>${h(nm)}</b></p><ul><li>Jeu : ${h(EB_JEU[gameOf(it)])}</li><li>Extension : ${h(it.set)} (${h(it.code)})</li>${it.rarity ? `<li>Rareté : ${h(it.rarity)}</li>` : ""}<li>Langue : ${h(lang)}</li><li>État : ${h(COND_TXT[it.condition] || it.condition)} (barème Cardmarket)</li>${it.firstEd ? "<li>1re édition</li>" : ""}</ul>
+    <p>${it.photos?.length ? "Photos : la carte envoyée (exemplaire réel), puis l'illustration officielle." : "Photo d'illustration : la carte envoyée est celle décrite ci-dessus."} Envoi soigné sous pochette et protection rigide.</p>`;
+  const sku = "SKANR-" + it.id, price = { value: salePrice(it, "eb").toFixed(2), currency: "EUR" };
+  await ebayApi("PUT", `/sell/inventory/v1/inventory_item/${sku}`, { body: { availability: { shipToLocationAvailability: { quantity: it.qty } }, condition: "USED_VERY_GOOD",
+    conditionDescriptors: [{ name: "40001", values: [EB_COND[it.condition] || "400010"] }], product: { title: ebTitle(it), description, aspects, imageUrls: urls } } });
+  const offer = { availableQuantity: it.qty, categoryId: "183454", listingDescription: description, merchantLocationKey: "SKANR", listingPolicies: st.pol, pricingSummary: { price } };
+  let offerId = it.ebay?.offer, fresh = false;
+  if (!offerId) {
+    try { offerId = (await ebayApi("POST", "/sell/inventory/v1/offer", { body: { sku, marketplaceId: "EBAY_FR", format: "FIXED_PRICE", ...offer } })).offerId; fresh = true; }
+    catch (e) {   // offre déjà créée pour ce SKU (essai précédent) : on la reprend
+      offerId = e.ebay?.[0]?.parameters?.find((p) => p.name === "offerId")?.value || (await ebayApi("GET", "/sell/inventory/v1/offer", { query: { sku, marketplace_id: "EBAY_FR" } }).catch(() => ({}))).offers?.[0]?.offerId;
+      if (!offerId) throw e;
+    }
+  }
+  if (!fresh) await ebayApi("PUT", `/sell/inventory/v1/offer/${offerId}`, { body: offer });
+  const pub = await ebayApi("POST", `/sell/inventory/v1/offer/${offerId}/publish`, { body: {} });
+  it.ebay = { sku, offer: offerId, listing: pub.listingId || it.ebay?.listing, env: st.env, price: +price.value, at: new Date().toISOString() };
+}
+const exportCsvNow = () => $("exportBtn").click();   // dans une liste Cardmarket, le bouton garde l'export CSV
+let salePublishing = false;
+async function salePublish(list, sess = current) {
+  const pf = salePfOf(sess);
+  if (!pf) return;
+  if (!list.length) { toast("Rien à publier"); return; }
+  if (pf === "cm") {   // Cardmarket : l'export CSV habituel (à importer sur Cardmarket ou avec l'extension)
+    if (view === "card") closeCardPage();
+    exportCsvNow(); return;
+  }
+  if (pf === "vt") {   // Vinted n'a pas d'API : la description est copiée, les photos partagées vers l'appli Vinted
+    try { await navigator.clipboard.writeText(list.map(vtDesc).join("\n\n")); } catch { /* presse-papiers refusé */ }
+    const ps = list.flatMap((it) => (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean));
+    if (ps.length) await sharePhotos(ps);
+    for (const it of list) it.vtAt = Date.now();
+    saveSession(sess); if (view === "card") renderCardPage();
+    toast(`Description copiée${ps.length ? ` · ${ps.length} photo${ps.length > 1 ? "s" : ""} partagée${ps.length > 1 ? "s" : ""}` : ""} : colle-la dans l'annonce Vinted`, 5000); return;
+  }
+  if (!sb || !user) { toast("Connecte-toi (Réglages › Compte) pour publier sur eBay"); return; }
+  if (salePublishing) return;
+  const bad = list.map((it) => [it, ebBlockers(it)]).filter(([, b]) => b.length), ok = list.filter((it) => !bad.some(([x]) => x === it));
+  if (!ok.length) { toast(`Impossible de publier « ${bad[0][0].nameFR} » : ${bad[0][1].join(", ")}`, 5000); return; }
+  if (!confirm(`Publier ${ok.length} annonce${ok.length > 1 ? "s" : ""} sur eBay (${eur(ok.reduce((t, it) => t + salePrice(it, "eb") * it.qty, 0))}) ?${bad.length ? `\n${bad.length} carte${bad.length > 1 ? "s" : ""} mise${bad.length > 1 ? "s" : ""} de côté : ${bad[0][1][0]}…` : ""}`)) return;
+  salePublishing = true; let done = 0, fail = "";
+  try {
+    toast("Connexion à eBay…");
+    const st = await ebSeller();
+    for (const it of ok) {
+      toast(`Publication ${done + 1}/${ok.length}…`);
+      try { await ebPublishOne(it, st); done++; saveSession(sess); } catch (e) { console.warn(e); fail = `${it.nameFR} : ${e.message}`; break; }
+    }
+  } catch (e) { fail = e.message; }
+  salePublishing = false;
+  if (view === "card") renderCardPage(); else renderList();
+  toast(fail ? `${done} publiée${done > 1 ? "s" : ""} · arrêt : ${fail}` : `${done} annonce${done > 1 ? "s" : ""} en ligne sur eBay`, fail ? 7000 : 4000);
+}
+
 /* ----- pages: auth → home → scanner / lists / settings ----- */
 const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card", "orders"];
 let view = null;
@@ -3784,6 +4239,9 @@ function showView(v, keepList = false) {
   if (hubLeaving) { clearTimeout(hubLeaving); hubLeaving = 0; $("view-home").classList.remove("leaving"); }
   view = v;
   if (v !== "card") cardPg = null;
+  // Mise en vente : le scanner (et la liste de vente ouverte) travaillent dans la liste de la plateforme
+  if (v === "scan") applyScanMode();
+  else if (!(listMode === "sale" && (v === "card" || (v === "list" && keepList)))) useRegular();
   for (const n of VIEWS) $("view-" + n).hidden = v !== n;
   $("tabs").hidden = v === "auth";
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.view === (v === "card" ? "list" : v)));
@@ -4536,7 +4994,7 @@ async function sendPhotos(list, btn) {
         const { error } = await sb.storage.from("card-photos").upload(k, b, { contentType: "image/jpeg", upsert: true });
         if (error) throw error;
       }
-      const line = sessions.flatMap((s) => s.items || []).find((x) => x.id === p.itemId);
+      const line = sessions.concat(saleSess).flatMap((s) => s.items || []).find((x) => x.id === p.itemId);
       const now = new Date().toISOString();
       const { error } = await sb.from("card_photos").upsert({ id: p.id, item_id: p.itemId || "", session_id: p.sessionId || "", game: line?.game || "ygo", card_key: p.key || "", code: p.code || "",
         name: p.name || "", w: c.width, h: c.height, bytes: big.size + (p.thumb?.size || 0), path, thumb_path: thumbPath, taken_at: new Date(p.createdAt).toISOString(), updated_at: now, deleted: false });
@@ -4912,9 +5370,10 @@ async function sync() {
     if (error) throw error;
     const dead = store.get("cs-deleted", []);
     const byId = new Map(remote.map((r) => [r.id, r]));
+    const all = () => sessions.concat(saleSess);   // sessions + listes de vente (même table)
     const needItems = remote.filter((r) => {
       if (r.deleted || dead.some((d) => d.id === r.id && d.at >= Date.parse(r.updated_at))) return false;
-      const l = sessions.find((s) => s.id === r.id);
+      const l = all().find((s) => s.id === r.id);
       return !l || Date.parse(r.updated_at) > (l.updatedAt || 0);
     }).map((r) => r.id);
     const remoteItems = new Map();
@@ -4926,22 +5385,24 @@ async function sync() {
     let changedLocal = false;
     // 1. bring remote changes in
     for (const r of remote) {
-      const rt = Date.parse(r.updated_at), l = sessions.find((s) => s.id === r.id);
-      if (r.deleted) { if (l && (l.updatedAt || 0) <= rt) { sessions = sessions.filter((s) => s !== l); changedLocal = true; } continue; }
+      const rt = Date.parse(r.updated_at), l = all().find((s) => s.id === r.id);
+      if (r.deleted) { if (l && (l.updatedAt || 0) <= rt) { sessions = sessions.filter((s) => s !== l); saleSess = saleSess.filter((s) => s !== l); changedLocal = true; } continue; }
       if (!remoteItems.has(r.id)) continue;
       fixItems(remoteItems.get(r.id));
-      if (!l) { sessions.push({ id: r.id, name: r.name, items: remoteItems.get(r.id), createdAt: Date.parse(r.created_at), updatedAt: rt }); changedLocal = true; }
+      if (!l) { (isSaleId(r.id) ? saleSess : sessions).push({ id: r.id, name: r.name, items: remoteItems.get(r.id), createdAt: Date.parse(r.created_at), updatedAt: rt }); changedLocal = true; }
       else { l.name = r.name; l.items = remoteItems.get(r.id); l.updatedAt = rt; changedLocal = true; }
     }
     // 2. send local changes and deletions out
     // (a brand-new empty session stays local until it holds a card, so devices don't pile up empty lists)
-    const up = sessions.filter((s) => { const r = byId.get(s.id); return r ? (s.updatedAt || 0) > Date.parse(r.updated_at) : s.items.length > 0; }).map(toRow);
+    const goneSale = changedLocal ? mergeSaleDupes() : [];
+    const up = all().filter((s) => { const r = byId.get(s.id); return r ? (s.updatedAt || 0) > Date.parse(r.updated_at) : s.items.length > 0; }).map(toRow);
     // Deleted sessions are sent as "deleted" rows with every column filled: in a batch, a missing
     // column is sent as null, and created_at may not be null.
     for (const d of dead) if (!byId.get(d.id)?.deleted) {
       const r = byId.get(d.id);
       up.push({ id: d.id, name: r?.name || "", items: [], created_at: r?.created_at || iso(d.at), updated_at: iso(d.at), deleted: true });
     }
+    for (const g of goneSale) if (byId.has(g.id)) up.push({ ...toRow(g), items: [], updated_at: iso(Date.now()), deleted: true });
     if (up.length) {
       const { error: e2 } = await sb.from("scan_sessions").upsert(up, { defaultToNull: false });
       if (e2) {
@@ -4957,7 +5418,7 @@ async function sync() {
     if (changedLocal) {
       if (!sessions.length) sessions = [newSession()];
       sessions.sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
-      if (!sessions.includes(current)) { current = sessions[0]; lastAdded = null; }
+      if (!sessions.includes(current) && !saleSess.includes(current)) { current = isSaleId(current.id) && saleSession(salePfOf(current)) || sessions[0]; lastAdded = null; }
       else items = current.items;
       items = current.items;
       persist(); renderList(); renderSessionBar(); renderLast();

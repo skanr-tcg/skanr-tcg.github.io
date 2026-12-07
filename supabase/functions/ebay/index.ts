@@ -31,7 +31,8 @@ const envName = () => (isProd() ? "production" : "sandbox");
 const SCOPE = "https://api.ebay.com/oauth/api_scope";
 const SCOPES = [SCOPE, `${SCOPE}/sell.inventory`, `${SCOPE}/sell.account`, `${SCOPE}/sell.fulfillment`, `${SCOPE}/commerce.identity.readonly`];
 /* API que le site peut appeler (le reste est refusé) ; « apiz » = autre domaine chez eBay */
-const ALLOWED = [/^\/sell\/(inventory|account|fulfillment|metadata)\/v\d/, /^\/commerce\/(taxonomy|catalog)\/v\d/, /^\/commerce\/identity\/v\d/, /^\/commerce\/media\/v1/];
+const ALLOWED = [/^\/buy\/browse\/v1\/item_summary\/search$/,   // offres en cours (fiche d'annonce de l'appli), lecture seule
+  /^\/sell\/(inventory|account|fulfillment|metadata)\/v\d/, /^\/commerce\/(taxonomy|catalog)\/v\d/, /^\/commerce\/identity\/v\d/, /^\/commerce\/media\/v1/];
 const APIZ = /^\/commerce\/identity\//;
 const APIM = /^\/commerce\/media\//;   // hébergement des photos chez eBay (EPS), domaine apim
 const ORIGINS = ["https://skanr-tcg.github.io", "http://localhost:8766", "http://localhost:8777", "http://127.0.0.1:8766"];
@@ -176,7 +177,7 @@ async function api(req: Request) {
   if (!uid) return json(req, { error: "Non connecté au site." }, 401);
   const { method = "GET", path = "", query = null, body = undefined, lang = "fr-FR", marketplace = "EBAY_FR" } = await req.json().catch(() => ({}));
   const m = String(method).toUpperCase();
-  if (!["GET", "POST", "PUT", "DELETE"].includes(m) || !ALLOWED.some((re) => re.test(path)) || /\.\.|\/\/|[?#]/.test(path))
+  if (!["GET", "POST", "PUT", "DELETE"].includes(m) || !ALLOWED.some((re) => re.test(path)) || /\.\.|\/\/|[?#]/.test(path) || (/^\/buy\//.test(path) && m !== "GET"))
     return json(req, { error: `Appel refusé : ${m} ${path}` }, 400);
   const tok = await accessToken(uid);
   if (!tok) return json(req, { error: "Compte eBay non relié.", reconnect: true }, 401);
