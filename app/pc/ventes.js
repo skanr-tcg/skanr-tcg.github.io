@@ -5,7 +5,7 @@
    les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
-import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette } from "./releve.js";
+import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette, lines as relLines, fetchSuivis, suivis, suivisErreurs, syncSuivis, donnerSuivis } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
 import { ebayStatus, sellerReady } from "./ebay.js";
 import { publishItem, withdrawItem, blockers, priceOf, basePrice, listingUrl, ebaySales } from "./ebaysell.js";
@@ -175,7 +175,7 @@ function bilanTab() {
 const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
 function shipTab() {
   const head = (extra) => `<div class="bar2"><span class="faint" style="font-size:13px">${extra}</span><span class="spacer"></span>
-    <button class="btn ghost sm" data-rel="read">Relire</button><button class="btn primary sm" data-rel="now" title="Ouvre la page des ventes payées sur Cardmarket : l'extension BetterCardMarket y relève tes commandes (10 à 15 s), puis reviens ici"${relBusy ? " disabled" : ""}>${relBusy ? "Relève en cours…" : "Relever maintenant"}</button></div>`;
+    ${SUIVIS_A_FAIRE ? `<button class="btn sm" data-suivis title="Ouvre Cardmarket : l'extension saisit chaque numéro de suivi scanné sur le téléphone dans sa commande (sans la marquer envoyée)">Saisir ${SUIVIS_A_FAIRE} suivi${SUIVIS_A_FAIRE > 1 ? "s" : ""} sur Cardmarket</button>` : ""}<button class="btn ghost sm" data-rel="read">Relire</button><button class="btn primary sm" data-rel="now" title="Ouvre la page des ventes payées sur Cardmarket : l'extension BetterCardMarket y relève tes commandes (10 à 15 s), puis reviens ici"${relBusy ? " disabled" : ""}>${relBusy ? "Relève en cours…" : "Relever maintenant"}</button></div>`;
   if (!relLoaded) return head("Lecture de la dernière relève…");
   const rel = REL_CACHE, err = releveError();
   if (!rel) return head("") + `<div class="issuebar"><i>!</i><div><b>Relève indisponible</b><small>${esc(err)}</small></div></div>`;
@@ -248,14 +248,19 @@ const ORDER_HEAD = `<div class="pick cols-head ohead" aria-hidden="true"><span><
 const ETQ = "pc-etq-faites", etqFaites = () => { try { return JSON.parse(localStorage.getItem(ETQ) || "{}"); } catch { return {}; } };
 function orderSide(ls, open, cardOf) {
   const id = ls[0].orderId, c = adresses()[id], faite = etqFaites()[id];
-  const mode = c?.methode ? `<span class="shipm${c.suivi ? " tracked" : ""}">${esc(c.methode)}${c.suivi ? " · suivi" : ""}</span>` : "";
+  const s = suivis()[id], err = suivisErreurs()[id];
+  const trk = s ? `<span class="shipt${s.sent_at ? " ok" : err ? " err" : ""}" title="${esc(s.sent_at ? "Saisi sur Cardmarket" : err ? "Non saisi : " + err : "En attente : l'extension le saisira sur Cardmarket")}">${esc(s.tracking)} · ${s.sent_at ? "sur Cardmarket ✓" : err ? "⚠ non saisi" : "en attente"}</span>` : "";
+  const mode = (c?.methode || trk) ? `<span class="shipmc">${c?.methode ? `<span class="shipm${c.suivi ? " tracked" : ""}">${esc(c.methode)}${c.suivi ? " · suivi" : ""}</span>` : ""}${trk}</span>` : "";
   const adr = c?.adresse?.length ? `<span class="shipa">${c.adresse.map((x) => `<span>${esc(x)}</span>`).join("")}</span>` : `<span class="shipa faint">relance une relève</span>`;
   const etq = !c?.adresse?.length ? "<span></span>" : `<button class="btn ghost sm etq${faite ? " faite" : ""}" type="button" data-etq="${esc(id)}" title="Imprimer l'étiquette (imprimante de l'ordinateur, via l'extension)">${faite ? "✓ Étiquette" : "🖨 Étiquette"}</button>`;
   const minis = open ? "<span></span>" : `<span class="gminis">${ls.slice(0, 5).map((l) => `<span class="gmini">${imgTag(cardOf(l), "")}</span>`).join("")}${ls.length > 5 ? `<em>+${ls.length - 5}</em>` : ""}</span>`;
   return `${adr}${mode || "<span></span>"}${etq}${minis}`;
 }
+let SUIVIS_A_FAIRE = 0;
 async function loadShip(force) {
-  [REL_CACHE] = await Promise.all([fetchReleve(force), fetchAdresses()]); relLoaded = true;
+  [REL_CACHE] = await Promise.all([fetchReleve(force), fetchAdresses(), fetchSuivis().catch(() => ({}))]); relLoaded = true;
+  // suivis : ceux saisis par l'extension sont notés, les autres lui sont donnés (commandes encore payées)
+  syncSuivis(new Set(relLines(REL_CACHE || {}).map((l) => l.orderId))).then((n) => { SUIVIS_A_FAIRE = n; if (!$("view-ventes").hidden && tab === "ship") $("vBody").innerHTML = shipTab(); }).catch(() => {});
   DOUBT = REL_CACHE?.at ? analyse(REL_CACHE).doubt : [];
   if (!$("view-ventes").hidden && tab === "ship") $("vBody").innerHTML = shipTab();
 }
@@ -330,6 +335,15 @@ export function mountVentes() {
     const sv = e.target.closest("[data-sv]"); if (sv) { shipView = sv.dataset.sv; localStorage.setItem("pc-ship-view", shipView); renderVentes(); return; }
     if (e.target.closest("[data-unpick]")) { ask("Tout décocher ?", { ok: "Décocher" }).then((y) => { if (y) { savePicked(new Set()); renderVentes(); } }); return; }
 
+    if (e.target.closest("[data-suivis]")) {
+      // la page s'ouvre tout de suite (sinon le navigateur la bloque) ; la liste est redonnée à l'extension pendant ce temps
+      const w = window.open(PAID_URL + "#skanr-suivis", "_blank");
+      if (w) w.opener = null;
+      donnerSuivis().then((ok) => toast(!ok ? "Extension SkanR introuvable : recharge-la dans le navigateur, puis réessaie"
+        : !w ? "Le navigateur a bloqué l'ouverture de Cardmarket : autorise les fenêtres pour ce site"
+        : "Cardmarket s'ouvre : l'extension y saisit les numéros de suivi ; reviens ensuite ici et clique « Relire »"));
+      return;
+    }
     const rl = e.target.closest("[data-rel]");
     if (rl?.dataset.rel === "now") { relBusy = true; renderVentes();
       askExtension(REL_CACHE).then(async (r) => {

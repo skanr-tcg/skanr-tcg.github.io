@@ -35,6 +35,48 @@ export async function fetchAdresses() {
   return ADR;
 }
 export const adresses = () => ADR || {};
+/* Numéros de suivi scannés sur le téléphone (table suivis du compte) : affichés ici et donnés à l'extension, qui les
+   saisit sur leur commande Cardmarket (champ « Numéro de suivi » + « Fournir numéro de suivi », jamais « marquer comme
+   envoyée ») ; ceux qu'elle a saisis sont notés sent_at (le téléphone affiche alors ✓). */
+let SUIVIS = {}, SUIVIS_ERR = {};
+export const suivis = () => SUIVIS;
+export const suivisErreurs = () => SUIVIS_ERR;
+export async function fetchSuivis() {
+  if (!S.user) { SUIVIS = {}; return SUIVIS; }
+  const { data, error } = await sb.from("suivis").select("order_id,tracking,carrier,sent_at");
+  if (!error) SUIVIS = Object.fromEntries((data || []).map((r) => [r.order_id, r]));
+  return SUIVIS;
+}
+const extMsg = (m) => new Promise((res) => {
+  if (!presId || !window.chrome?.runtime?.sendMessage) return res(null);
+  try { chrome.runtime.sendMessage(presId, m, (x) => res(chrome.runtime.lastError ? null : x)); } catch { res(null); }
+});
+/** Note les suivis saisis par l'extension, puis lui donne ceux qui restent à saisir (commandes encore payées). Renvoie leur nombre. */
+let A_FAIRE = [];
+export async function syncSuivis(payees) {
+  if (!S.user) return 0;
+  if (!presId) await present();   // l'extension n'est cherchée que toutes les 30 s : on ne l'attend pas
+  if (!presId) { A_FAIRE = Object.values(SUIVIS).filter((s) => !s.sent_at && payees.has(s.order_id)).map((s) => ({ id: s.order_id, num: s.tracking })); return A_FAIRE.length; }
+  const etat = await extMsg({ type: "suivis-etat" }) || {};
+  const faits = Object.keys(etat.faits || {}).filter((id) => SUIVIS[id] && !SUIVIS[id].sent_at);
+  const notes = [];
+  for (const id of faits) {
+    const at = new Date(etat.faits[id]).toISOString();
+    const { error } = await sb.from("suivis").update({ sent_at: at }).eq("user_id", S.user.id).eq("order_id", id);
+    if (!error) { SUIVIS[id].sent_at = at; notes.push(id); }
+  }
+  if (notes.length) await extMsg({ type: "suivis-acquittes", ids: notes });
+  SUIVIS_ERR = etat.erreurs || {};
+  A_FAIRE = Object.values(SUIVIS).filter((s) => !s.sent_at && payees.has(s.order_id)).map((s) => ({ id: s.order_id, num: s.tracking }));
+  await extMsg({ type: "suivis-a-saisir", liste: A_FAIRE });
+  return A_FAIRE.length;
+}
+/** Bouton « Saisir les suivis » : redonne la liste à l'extension (au moment où Cardmarket s'ouvre). false si l'extension ne répond pas. */
+export async function donnerSuivis() {
+  if (!presId) await present();
+  if (!presId) return false;
+  return !!(await extMsg({ type: "suivis-a-saisir", liste: A_FAIRE }))?.ok;
+}
 /** Étiquette d'une commande, imprimée par l'extension (adresse qu'elle a relevée, rouleau déjà choisi) via le programme local. */
 export function askEtiquette(id) {
   if (!presId || !window.chrome?.runtime?.sendMessage) return Promise.resolve({ ok: false, message: "extension SkanR introuvable" });
@@ -47,10 +89,16 @@ export function askEtiquette(id) {
    téléphone la lit. Envoyée seulement quand elle a changé (date de la relève ou erreur) : quelques Ko. */
 async function pushReleve(rel) {
   if (!S.user || !rel) return;
-  const sig = `${S.user.id}|${rel.at || 0}|${rel.erreur_at || 0}`, KEY = "pc-releve-pushed";
+  // le programme local date la relève en texte (ISO) : la colonne « at » du compte est en millisecondes
+  const ms = (x) => (typeof x === "number" ? x : Date.parse(x || "") || 0);
+  // mode d'envoi de chaque commande (relevé par l'extension) : SEULEMENT le nom du mode et « suivi » ou non, jamais
+  // l'adresse ni le nom de l'acheteur — pour que le téléphone sache quelles commandes ont un suivi
+  const adr = await fetchAdresses() || {}, modes = {};
+  for (const [id, c] of Object.entries(adr)) modes[id] = { methode: String(c.methode || "").slice(0, 80), suivi: !!c.suivi };
+  const sig = `${S.user.id}|${rel.at || 0}|${rel.erreur_at || 0}|${Object.keys(modes).length}`, KEY = "pc-releve-pushed";
   if (localStorage.getItem(KEY) === sig) return;
   try {
-    const { error } = await sb.from("releves").upsert({ user_id: S.user.id, at: rel.at || 0, data: rel, updated_at: new Date().toISOString() });
+    const { error } = await sb.from("releves").upsert({ user_id: S.user.id, at: ms(rel.at), data: { ...rel, modes }, updated_at: new Date().toISOString() });
     if (error) throw error;
     localStorage.setItem(KEY, sig);
   } catch (e) { console.warn("relève non copiée sur le compte (table releves créée ?)", e); }

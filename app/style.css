@@ -1036,3 +1036,7 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .ord-lines{display:flex;flex-direction:column;gap:6px;padding:8px}
 .ord-lines .ord-it{background:var(--bg)}
 .ord-box .ord-ohead .btn{flex:none}
+/* Commandes : mode d'envoi sous le total ; « Pas de suivi » à la place du bouton pour les envois non suivis */
+.ord-otxt .ord-mode{color:var(--muted);font-weight:650}
+.ord-otxt .ord-mode.suivi{color:var(--ok,#4fd18b)}
+.ord-nontrack{flex:none;font-size:11.5px;color:var(--muted);font-weight:600}

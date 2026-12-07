@@ -837,3 +837,9 @@ tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
 .pager button::before{content:"";position:absolute;inset:0 2px;z-index:-1;transform:skewX(-12deg);border-radius:4px;background:var(--surface-2)}
 .pager button.on{color:var(--cyan-ink)}
 .pager button.on::before{background:var(--o)}
+
+/* suivi d'une commande (scanné sur le téléphone) : sous le mode d'envoi */
+.picks .binder.ord .shipmc{display:flex;flex-direction:column;gap:3px;min-width:0}
+.picks .binder .shipt{font:700 12px Consolas,monospace;font-style:normal;text-transform:none;letter-spacing:0;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picks .binder .shipt.ok{color:var(--ok)}
+.picks .binder .shipt.err{color:#ff8fa3}

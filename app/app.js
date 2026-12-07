@@ -3881,12 +3881,17 @@ const ordBinder = (c) => (String(c || "").match(/^([A-Za-zÀ-ÿ]+\d*)/) || [])[1
 /** En-tête d'une commande (vue « Par commande ») : toucher pour déplier ; son numéro de suivi, ou le bouton pour le scanner. */
 function ordHead(l, { open = false, n = 0, amt = 0, got = 0 } = {}) {
   const s = ORD.suivis[l.orderId], pos = esc(String(l.pos || ""));
+  // mode d'envoi (relevé sur Cardmarket par l'extension, envoyé sans l'adresse) : « Ajouter le suivi » seulement si l'envoi
+  // est suivi ; mode pas encore connu : le bouton reste, au cas où
+  const m = ORD.rel?.modes?.[l.orderId], nonSuivi = m && !m.suivi;
   const right = s ? `<button class="ord-track${s.sent_at ? " sent" : ""}" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}" title="${s.sent_at ? "Saisi sur Cardmarket" : "En attente : l'extension le saisira sur Cardmarket"} · toucher pour le changer"><svg class="ico sm"><use href="#i-box"/></svg>${esc(s.tracking)}<small>${esc(CARRIER_NAME[s.carrier] || "")}${s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
+    : nonSuivi ? `<span class="ord-nontrack">Pas de suivi</span>`
     : `<button class="btn small ord-addtrack" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}"><svg class="ico sm"><use href="#i-scan"/></svg> Ajouter le suivi</button>`;
   return `<div class="ord-ohead" data-otog="${esc(l.orderId)}" role="button" tabindex="0" aria-expanded="${open}"><svg class="ico sm ord-chev"><use href="#i-chev"/></svg>
-    <span class="ord-otxt"><b class="ord-group">Commande ${pos}</b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${got ? ` · ${got === n ? "prête ✓" : `${got}/${n} prélevée${got > 1 ? "s" : ""}`}` : ""}</small></span>${right}</div>`;
+    <span class="ord-otxt"><b class="ord-group">Commande ${pos}</b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${got ? ` · ${got === n ? "prête ✓" : `${got}/${n} prélevée${got > 1 ? "s" : ""}`}` : ""}</small>${m ? `<small class="ord-mode${m.suivi ? " suivi" : ""}">${esc(m.methode || "Envoi")} · ${m.suivi ? "suivi" : "non suivi"}</small>` : ""}</span>${right}</div>`;
 }
 function ordAgo(t) {
+  t = typeof t === "number" ? t : Date.parse(t || "") || 0;   // la relève est datée en texte (ISO) par le programme local
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 }
@@ -3907,7 +3912,7 @@ function renderOrders() {
   if ([...pk].some((k) => !keys.has(k))) { for (const k of [...pk]) if (!keys.has(k)) pk.delete(k); store.set(ORD_PICK, [...pk]); }
   const rel = ORD.rel, arts = L.reduce((s, l) => s + l.qty, 0), tot = L.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
   const done = L.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0);
-  const blocked = rel.erreur && (rel.erreur_at || 0) > (rel.at || 0) ? `<div class="ord-warn"><b>Dernière relève arrêtée</b><span>${esc(rel.erreur)}</span></div>` : "";
+  const blocked = rel.erreur && Date.parse(rel.erreur_at || "") > Date.parse(rel.at || "") ? `<div class="ord-warn"><b>Dernière relève arrêtée</b><span>${esc(rel.erreur)}</span></div>` : "";
   const byLoc = (x, y) => (!ordBinder(x.comment)) - (!ordBinder(y.comment)) || ordNat.compare(x.comment || "", y.comment || "");
   const list = [...L].sort(ORD.view === "order" ? (x, y) => x.pos - y.pos || byLoc(x, y) : byLoc);
   const group = (l) => ORD.view === "order" ? `Commande ${l.pos || ""}` : ordBinder(l.comment) ? `Classeur ${ordBinder(l.comment)}` : "Sans emplacement";
