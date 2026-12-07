@@ -3591,7 +3591,7 @@ $("view-home").addEventListener("click", (e) => {
 function renderHome() {
   const md = user?.user_metadata || {};
   const name = (md.full_name || md.name || md.custom_claims?.global_name || "").split(" ")[0] || (user?.email ? user.email.split("@")[0] : "");
-  $("homeHello").textContent = user ? `Bonjour ${name}` : "Mode sans compte";
+  $("homeHello").textContent = user ? `Bonjour ${name}` : "Tes cartes restent sur ce téléphone";
   const { n } = sessionStats(current);
   $("homeScanSub").textContent = n ? `Continuer « ${current.name} » · ${n} carte${n > 1 ? "s" : ""}` : `Session « ${current.name} »`;
   $("homeListSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;

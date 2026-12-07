@@ -1,12 +1,12 @@
 /* Card Scanner — a dark camera tool: binder navy, card-frame gold. */
 :root{
   --bg:#0b0e15; --surface:#141925; --surface-2:#1b2130; --line:#262d3e; --line-2:#323a4e;
-  --ink:#eef1f7; --muted:#8d96ab; --faint:#5d667b;
+  --ink:#eef1f7; --muted:#8d96ab; --faint:#7889a8;
   --gold:#e2b04a; --gold-ink:#1a1405; --gold-soft:rgba(226,176,74,.14);
   --ok:#4fd18b; --ok-soft:rgba(79,209,139,.14); --warn:#f2a541; --warn-soft:rgba(242,165,65,.14); --bad:#f2766b; --bad-soft:rgba(242,118,107,.13);
   --r-lg:20px; --r-md:14px; --r-sm:10px;
-  --f-body:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",system-ui,sans-serif;
-  --f-display:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --f-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
+  --f-display:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
   --f-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --tabs-h:62px;
   color-scheme:dark;
@@ -74,9 +74,9 @@ input::placeholder{color:var(--faint)}
 @keyframes fly{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}55%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-20%,150%) scale(.35)}}
 /* pépite */
 .fly.gem{background:linear-gradient(135deg,#fbe7a6,var(--gold) 45%,#b77f1c);color:var(--gold-ink);padding:14px 20px;gap:4px;animation:flygem 2.4s cubic-bezier(.3,.7,.2,1) forwards;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 14px 40px rgba(226,176,74,.45)}
-.gem-title{display:inline-flex;align-items:center;gap:6px;font:800 19px var(--f-display);letter-spacing:.01em}
+.gem-title{display:inline-flex;align-items:center;gap:6px;font:800 20px var(--f-display);letter-spacing:.01em}
 .gem-title .ico{width:20px;height:20px}
-.gem-price{font:800 17px var(--f-mono)}
+.gem-price{font:800 18px var(--f-mono)}
 @keyframes flygem{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(2deg)}22%{transform:translate(-50%,-50%) scale(1) rotate(0)}78%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-20%,150%) scale(.35)}}
 .burst{position:absolute;left:50%;top:45%;width:20px;height:20px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,231,160,.95),rgba(226,176,74,.5) 40%,transparent 70%);animation:burst 1.4s ease-out forwards}
 @keyframes burst{0%{opacity:1;width:20px;height:20px}100%{opacity:0;width:620px;height:620px}}
@@ -140,7 +140,7 @@ input::placeholder{color:var(--faint)}
 .scan-hint .hint-ico{width:36px;height:36px;border-radius:10px;background:rgba(242,165,65,.18);color:var(--warn);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .scan-hint div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .scan-hint strong{color:var(--warn);font-size:15px}
-.scan-hint span{font-size:13.5px;color:var(--ink);line-height:1.4}
+.scan-hint span{font-size:14px;color:var(--ink);line-height:1.4}
 
 /* last card */
 .last{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
@@ -151,7 +151,7 @@ input::placeholder{color:var(--faint)}
 .eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .name{font-weight:650;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
 .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-.meta .code{font-family:var(--f-mono);color:var(--gold);font-size:12.5px}
+.meta .code{font-family:var(--f-mono);color:var(--gold);font-size:13px}
 .price{font:700 16px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
 .price.range{font-size:13px;color:var(--muted)}
 .price.own{color:var(--gold);display:inline-flex;align-items:center;gap:3px}
@@ -173,17 +173,17 @@ input::placeholder{color:var(--faint)}
 /* card thumbnail with its rarity badge in the corner */
 .thumb{position:relative;flex:none;width:44px;height:64px;border-radius:5px;background:linear-gradient(160deg,var(--surface-2),#10141d);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.thumb .rar{position:absolute;right:-7px;bottom:-6px;min-width:0;height:20px;padding:0 5px;font-size:9.5px;border-radius:6px;box-shadow:0 0 0 2px var(--surface)}
+.thumb .rar{position:absolute;right:-7px;bottom:-6px;min-width:0;height:20px;padding:0 5px;font-size:10px;border-radius:6px;box-shadow:0 0 0 2px var(--surface)}
 .thumb:not(:has(img)) .rar{position:static;height:28px;font-size:11px;box-shadow:none}
 /* "Éd ?": print chosen by default by the artwork scanner, to check (top right; the photo badge is top left) */
 .thumb .rar.ed-q,.thumb:not(:has(img)) .rar.ed-q{position:absolute;right:-7px;top:-6px;bottom:auto;height:18px;padding:0 4px;font-size:9px;box-shadow:0 0 0 2px var(--surface)}
 .thumb.lg{width:62px;height:90px;border-radius:6px}
-.thumb.lg .rar{height:22px;font-size:10.5px}
+.thumb.lg .rar{height:22px;font-size:11px}
 /* sealed products: expansion logo (or One Piece set code) + product type badge */
 .thumb.sealed-th{background:radial-gradient(circle at 50% 40%,#2a3347,#121722)}
 .thumb.sealed-th img.logo{inset:4px 2px 12px;width:calc(100% - 4px);height:calc(100% - 16px);object-fit:contain;box-shadow:none;border-radius:0}
 .thumb.sealed-th .set-code{font:700 10px/1.1 var(--f-mono);color:var(--gold);text-align:center;padding:0 2px;margin-bottom:10px}
-.thumb.sealed-th:not(:has(img)) .rar{position:absolute;height:20px;font-size:9.5px;box-shadow:0 0 0 2px var(--surface)}
+.thumb.sealed-th:not(:has(img)) .rar{position:absolute;height:20px;font-size:10px;box-shadow:0 0 0 2px var(--surface)}
 .rar.r-sealed{color:#dfe8ff;background:linear-gradient(135deg,#3b5bdb,#2b3f99);border-color:transparent;letter-spacing:.02em}
 
 /* rarity badge */
@@ -229,7 +229,7 @@ input::placeholder{color:var(--faint)}
 .title-input:focus{border-color:var(--line);background:var(--surface)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.stat-v{font:750 19px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-v{font:750 20px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat-l{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .stat.warn.has{border-color:rgba(242,165,65,.45);background:var(--warn-soft)}
 .stat.warn.has .stat-v{color:var(--warn)}
@@ -427,13 +427,13 @@ body.bulk-on main{padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom
 .tile{width:100%;display:flex;align-items:center;gap:14px;text-align:left;justify-content:flex-start;padding:18px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line);min-height:84px;font-weight:400}
 .tile-ico{width:48px;height:48px;border-radius:14px;background:var(--surface-2);display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--gold)}
 .tile-txt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.tile-txt strong{font-size:17px;font-weight:700}
+.tile-txt strong{font-size:18px;font-weight:700}
 .tile-txt span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .chev{color:currentColor;opacity:.7}
 .tile-scan{min-height:132px;background:radial-gradient(120% 140% at 0% 0%,#f0c565,var(--gold) 45%,#b9862a);border-color:transparent;color:var(--gold-ink)}
 .tile-scan .tile-ico{width:60px;height:60px;border-radius:18px;background:rgba(26,20,5,.14);color:var(--gold-ink)}
 .tile-scan .tile-ico .ico{width:30px;height:30px}
-.tile-scan .tile-txt strong{font-size:21px}
+.tile-scan .tile-txt strong{font-size:22px}
 .tile-scan .tile-txt span{color:rgba(26,20,5,.72);font-weight:600}
 .discord-tile{background:linear-gradient(135deg,#6873f5,#5865F2 55%,#4752c4);border-color:transparent;color:#fff;text-decoration:none}
 .discord-tile .tile-ico{background:rgba(255,255,255,.16);color:#fff}
@@ -453,7 +453,7 @@ body.bulk-on main{padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom
 .tab .ico{width:24px;height:24px}
 .tab.on{color:var(--gold)}
 .tab:active{transform:none}
-.badge{position:absolute;top:7px;left:calc(50% + 8px);font:700 10.5px var(--f-mono);background:var(--gold);color:var(--gold-ink);border-radius:999px;padding:2px 6px;min-width:18px;text-align:center}
+.badge{position:absolute;top:7px;left:calc(50% + 8px);font:700 11px var(--f-mono);background:var(--gold);color:var(--gold-ink);border-radius:999px;padding:2px 6px;min-width:18px;text-align:center}
 .badge.zero{display:none}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:30;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 @keyframes fade{from{opacity:0}}
@@ -461,13 +461,13 @@ body.bulk-on main{padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom
 @keyframes rise{from{transform:translateY(40px);opacity:.4}}
 .grabber{width:40px;height:5px;border-radius:3px;background:var(--line-2);align-self:center}
 .sheet-card header{display:flex;justify-content:space-between;align-items:center}
-.sheet-card h2{margin:0;font:750 21px var(--f-display)}
+.sheet-card h2{margin:0;font:750 22px var(--f-display)}
 .slist{overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .srow{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:4px}
 .srow.on{border-color:var(--gold);background:linear-gradient(90deg,var(--gold-soft),var(--surface) 60%)}
 .sopen{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:transparent;border:0;text-align:left;padding:10px;font-weight:400}
 .sopen .name{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
-.sopen .meta{font-size:12.5px}
+.sopen .meta{font-size:13px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabs-h) + 14px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-size:14px;font-weight:600;max-width:calc(100% - 32px);z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:enter .25s ease-out}
 
 @media (prefers-reduced-motion:reduce){
@@ -612,7 +612,7 @@ textarea.title-input{display:block;width:100%;resize:none;overflow:hidden;color:
 /* diagnostic mode: shown over the camera, so it is visible while scanning */
 #view-scan .debug{position:absolute;left:8px;right:8px;bottom:98px;z-index:5;max-height:46%;overflow:auto;background:rgba(4,6,16,.86);border:1px solid rgba(120,170,255,.35);border-radius:12px;padding:8px;gap:4px;pointer-events:auto}
 #view-scan .debug canvas{max-height:72px;width:auto;max-width:100%;align-self:flex-start}
-#view-scan .debug pre{font-size:10.5px;line-height:1.35;color:#dfe8ff}
+#view-scan .debug pre{font-size:11px;line-height:1.35;color:#dfe8ff}
 #view-scan .debug .muted{font-size:10px}
 
 /* ----- page "Liste" : 3 grands boutons (Sessions / Ma Collection / Historique) ----- */
@@ -626,7 +626,7 @@ textarea.title-input{display:block;width:100%;resize:none;overflow:hidden;color:
 .hub-tile .tile-txt span{font-size:14px}
 .hub-tile:active{transform:scale(.98)}
 .list-back{display:flex;align-items:center;gap:10px}
-.list-back-title{font:700 17px var(--f-body)}
+.list-back-title{font:700 18px var(--f-body)}
 .back-chev{transform:rotate(180deg)}
 
 /* ===== Scanner plein écran : la caméra remplit l'écran, les boutons flottent en transparence ===== */
@@ -662,12 +662,12 @@ body:has(#view-scan:not([hidden])) .toast{bottom:auto;top:calc(var(--safe-t) + 1
 #view-scan #pick .pick-card{max-width:none;padding:10px 12px 12px;gap:8px;border-radius:18px;background:rgba(11,14,31,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #view-scan #pick .pick-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #view-scan #pick .pick-title{font-size:15px}
-#view-scan #pick .pick-later{min-height:36px;padding:0 4px;font-size:13.5px}
+#view-scan #pick .pick-later{min-height:36px;padding:0 4px;font-size:14px}
 #view-scan #pick .pick-list{flex-direction:row;gap:8px;overflow-x:auto;scrollbar-width:none}
 #view-scan #pick .pick-opt{flex:1 0 96px;max-width:140px;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:8px 6px;min-height:0;text-align:center}
 #view-scan #pick .pick-img{width:58px;height:84px}
-#view-scan #pick .pick-rar{flex:none;font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#view-scan #pick .pick-price{font-size:12.5px}
+#view-scan #pick .pick-rar{flex:none;font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view-scan #pick .pick-price{font-size:13px}
 #view-scan .scan-bottom{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;padding:0 12px calc(var(--safe-b) + 12px);pointer-events:none}
 #view-scan .scan-bottom > *{pointer-events:auto}
 #view-scan .controls{position:static;gap:34px;margin-bottom:2px}

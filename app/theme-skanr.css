@@ -7,7 +7,7 @@
   unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{
   --bg:#060a12; --surface:#0e1522; --surface-2:#152033; --line:#1d2a40; --line-2:#2e3f5c;
-  --ink:#eef3fa; --muted:#8a9ab5; --faint:#5d6e8c;
+  --ink:#eef3fa; --muted:#8a9ab5; --faint:#7889a8;
   --cyan:#2fd3ff; --orange:#ff5b3a; --price:#ff7a57; --steel:#1a2740;
   --gold:#2fd3ff; --gold-ink:#03141c; --gold-soft:rgba(47,211,255,.14);
   --r-lg:8px; --r-md:6px; --r-sm:4px;

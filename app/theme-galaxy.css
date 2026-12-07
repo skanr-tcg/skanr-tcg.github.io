@@ -6,7 +6,7 @@
   --cyan:#3fd4ff; --blue:#3b6bff; --violet:#8a5cff; --pink:#ff4f8b; --orange:#ff7b3d;
   --neon:linear-gradient(100deg,var(--cyan),var(--violet) 50%,var(--orange));
   --gold:#5fd8ff; --gold-ink:#04101a; --gold-soft:rgba(63,212,255,.14);
-  --f-display:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --f-display:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
 }
 /* deep space: two nebulas (cool left, warm right) + a faint field of stars */
 html{background:var(--bg)} body{background:transparent}
