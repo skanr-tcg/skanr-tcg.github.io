@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — Photos : les photos de cartes envoyées depuis l'appli (Mes photos › « Envoyer au site »).
    Fiches : table card_photos ; images : stockage privé « card-photos » (supabase/schema-photos.sql), lues par liens signés
    valables une heure. Chaque photo est reliée à sa carte de la collection (item_id = identifiant de la ligne de scan). */
-import { $, esc, eur, toast, sb, S, ST, GAMES, locName } from "./store.js";
+import { $, esc, eur, toast, sb, S, ST, GAMES, locName, ask } from "./store.js";
 
 const BUCKET = "card-photos", TTL = 3600, MAX = 200;   // 200 photos par compte (aussi imposé par Supabase)
 let PH = [], loaded = false, q = "", fg = "all", idx = -1, VL = [];   // VL : photos parcourues par la visionneuse
@@ -122,7 +122,7 @@ async function viewerAct(a) {
   if (a === "prev" || a === "next") { const n = list.length; return openViewer(list[(idx + (a === "next" ? 1 : n - 1)) % n].id); }
   if (a === "dl") { downloadPhoto(p).catch((er) => toast("Téléchargement impossible : " + esc(er.message))); return; }
   if (a === "del") {
-    if (!confirm("Supprimer cette photo du site ? Elle reste dans l'appli sur ton téléphone (tu pourras la renvoyer).")) return;
+    if (!(await ask("Supprimer cette photo du site ? Elle reste dans l'appli sur ton téléphone (tu pourras la renvoyer).", { ok: "Supprimer", danger: true }))) return;
     const { error: e1 } = await sb.storage.from(BUCKET).remove([p.path, p.thumb_path]);
     if (e1) { toast("Non supprimée : " + esc(e1.message)); return; }
     const { error: e2 } = await sb.from("card_photos").delete().eq("id", p.id);

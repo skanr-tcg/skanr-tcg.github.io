@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — compte eBay relié au site.
    Tout passe par la fonction Supabase « ebay » (supabase/functions/ebay) : elle garde le Cert ID et les jetons eBay,
    le navigateur ne les voit jamais. ebayApi("GET", "/sell/inventory/v1/inventory_item", { query: { limit: 10 } }). */
-import { sb, $, esc, toast } from "./store.js";
+import { sb, $, esc, toast, ask } from "./store.js";
 import { sellerState, saveLocation, createPolicies, loadCfg, saveCfg, SHIP, priceCfg, setPriceCfg } from "./ebaysell.js";
 
 async function call(route, body, method = "POST") {
@@ -84,7 +84,7 @@ export function mountEbay() {
     if (b.id === "ebOn") { b.disabled = true;
       try { const { url } = await call("login", { returnTo: location.href }); location.href = url; }
       catch (er) { toast("eBay : " + esc(er.message)); b.disabled = false; } }
-    if (b.id === "ebOff") { if (!confirm("Délier le compte eBay ? Les annonces déjà sur eBay ne sont pas touchées.")) return;
+    if (b.id === "ebOff") { if (!(await ask("Délier le compte eBay ? Les annonces déjà sur eBay ne sont pas touchées.", { ok: "Délier", danger: true }))) return;
       try { await call("disconnect", {}); SELLER = null; await renderEbay(true); toast("Compte eBay délié"); } catch (er) { toast("eBay : " + esc(er.message)); } }
   });
   /* retour d'eBay : #reglages?ebay=ok|refus|expire|erreur */

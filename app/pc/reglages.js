@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — Réglages : emplacements (boîtes, classeurs, racks) et étiquettes de rangement.
    Les emplacements sont dans la table locations (supabase/schema-site.sql) ; le « commentaire » d'un classeur
    est son préfixe Cardmarket (CM12 → pages CM12-01, CM12-02…), le même que lit la vue Classeur de la collection. */
-import { $, esc, toast, S, saveLocation, changed } from "./store.js";
+import { $, esc, toast, S, saveLocation, changed, ask } from "./store.js";
 import { binderPage, nat } from "./binders.js";
 import { mountEbay, renderEbay } from "./ebay.js";
 
@@ -93,7 +93,7 @@ export function mountReglages() {
     save(l, { [f]: v }); });
   L.addEventListener("click", async (e) => { const b = e.target.closest("[data-a]"), l = b && locOf(b); if (!l) return;
     if (b.dataset.a === "lbl") openLbl(l);
-    if (b.dataset.a === "del") { if (!confirm(`Supprimer l'emplacement « ${l.name} » ? Les cartes ne sont pas touchées.`)) return; await save(l, { deleted: true }, `« ${esc(l.name)} » supprimé`); } });
+    if (b.dataset.a === "del") { if (!(await ask(`Supprimer l'emplacement « ${l.name} » ? Les cartes ne sont pas touchées.`, { ok: "Supprimer", danger: true }))) return; await save(l, { deleted: true }, `« ${esc(l.name)} » supprimé`); } });
   let drag = null;
   L.addEventListener("dragstart", (e) => { drag = e.target.closest(".loc2")?.dataset.id; });
   L.addEventListener("dragover", (e) => e.preventDefault());

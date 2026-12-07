@@ -3,7 +3,7 @@
    et le bilan (chiffre, cartes vendues, marge quand le prix d'achat est connu, par plateforme, par mois).
    eBay (ebaysell.js) : « Synchroniser eBay » publie, met à jour ou retire les annonces selon la collection ;
    les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
-import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES } from "./store.js";
+import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
 import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
@@ -294,7 +294,7 @@ export function mountVentes() {
   const body = $("vBody");
   body.addEventListener("click", (e) => {
     const sv = e.target.closest("[data-sv]"); if (sv) { shipView = sv.dataset.sv; localStorage.setItem("pc-ship-view", shipView); renderVentes(); return; }
-    if (e.target.closest("[data-unpick]")) { if (confirm("Tout décocher ?")) { savePicked(new Set()); renderVentes(); } return; }
+    if (e.target.closest("[data-unpick]")) { ask("Tout décocher ?", { ok: "Décocher" }).then((y) => { if (y) { savePicked(new Set()); renderVentes(); } }); return; }
 
     const rl = e.target.closest("[data-rel]");
     if (rl?.dataset.rel === "now") { relBusy = true; renderVentes();
@@ -324,10 +324,11 @@ export function mountVentes() {
         .catch((er) => { pub.disabled = false; pub.textContent = "Publier sur eBay"; toast("eBay : " + esc(er.message), 7000); });
       return; }
     const del = e.target.closest("[data-ebdel]");
-    if (del) { const it = S.items.find((x) => x.id === tr.dataset.id); if (!it || !confirm(`Retirer « ${it.name} » d'eBay ? L'annonce est terminée ; la carte repasse en « À vendre ».`)) return;
+    if (del) { const it = S.items.find((x) => x.id === tr.dataset.id); if (!it) return;
+      ask(`Retirer « ${it.name} » d'eBay ? L'annonce est terminée ; la carte repasse en « À vendre ».`, { ok: "Retirer d'eBay", danger: true }).then((y) => { if (!y) return;
       del.disabled = true; del.textContent = "Retrait…";
       withdrawItem(it).then(() => { const { ebay, ...extra } = it.extra || {}; patch(it, { status: "avendre", extra }); changed(); toast(`« ${esc(it.name)} » retirée d'eBay`); })
-        .catch((er) => { del.disabled = false; del.textContent = "Retirer d'eBay"; toast("eBay : " + esc(er.message), 6000); });
+        .catch((er) => { del.disabled = false; del.textContent = "Retirer d'eBay"; toast("eBay : " + esc(er.message), 6000); }); });
       return; }
     if (e.target.closest("[data-open]")) { location.hash = "#collection"; setTimeout(() => document.dispatchEvent(new CustomEvent("pc-open", { detail: tr.dataset.id })), 50); }
   });

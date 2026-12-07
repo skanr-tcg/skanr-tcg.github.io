@@ -3,7 +3,7 @@
                      par numéro ou par version (rareté), avec le coût des manquantes à la cote du jour.
    Deck : un .ydk (codes des cartes) ou une liste collée (« 3 Ash Blossom & Joyous Spring ») : ce que tu as déjà,
           ce qui manque, et combien ça coûte (version la moins chère). */
-import { $, esc, eur, toast, uid, S, sb, imgTag, GAMES, rarIcon } from "./store.js";
+import { $, esc, eur, toast, uid, S, sb, imgTag, GAMES, rarIcon, ask } from "./store.js";
 import { dataFor, loadGame, cmPrice, cardImage } from "../core/games.js";
 import { nat } from "./binders.js";
 import { openShare, absImg } from "./partage.js";
@@ -171,7 +171,7 @@ export function mountListes() {
       try { await saveList(l); LISTS.push(l); cur = l.id; creating = null; renderListes(); toast(`Deck « ${esc(name)} » créé`); } catch (er) { toast("Non enregistré : " + esc(er.message)); }
       return;
     }
-    if (e.target.closest("[data-ldel]")) { const l = LISTS.find((x) => x.id === cur); if (!l || !confirm(`Supprimer la liste « ${l.name} » ?`)) return;
+    if (e.target.closest("[data-ldel]")) { const l = LISTS.find((x) => x.id === cur); if (!l || !(await ask(`Supprimer la liste « ${l.name} » ?`, { ok: "Supprimer", danger: true }))) return;
       l.deleted = true; try { await saveList(l); LISTS = LISTS.filter((x) => x.id !== l.id); cur = null; renderListes(); toast("Liste supprimée"); } catch (er) { toast("Non supprimée : " + esc(er.message)); } }
   });
 }

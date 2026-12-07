@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — liens de partage en lecture seule (table shares, supabase/schema-shares.sql).
    Un partage est une copie figée des cartes (nom, code, rareté, quantité, état, langue, image, prix si choisi) :
    rien d'autre du compte. La page publique partage.html le lit par son identifiant (long et aléatoire). */
-import { $, esc, eur, toast, sb, S, cote, cardOf, img, imgHd } from "./store.js";
+import { $, esc, eur, toast, sb, S, cote, cardOf, img, imgHd, ask } from "./store.js";
 import { GAMES, LANG_SHORT, cardImageAlt } from "../core/games.js";
 
 const SITE = "https://skanr-tcg.github.io/";
@@ -69,7 +69,7 @@ export async function renderShares() {
 export function mountShares() {
   $("rgShares")?.addEventListener("click", async (e) => {
     const cp = e.target.closest("[data-shcopy]"); if (cp) { navigator.clipboard.writeText(cp.dataset.shcopy).then(() => toast("Lien copié")); return; }
-    const d = e.target.closest("[data-shdel]"); if (!d || !confirm("Supprimer ce lien ? Ceux qui l'ont ne pourront plus l'ouvrir.")) return;
+    const d = e.target.closest("[data-shdel]"); if (!d || !(await ask("Supprimer ce lien ? Ceux qui l'ont ne pourront plus l'ouvrir.", { ok: "Supprimer", danger: true }))) return;
     const { error } = await sb.from("shares").delete().eq("id", d.dataset.shdel);
     if (error) toast("Non supprimé : " + esc(error.message)); else { toast("Lien supprimé"); renderShares(); }
   });

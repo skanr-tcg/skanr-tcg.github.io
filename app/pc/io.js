@@ -6,7 +6,7 @@ import { openCsvCards } from "./csvcards.js";
 import { planSync, applySync, lastSync, undoSync } from "./stocksync.js";
 import { showIssue } from "./collection.js";
 import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, DEFAULT_RULE } from "../core/csv.js";
-import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll } from "./store.js";
+import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll, ask } from "./store.js";
 import { visible, selection } from "./collection.js";
 
 let sub = "export", scope = "", imp = null, intent = "";   // intent : "stock" (mettre à jour le stock Cardmarket) ou "" (importer dans la collection)
@@ -232,11 +232,11 @@ export function mountIO() {
     if (e.target.id === "imCancel") { imp = null; renderImport(); }
     const st = e.target.closest("[data-stock]"); if (st) { useStock(st.dataset.stock); return; }
     if (e.target.id === "imGo") doImport();
-    if (e.target.id === "syncUndo") { if (!confirm("Annuler la dernière mise à jour du stock : remettre les quantités, prix et statuts d'avant, et retirer les cartes ajoutées ?")) return;
+    if (e.target.id === "syncUndo") { if (!(await ask("Annuler la dernière mise à jour du stock : remettre les quantités, prix et statuts d'avant, et retirer les cartes ajoutées ?", { ok: "Annuler la mise à jour", cancel: "Garder", danger: true }))) return;
       const n = await undoSync(); renderImport(); toast(`Mise à jour annulée : ${n} carte(s) remise(s) comme avant`); }
     const u = e.target.closest("[data-undo]");
     if (u) { const ids = S.items.filter((i) => i.source === u.dataset.undo).map((i) => i.id);
-      if (!confirm(`Annuler cet import : retirer ${ids.length} ligne(s) de la collection ?`)) return;
+      if (!(await ask(`Annuler cet import : retirer ${ids.length} ligne(s) de la collection ?`, { ok: "Annuler l'import", cancel: "Garder", danger: true }))) return;
       await softDelete(ids); await loadAll(); toast(`Import annulé : ${ids.length} ligne(s) retirée(s)`); }
   });
   body.addEventListener("dragover", (e) => { if (e.target.closest("#drop")) { e.preventDefault(); $("drop").classList.add("over"); } });

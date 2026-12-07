@@ -5,7 +5,7 @@ import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
 import { openShare, rowOf } from "./partage.js";
-import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb } from "./store.js";
+import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb, ask } from "./store.js";
 
 const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
 const sel = new Set(); let drawerId = null;
@@ -296,9 +296,9 @@ async function bulk(act, v) {
   if (act === "cond") { patchMany(cs, { condition: v === "-" ? null : v }); toast(`État appliqué à ${cs.length} ligne(s)`); }
   if (act === "lang") { patchMany(cs, { lang: v }); toast(`Langue appliquée à ${cs.length} ligne(s)`); }
   if (act === "loc") { patchMany(cs, { location_id: v === "-" ? null : v }); toast(`Emplacement appliqué à ${cs.length} ligne(s)`); }
-  if (act === "comment") { const c = prompt("Commentaire Cardmarket pour les lignes sélectionnées (vide = effacer) :", cs[0].comment || ""); if (c === null) return; patchMany(cs, { comment: c.trim() }); toast("Commentaire appliqué"); }
+  if (act === "comment") { const c = await ask("Commentaire Cardmarket pour les lignes sélectionnées (vide = effacer) :", { input: cs[0].comment || "", ok: "Enregistrer" }); if (c === null) return; patchMany(cs, { comment: c.trim() }); toast("Commentaire appliqué"); }
   if (act === "delete") {
-    if (!confirm(`Retirer ${cs.length} ligne(s) de la collection ? (annulable tout de suite)`)) return;
+    if (!(await ask(`Retirer ${cs.length} ligne(s) de la collection ? (annulable tout de suite)`, { ok: "Retirer", danger: true }))) return;
     const ids = cs.map((i) => i.id); await softDelete(ids); S.items = S.items.filter((i) => !sel.has(i.id)); sel.clear();
     toast(`${ids.length} ligne(s) retirée(s) · <button class="lnk" id="undoDel">Annuler</button>`);
     $("undoDel")?.addEventListener("click", async () => { await softDelete(ids, false); await loadAll(); toast("Retour annulé ✓"); });

@@ -15,6 +15,20 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&am
 export const eur = (v) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let tt; export const toast = (h, ms) => { const t = $("toast"); t.innerHTML = h; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), ms || (/<a |<button/.test(h) ? 8000 : 2800)); };   // plus long quand il y a un lien
+/* fenêtre de confirmation au style du site (remplace confirm / prompt du navigateur).
+   ask(texte) → true / false ; ask(texte, { input: "valeur" }) → le texte saisi, ou null si annulé. */
+export const ask = (msg, { ok = "Confirmer", cancel = "Annuler", danger = false, input = null } = {}) => new Promise((resolve) => {
+  let m = $("mAsk"); if (!m) { m = document.createElement("div"); m.className = "modal"; m.id = "mAsk"; document.body.append(m); }
+  m.innerHTML = `<div class="mbox askbox" role="dialog" aria-modal="true"><p class="askmsg">${esc(msg)}</p>${input !== null ? `<input class="in2" id="askIn" value="${esc(input)}" style="width:100%;margin:0 0 14px">` : ""}
+    <div class="mfoot"><button class="btn ghost sm" data-ask="0">${esc(cancel)}</button><button class="btn ${danger ? "danger" : "primary"} sm" data-ask="1">${esc(ok)}</button></div></div>`;
+  const prev = document.activeElement, field = $("askIn");
+  const done = (yes) => { m.classList.remove("show"); m.onclick = null; document.removeEventListener("keydown", key, true); prev?.focus?.();
+    resolve(input !== null ? (yes ? field.value : null) : yes); };
+  const key = (e) => { if (e.key === "Escape") { e.preventDefault(); done(false); } else if (e.key === "Enter") { e.preventDefault(); done(true); } };
+  m.onclick = (e) => { if (e.target === m) return done(false); const b = e.target.closest("[data-ask]"); if (b) done(b.dataset.ask === "1"); };
+  document.addEventListener("keydown", key, true);
+  m.classList.add("show"); (field || m.querySelector('[data-ask="1"]')).focus(); field?.select();
+});
 export const ST = { collection: "Collection", avendre: "À vendre", cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", vendu: "Vendue" };
 export const SALE = ["cm", "ebay", "vinted"];
 export const COND_N = { MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor" };

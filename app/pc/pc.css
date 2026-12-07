@@ -488,6 +488,8 @@ tr:nth-child(even) .st{transform:rotate(1.2deg)}
 .avatar{background:linear-gradient(135deg,var(--o),var(--o-deep));color:var(--cyan-ink)}
 .btn.export{--bb:var(--o-deep);color:#fff}
 .btn.primary{--bb:var(--o);color:var(--cyan-ink)}
+.btn.danger{--bb:#d9343b;color:#fff}
+.askbox{width:460px}.askbox .askmsg{color:var(--ink);font-size:14px;line-height:1.5;margin:0 0 16px}
 .pin,.quick input,.cote .big,.trend{color:var(--ink)}
 .cote .big{color:var(--o)}
 .tile .pr strong{background:var(--o);color:var(--cyan-ink)}
