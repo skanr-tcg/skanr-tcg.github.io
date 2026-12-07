@@ -71,6 +71,8 @@ export async function syncSuivis(payees) {
   await extMsg({ type: "suivis-a-saisir", liste: A_FAIRE });
   return A_FAIRE.length;
 }
+/** État de la veille de l'extension (dernier passage, session Cardmarket tombée après combien de temps d'inactivité). */
+export async function veilleEtat() { if (!presId) await present(); return presId ? await extMsg({ type: "veille-etat" }) : null; }
 /** Bouton « Saisir les suivis » : redonne la liste à l'extension (au moment où Cardmarket s'ouvre). false si l'extension ne répond pas. */
 export async function donnerSuivis() {
   if (!presId) await present();

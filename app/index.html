@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=108">
+<link rel="stylesheet" href="style.css?v=109">
 <link rel="stylesheet" href="theme-skanr.css?v=11">
 </head>
 <body>
@@ -569,6 +569,15 @@
   </div>
 </div>
 
+<!-- Suivi d'une commande (page Commandes) : changer ou supprimer le numéro -->
+<div class="sheet" id="trackSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-labelledby="trackSheetTitle">
+    <div class="grabber" aria-hidden="true"></div>
+    <header><h2 id="trackSheetTitle">Suivi</h2><button class="btn small icon-only" type="button" id="trackSheetClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <div id="trackSheetBody"></div>
+  </div>
+</div>
+
 <div class="sheet" id="offlineSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="offlineTitle">
     <div class="grabber" aria-hidden="true"></div>
@@ -619,6 +628,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=141"></script>
+<script type="module" src="app.js?v=143"></script>
 </body>
 </html>

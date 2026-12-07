@@ -5,7 +5,7 @@
    les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
-import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette, lines as relLines, fetchSuivis, suivis, suivisErreurs, syncSuivis, donnerSuivis } from "./releve.js";
+import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette, lines as relLines, fetchSuivis, suivis, suivisErreurs, syncSuivis, donnerSuivis, veilleEtat } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
 import { ebayStatus, sellerReady } from "./ebay.js";
 import { publishItem, withdrawItem, blockers, priceOf, basePrice, listingUrl, ebaySales } from "./ebaysell.js";
@@ -183,7 +183,7 @@ function shipTab() {
   const blocked = rel.erreur && (!rel.at || rel.erreur_at > rel.at) ? `<div class="issuebar"><i>!</i><div><b>Dernière relève automatique arrêtée : ${esc(rel.erreur)}</b><small>${new Date(rel.erreur_at).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ouvre Cardmarket une fois dans Brave (et connecte-toi si besoin), puis « Relever maintenant ». Les relèves automatiques reprennent seules dans 6 h au plus.</small></div></div>` : "";
   const a = analyse(rel), orders = [...a.orders.values()], arts = orders.flat().reduce((s, l) => s + l.qty, 0), tot = orders.flat().reduce((s, l) => s + (l.price || 0) * l.qty, 0);
   const st = (l) => a.done.includes(l) ? '<span class="okt">✓ vendue notée</span>' : a.none.includes(l) ? '<span class="faint">pas dans la collection</span>' : '<span class="dup">à vérifier</span>';
-  return head(`Dernière relève : <b>${ago(rel.at)}</b> (${new Date(rel.at).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`)
+  return head(`Dernière relève : <b>${ago(rel.at)}</b> (${new Date(rel.at).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })})${veilleTxt()}`)
     + blocked + `<div class="kpis kp3"><div><small>Commandes à expédier</small><b>${orders.length}</b></div><div><small>Articles</small><b>${arts}</b></div><div><small>Montant</small><b>${eur(tot)}</b></div></div>`
     + (a.doubt.length ? `<div class="box"><h3>À vérifier <small>${a.doubt.length} ligne${a.doubt.length > 1 ? "s" : ""} : plusieurs exemplaires possibles, ou langue / état différents</small></h3>${a.doubt.map(([l, c], k) => `<div class="dline"><b>${esc(l.name)}</b> <span class="faint">${esc(l.set)} · ${esc(l.cond || "")} · ${esc(LANG_SHORT[l.lang] || l.lang)} · ×${l.qty} · ${eur(l.price)}${l.comment ? " · " + esc(l.comment) : ""}</span>
         <span class="dch">${c.slice(0, 4).map(({ i }) => `<button class="btn ghost sm" data-pick="${k}" data-item="${esc(i.id)}" title="${esc(ST[i.status])} · ${esc(i.comment || "sans commentaire")}">${esc(i.condition || "?")} ${esc(LANG_SHORT[i.lang] || i.lang)} ×${i.qty}${i.comment ? " · " + esc(i.comment) : ""}</button>`).join("")}</span></div>`).join("")}</div>` : "")
@@ -256,14 +256,38 @@ function orderSide(ls, open, cardOf) {
   const minis = open ? "<span></span>" : `<span class="gminis">${ls.slice(0, 5).map((l) => `<span class="gmini">${imgTag(cardOf(l), "")}</span>`).join("")}${ls.length > 5 ? `<em>+${ls.length - 5}</em>` : ""}</span>`;
   return `${adr}${mode || "<span></span>"}${etq}${minis}`;
 }
-let SUIVIS_A_FAIRE = 0;
-async function loadShip(force) {
+let SUIVIS_A_FAIRE = 0, VEILLE = null;
+/* veille de l'extension, en une ligne : dernier passage ; si la session Cardmarket est tombée, après combien de temps */
+function veilleTxt() {
+  const v = VEILLE; if (!v) return "";
+  const hm = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const ch = v.journal?.chutes || [], der = ch[ch.length - 1];
+  const pause = v.pause && v.pause > Date.now() ? ` · en pause jusqu'à ${hm(v.pause)}${v.erreur ? ` (${esc(v.erreur)})` : ""}` : "";
+  return ` · Veille : ${v.at ? `dernier passage ${hm(v.at)}` : "pas encore passée"}${v.journal?.ok ? ` (${v.journal.ok} passage${v.journal.ok > 1 ? "s" : ""} réussi${v.journal.ok > 1 ? "s" : ""})` : ""}${der ? ` · session tombée ${ch.length} fois, la dernière après ${der.inactifMin} min sans activité` : ""}${pause}`;
+}
+/* signature de ce qu'affiche « Commandes à expédier » : la page n'est redessinée par la relecture que si elle change */
+const shipSig = () => JSON.stringify([VEILLE?.at, VEILLE?.pause, REL_CACHE?.at, REL_CACHE?.erreur_at, Object.entries(adresses()).map(([k, c]) => k + c.methode).join(), Object.values(suivis()).map((s) => s.order_id + s.tracking + s.sent_at).join(), SUIVIS_A_FAIRE, suivisErreurs()]);
+const shipShown = () => !$("view-ventes").hidden && tab === "ship";
+async function loadShip(force, quiet = false) {
+  const before = quiet ? shipSig() : null;
+  const redraw = () => { if (shipShown() && (!quiet || shipSig() !== before) && !document.activeElement?.closest?.("#vBody input:not([type=checkbox]), #vBody select, #vBody textarea")) $("vBody").innerHTML = shipTab(); };
   [REL_CACHE] = await Promise.all([fetchReleve(force), fetchAdresses(), fetchSuivis().catch(() => ({}))]); relLoaded = true;
   // suivis : ceux saisis par l'extension sont notés, les autres lui sont donnés (commandes encore payées)
-  syncSuivis(new Set(relLines(REL_CACHE || {}).map((l) => l.orderId))).then((n) => { SUIVIS_A_FAIRE = n; if (!$("view-ventes").hidden && tab === "ship") $("vBody").innerHTML = shipTab(); }).catch(() => {});
+  await syncSuivis(new Set(relLines(REL_CACHE || {}).map((l) => l.orderId))).then((n) => { SUIVIS_A_FAIRE = n; }).catch(() => {});
+  VEILLE = await veilleEtat().catch(() => null);
   DOUBT = REL_CACHE?.at ? analyse(REL_CACHE).doubt : [];
-  if (!$("view-ventes").hidden && tab === "ship") $("vBody").innerHTML = shipTab();
+  redraw();
+  shipPoll();
 }
+/* Relecture régulière (comme la page Sessions) : toutes les 30 s tant que « Commandes à expédier » est ouverte et visible —
+   relève, adresses et suivis (un suivi validé sur le téléphone apparaît seul, puis passe à ✓ une fois saisi) */
+let shipT = null;
+function shipPoll() {
+  clearTimeout(shipT);
+  if (!shipShown() || document.hidden) return;   // reprend à la prochaine ouverture de la page ou quand l'onglet revient
+  shipT = setTimeout(() => { if (shipShown() && !document.hidden && !relBusy) loadShip(false, true); else shipPoll(); }, 30000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && shipShown()) loadShip(false, true); });
 
 export function renderVentes() {
   if (!S.user || $("view-ventes").hidden) return;
@@ -271,6 +295,7 @@ export function renderVentes() {
   if (tab === "bilan" && !BIL) loadBilan();
   $("vBody").innerHTML = tab === "ship" ? shipTab() : tab === "sale" ? saleTab() : bilanTab();
   if (tab === "ship" && !relLoaded) loadShip();
+  else if (tab === "ship") shipPoll();   // revenu sur l'onglet : la relecture régulière reprend
 }
 /** à l'ouverture de la page : relit la relève et note seul ce qui est sûr */
 export async function openVentes() {

@@ -54,6 +54,34 @@ let loadingP = null;
 /** vrai pendant un chargement (les lignes affichées peuvent encore être celles de la copie locale) */
 export const isLoading = () => !!loadingP;
 /** full : tout relire (bouton ↻) ; sinon copie locale + changements depuis la dernière lecture. */
+/* Relecture régulière de la collection (comme la page Sessions) : toutes les 45 s tant que l'onglet est visible, seulement
+   les lignes modifiées depuis la dernière lecture (le téléphone a pu changer une carte). La page n'est redessinée que si
+   quelque chose a vraiment changé, et jamais pendant que tu tapes dans un champ. */
+let pollT = null;
+const POLL = 45000;
+async function pollItems() {
+  clearTimeout(pollT); pollT = setTimeout(pollItems, POLL);
+  if (document.hidden || !S.user || loadingP || !S.items.length) return;
+  const at = CI.newest(S.items); if (!at) return;
+  try {
+    const before = new Map(S.items.map((i) => [i.id, i.updated_at]));
+    const next = await CI.loadItems(sb, S.items, at);
+    if (loadingP) return;   // un chargement complet est parti entre-temps : il fait foi
+    const moved = next.length !== before.size || next.some((i) => before.get(i.id) !== i.updated_at);
+    if (!moved) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // rien n'est perdu : relu au prochain tour
+    S.items = next;
+    await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
+    kv("readwrite", "items:" + S.user.id, { items: S.items, at: CI.newest(S.items) || at });
+    setSync(`Synchronisé · ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`);
+    changed();
+  } catch { /* réseau : on réessaie au prochain tour */ }
+}
+export function startCollectionPoll() {
+  clearTimeout(pollT); pollT = setTimeout(pollItems, POLL);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollItems(); });   // onglet revenu : tout de suite
+}
 export function loadAll({ full = false } = {}) { return loadingP || (loadingP = doLoad(full).finally(() => { loadingP = null; })); }
 async function doLoad(full) {
   setSync("Chargement…"); $("loadbar").hidden = false;

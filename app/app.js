@@ -3884,7 +3884,7 @@ function ordHead(l, { open = false, n = 0, amt = 0, got = 0 } = {}) {
   // mode d'envoi (relevé sur Cardmarket par l'extension, envoyé sans l'adresse) : « Ajouter le suivi » seulement si l'envoi
   // est suivi ; mode pas encore connu : le bouton reste, au cas où
   const m = ORD.rel?.modes?.[l.orderId], nonSuivi = m && !m.suivi;
-  const right = s ? `<button class="ord-track${s.sent_at ? " sent" : ""}" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}" title="${s.sent_at ? "Saisi sur Cardmarket" : "En attente : l'extension le saisira sur Cardmarket"} · toucher pour le changer"><svg class="ico sm"><use href="#i-box"/></svg>${esc(s.tracking)}<small>${esc(CARRIER_NAME[s.carrier] || "")}${s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
+  const right = s ? `<button class="btn small ord-trackbtn${s.sent_at ? " sent" : ""}" type="button" data-trackinfo="${esc(l.orderId)}" data-pos="${pos}" title="Changer ou supprimer le numéro de suivi"><span>${esc(s.tracking)}</span><small>${esc(CARRIER_NAME[s.carrier] || "")}${s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
     : nonSuivi ? `<span class="ord-nontrack">Pas de suivi</span>`
     : `<button class="btn small ord-addtrack" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}"><svg class="ico sm"><use href="#i-scan"/></svg> Ajouter le suivi</button>`;
   return `<div class="ord-ohead" data-otog="${esc(l.orderId)}" role="button" tabindex="0" aria-expanded="${open}"><svg class="ico sm ord-chev"><use href="#i-chev"/></svg>
@@ -3951,6 +3951,7 @@ $("ordersBody").addEventListener("change", (e) => {
 $("ordersBody").addEventListener("click", (e) => {
   const v = e.target.closest("[data-ov]"); if (v) { ORD.view = v.dataset.ov; store.set("cs-ord-view", ORD.view); renderOrders(); return; }
   const t = e.target.closest("[data-track]"); if (t) { openTrack(t.dataset.track, t.dataset.pos); return; }
+  const ti = e.target.closest("[data-trackinfo]"); if (ti) { openTrackSheet(ti.dataset.trackinfo, ti.dataset.pos); return; }
   const o = e.target.closest("[data-otog]"); if (o) { const id = o.dataset.otog; ORD.open.has(id) ? ORD.open.delete(id) : ORD.open.add(id); renderOrders(); return; }
   const a = e.target.closest("[data-ord]")?.dataset.ord;
   if (a === "auth") showView("auth");
@@ -3980,6 +3981,18 @@ function trackFind(line, mr = false) {
   if (mr) for (const m of t.matchAll(/(?<![0-9])\d{8}(?![0-9])/g)) out.push({ num: m[0], carrier: "mondialrelay", sure: false });
   return out;
 }
+/** Morceaux de texte d'une même ligne (même hauteur, côte à côte) réunis en une seule boîte. */
+function trackLines(boxes) {
+  const lines = [];
+  for (const b of [...boxes].filter((b) => b.h > 6).sort((a, b) => a.x - b.x)) {
+    const cy = b.y + b.h / 2;
+    const l = lines.find((l) => Math.abs(l.y + l.h / 2 - cy) < Math.min(l.h, b.h) * 0.35 && Math.abs(l.h - b.h) < Math.max(l.h, b.h) * 0.45 && b.x - (l.x + l.w) < Math.max(l.h, b.h) * 2.5);
+    if (!l) { lines.push({ ...b }); continue; }
+    const x1 = Math.max(l.x + l.w, b.x + b.w), y0 = Math.min(l.y, b.y), y1 = Math.max(l.y + l.h, b.y + b.h);
+    l.w = x1 - l.x; l.y = y0; l.h = y1 - y0;
+  }
+  return lines;
+}
 /** Rectangle du viseur, en pixels de la vidéo (affichée en plein écran, object-fit: cover). */
 function trackRect(v) {
   const g = $("trackGuide").getBoundingClientRect(), r = v.getBoundingClientRect();
@@ -4003,9 +4016,9 @@ async function openTrack(orderId, pos) {
   if ("BarcodeDetector" in window) {
     try { const f = await BarcodeDetector.getSupportedFormats(); const want = ["code_128", "data_matrix", "qr_code"].filter((x) => f.includes(x)); if (want.length) TRACK.det = new BarcodeDetector({ formats: want }); } catch {}
   }
-  $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette";
+  $("trackInfo").textContent = "Chargement du lecteur…";
   const tok = ++TRACK.loop;
-  getEngine().then(() => trackTick(tok)).catch((e) => { console.warn(e); $("trackInfo").textContent = "Lecteur indisponible : saisis le numéro à la main"; });
+  getEngine().then(() => { if (tok === TRACK.loop) $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette"; TRACK.how = visualScanner?.engine === "gpu" && visualScanner.ocr ? "moteur GPU" : "moteur CPU"; trackTick(tok); }).catch((e) => { console.warn(e); $("trackInfo").textContent = "Lecteur indisponible : saisis le numéro à la main"; });
 }
 async function trackTick(tok) {
   if (tok !== TRACK.loop || $("trackCam").hidden || !$("trackRes").hidden) return;
@@ -4016,17 +4029,22 @@ async function trackTick(tok) {
       if (TRACK.det) for (const c of await TRACK.det.detect(v)) found.push(...trackFind(c.rawValue, true).map((x) => ({ ...x, sure: true })));
       if (!found.length) {
         const r = trackRect(v), c = grab(v, r.x, r.y, r.w, r.h, 1280);
-        const boxes = (await detectText(c, 960)).filter((b) => b.w > b.h * 2.5).sort((a, b) => b.h - a.h).slice(0, 8);
+        const raw = await detectText(c, 960);
+        // un numéro imprimé par groupes (« 6A 123 456 789 01 ») sort en plusieurs morceaux : ils sont lus ensemble
+        const boxes = trackLines(raw).filter((b) => b.w > b.h * 2.5).sort((a, b) => b.h - a.h).slice(0, 12);
         const texts = []; for (const b of boxes) { if (tok !== TRACK.loop) return; texts.push(await recognize(c, b)); }
         const mr = texts.some((s) => /MONDIAL|RELAY/i.test(s));
         for (const s of texts) found.push(...trackFind(s, mr));
+        // ce que le lecteur voit, affiché sous le titre : aide à viser (et à comprendre une étiquette qui ne passe pas)
+        const seen = texts.map((s) => s.replace(/\s+/g, "")).filter((s) => /\d{4}/.test(s)).sort((a, b) => b.length - a.length)[0];
+        if (!found.length) $("trackInfo").textContent = raw.length ? `Lu : ${seen || "pas de numéro"} · ${TRACK.how}` : `Aucun texte vu · ${TRACK.how}`;
       }
       const best = found.find((f) => f.sure) || found[0];
       if (best && tok === TRACK.loop) {
         if (best.sure || best.num === TRACK.last) { trackShow(best); return; }
         TRACK.last = best.num; $("trackInfo").textContent = "Numéro trouvé, garde l'étiquette immobile…";
       }
-    } catch (e) { console.warn(e); }
+    } catch (e) { console.warn(e); if (tok === TRACK.loop) $("trackInfo").textContent = `Erreur du lecteur : ${String(e?.message || e).slice(0, 60)}`; }
   }
   setTimeout(() => trackTick(tok), 150);
 }
@@ -4063,6 +4081,36 @@ async function saveTrack() {
     closeTrack(); renderOrders(); toast(`Suivi ajouté : ${num}`);
   } catch (e) { console.warn(e); toast("Suivi non enregistré (réseau ?)"); }
 }
+/* Feuille d'un suivi déjà enregistré : le changer (nouveau scan) ou le supprimer du compte. Supprimer ici ne l'enlève pas de
+   Cardmarket s'il y a déjà été saisi : à retirer à la main sur la commande. */
+let trackSheetId = null, trackDelArmed = 0;
+function openTrackSheet(id, pos) {
+  const s = ORD.suivis[id]; if (!s) return;
+  trackSheetId = id; trackDelArmed = 0;
+  $("trackSheetTitle").textContent = `Suivi · commande ${pos || id}`;
+  $("trackSheetBody").innerHTML = `<div class="ts-num">${esc(s.tracking)}</div>
+    <p class="muted small">${esc(CARRIER_NAME[s.carrier] || "Transporteur inconnu")} · ${s.sent_at ? "saisi sur Cardmarket ✓" : "en attente : l'extension le saisira sur Cardmarket"}</p>
+    ${s.sent_at ? `<p class="ts-warn small">Déjà saisi sur Cardmarket : le supprimer ici ne l'enlève pas de la commande Cardmarket.</p>` : ""}
+    <div class="ts-acts"><button class="btn" type="button" data-ts="change"><svg class="ico sm"><use href="#i-scan"/></svg> Changer</button><button class="btn danger" type="button" data-ts="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span>Supprimer</span></button></div>`;
+  $("trackSheet").hidden = false;
+}
+const closeTrackSheet = () => { $("trackSheet").hidden = true; trackSheetId = null; };
+$("trackSheetClose").addEventListener("click", closeTrackSheet);
+$("trackSheet").addEventListener("click", async (e) => {
+  if (e.target === $("trackSheet")) { closeTrackSheet(); return; }
+  const a = e.target.closest("[data-ts]")?.dataset.ts, id = trackSheetId; if (!a || !id) return;
+  if (a === "change") { const pos = ($("trackSheetTitle").textContent.match(/commande (.+)$/) || [])[1]; closeTrackSheet(); openTrack(id, pos); return; }
+  if (a === "del") {
+    const b = e.target.closest("[data-ts]");
+    if (Date.now() - trackDelArmed > 4000) { trackDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => { if (b.isConnected) b.querySelector("span").textContent = "Supprimer"; }, 4000); return; }
+    if (!user || !sb) { toast("Connecte-toi pour supprimer le suivi"); return; }
+    try {
+      const { error } = await sb.from("suivis").delete().eq("user_id", user.id).eq("order_id", id);
+      if (error) throw error;
+      delete ORD.suivis[id]; closeTrackSheet(); renderOrders(); toast("Suivi supprimé");
+    } catch (er) { console.warn(er); toast("Suivi non supprimé (réseau ?)"); }
+  }
+});
 $("trackClose").addEventListener("click", closeTrack);
 $("trackManual").addEventListener("click", () => trackShow(null));
 $("trackAgain").addEventListener("click", () => { $("trackRes").hidden = true; TRACK.last = ""; $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette"; const tok = ++TRACK.loop; trackTick(tok); });
@@ -4987,7 +5035,7 @@ if (!sb) route();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 window.__cs = { // debug helpers
   demoOrders(rel, suivis = {}) { ORD.rel = rel; ORD.err = ""; ORD.loaded = Date.now(); ORD.suivis = suivis; renderOrders(); },
-  trackFind, s10ok,   // aperçu : commandes d'exemple
+  trackFind, s10ok, openTrack,   // aperçu : commandes d'exemple
   binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, matchMagicLines, mgArtKeys, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, commit, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },
   async testStream(s) { stream = s; video.srcObject = s; await video.play(); await getEngine(); scanning = wantScan = true; reads = []; changed = true; loop(); },
 };
