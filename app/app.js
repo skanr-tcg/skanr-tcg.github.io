@@ -3860,6 +3860,11 @@ $("installX").addEventListener("click", () => { store.set("cs-install-tip", "hid
    jamais pendant un scan. Les cartes prélevées sont cochées sur ce téléphone. */
 const ORD = { rel: null, err: "", loading: false, loaded: 0, view: store.get("cs-ord-view", "loc"), suivis: {}, open: new Set() };
 const ORD_PICK = "cs-picked";
+/* Suivis scannés gardés sur ce téléphone (« à confirmer ») : ils ne partent sur le compte, et donc vers le site et
+   Cardmarket, qu'avec le bouton « Confirmer les suivis » en haut de la liste des commandes. */
+const ORD_DRAFT = "cs-track-drafts";
+const trackDrafts = () => store.get(ORD_DRAFT, {}) || {};
+const trackOf = (id) => trackDrafts()[id] || ORD.suivis[id];
 const ordPicked = () => new Set(store.get(ORD_PICK, []));
 async function loadOrders() {
   if (!user || !sb) { ORD.err = "compte"; ORD.rel = null; renderOrders(); return; }
@@ -3891,11 +3896,11 @@ const ordNat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 const ordBinder = (c) => (String(c || "").match(/^([A-Za-zÀ-ÿ]+\d*)/) || [])[1] || "";
 /** En-tête d'une commande (vue « Par commande ») : toucher pour déplier ; son numéro de suivi, ou le bouton pour le scanner. */
 function ordHead(l, { open = false, n = 0, amt = 0, got = 0 } = {}) {
-  const s = ORD.suivis[l.orderId], pos = esc(String(l.pos || ""));
+  const s = trackOf(l.orderId), pos = esc(String(l.pos || ""));
   // mode d'envoi (relevé sur Cardmarket par l'extension, envoyé sans l'adresse) : « Ajouter le suivi » seulement si l'envoi
   // est suivi ; mode pas encore connu : le bouton reste, au cas où
   const m = ORD.rel?.modes?.[l.orderId], nonSuivi = m && !m.suivi;
-  const right = s ? `<button class="btn small ord-trackbtn${s.sent_at ? " sent" : ""}" type="button" data-trackinfo="${esc(l.orderId)}" data-pos="${pos}" title="Changer ou supprimer le numéro de suivi"><span>${esc(s.tracking)}</span><small>${esc(CARRIER_NAME[s.carrier] || "")}${s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
+  const right = s ? `<button class="btn small ord-trackbtn${s.draft ? " draft" : s.sent_at ? " sent" : ""}" type="button" data-trackinfo="${esc(l.orderId)}" data-pos="${pos}" title="Changer ou supprimer le numéro de suivi"><span>${esc(s.tracking)}</span><small>${esc(CARRIER_NAME[s.carrier] || "")}${s.draft ? " · à confirmer" : s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
     : nonSuivi ? `<span class="ord-nontrack">Pas de suivi</span>`
     : `<button class="btn small ord-addtrack" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}"><svg class="ico sm"><use href="#i-scan"/></svg> Ajouter le suivi</button>`;
   return `<div class="ord-ohead" data-otog="${esc(l.orderId)}" role="button" tabindex="0" aria-expanded="${open}"><svg class="ico sm ord-chev"><use href="#i-chev"/></svg>
@@ -3946,13 +3951,17 @@ function renderOrders() {
     let last = "";
     rows = list.map((l) => { const g = group(l), head = g === last ? "" : `<h3 class="ord-group">${esc(g)}</h3>`; last = g; return head + row(l); }).join("");
   }
-  const nTrack = [...orders.keys()].filter((id) => ORD.suivis[id]).length;
+  const nTrack = [...orders.keys()].filter((id) => trackOf(id)).length;
+  // suivis à confirmer : ceux des commandes parties depuis sont oubliés
+  const dr = trackDrafts(); if (Object.keys(dr).some((id) => !orders.has(id))) { for (const id of Object.keys(dr)) if (!orders.has(id)) delete dr[id]; store.set(ORD_DRAFT, dr); }
+  const nDraft = Object.keys(dr).length;
+  const confirm = nDraft ? `<div class="ord-confirm"><span><b>${nDraft}</b> suivi${nDraft > 1 ? "s" : ""} à confirmer</span><button class="btn primary small" type="button" data-ord="confirm">Confirmer ${nDraft > 1 ? "les suivis" : "le suivi"}</button></div>` : "";
   box.innerHTML = `<p class="muted small ord-when">Relève ${esc(ordAgo(rel.at))}${ORD.loading ? " · lecture…" : ""}</p>${blocked}
     <div class="ord-kpis"><div><b>${orders.size}</b><small>Commande${orders.size > 1 ? "s" : ""}</small></div><div><b>${arts}</b><small>Article${arts > 1 ? "s" : ""}</small></div><div><b>${esc(eur(tot))}</b><small>Montant</small></div></div>
     ${L.length ? `<div class="segmented ord-view" role="tablist"><button class="seg${ORD.view === "loc" ? " on" : ""}" type="button" data-ov="loc">Par emplacement</button><button class="seg${ORD.view === "order" ? " on" : ""}" type="button" data-ov="order">Par commande</button></div>
     <p class="muted small ord-tracks">Suivis : <b>${nTrack}</b> / ${orders.size}${ORD.view === "order" ? "" : " · ajoute-les dans « Par commande »"}</p>
     <div class="ord-prog"><span><b>${done}</b> / ${arts} carte${arts > 1 ? "s" : ""} prélevée${done > 1 ? "s" : ""}</span><i><i style="width:${arts ? (done / arts) * 100 : 0}%"></i></i>${done ? `<button class="link-btn" type="button" data-ord="reset">Tout décocher</button>` : ""}</div>
-    <div class="ord-list">${rows}</div>` : `<div class="empty ord-empty"><p>Aucune commande payée en attente</p><p class="muted small">Tout est expédié.</p></div>`}`;
+    ${confirm}<div class="ord-list">${rows}</div>` : `<div class="empty ord-empty"><p>Aucune commande payée en attente</p><p class="muted small">Tout est expédié.</p></div>`}`;
 }
 $("ordersBody").addEventListener("change", (e) => {
   const row = e.target.closest(".ord-it"); if (!row) return;
@@ -3967,6 +3976,7 @@ $("ordersBody").addEventListener("click", (e) => {
   const a = e.target.closest("[data-ord]")?.dataset.ord;
   if (a === "auth") showView("auth");
   if (a === "reset") { store.set(ORD_PICK, []); renderOrders(); }
+  if (a === "confirm") confirmTracks(e.target.closest("[data-ord]"));
 });
 $("ordersReload").addEventListener("click", () => loadOrders());
 /* ================= Numéro de suivi : scan de l'étiquette (page Commandes) =================
@@ -4057,14 +4067,14 @@ function renderTrackOrd() {
   const box = $("trackOrd"), all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order), o = all[i];
   if (!o) { box.hidden = true; return; }
   box.hidden = false;
-  const n = o.ls.reduce((t, l) => t + l.qty, 0), amt = o.ls.reduce((t, l) => t + (l.price || 0) * l.qty, 0), md = ORD.rel?.modes?.[o.id], s = ORD.suivis[o.id];
-  const left = all.filter((x) => !ORD.suivis[x.id]).length;
+  const n = o.ls.reduce((t, l) => t + l.qty, 0), amt = o.ls.reduce((t, l) => t + (l.price || 0) * l.qty, 0), md = ORD.rel?.modes?.[o.id], s = trackOf(o.id);
+  const left = all.filter((x) => !trackOf(x.id)).length;
   const head = `<div class="to-head"><button class="to-nav" type="button" data-tnav="-1" aria-label="Commande précédente"${i > 0 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button>
     <button class="to-pick" type="button" data-tmenu aria-expanded="${!!TRACK.menu}"><b>Commande ${esc(String(o.pos))} <svg class="ico sm"><use href="#i-chev"/></svg></b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${md?.methode ? ` · ${esc(md.methode)}` : ""}</small></button>
     <button class="to-nav" type="button" data-tnav="1" aria-label="Commande suivante"${i < all.length - 1 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button></div>`;
-  const state = `<p class="to-state">${s ? `Suivi déjà saisi : <b>${esc(s.tracking)}</b> (un nouveau scan le remplace)` : `${i + 1} / ${all.length} · ${left ? `${left} sans suivi` : "tous les suivis sont saisis ✓"}`}</p>`;
+  const state = `<p class="to-state">${s ? `Suivi ${s.draft ? "à confirmer" : "déjà saisi"} : <b>${esc(s.tracking)}</b> (un nouveau scan le remplace)` : `${i + 1} / ${all.length} · ${left ? `${left} sans suivi` : "tous les suivis sont saisis ✓"}`}</p>`;
   const body = TRACK.menu
-    ? `<div class="to-list">${all.map((x) => { const sx = ORD.suivis[x.id], nx = x.ls.reduce((t, l) => t + l.qty, 0);
+    ? `<div class="to-list">${all.map((x) => { const sx = trackOf(x.id), nx = x.ls.reduce((t, l) => t + l.qty, 0);
         return `<button class="to-row${x.id === o.id ? " on" : ""}" type="button" data-tgo="${esc(x.id)}"><b>Commande ${esc(String(x.pos))}</b><small>${nx} carte${nx > 1 ? "s" : ""}</small><span class="${sx ? "ok" : ""}">${sx ? esc(sx.tracking) : "sans suivi"}</span></button>`; }).join("")}</div>`
     : `<div class="to-list">${[...o.ls].sort((a, b) => ordNat.compare(a.comment || "", b.comment || "")).map((l) => `<div class="to-card">${l.qty > 1 ? `<em>×${l.qty}</em>` : ""}<span><b>${esc(l.nameOther || l.name)}</b><small>${ordExt(l)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}</small></span><i>${esc(l.comment || "—")}</i></div>`).join("")}</div>`;
   box.innerHTML = head + state + body;
@@ -4149,27 +4159,37 @@ async function saveTrack() {
   const num = $("trackNum").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (num.length < 8) { toast("Numéro trop court"); return; }
   const carrier = $("trackCarrier").querySelector(".on")?.dataset.carrier || "autre";
-  if (!user || !sb) { toast("Connecte-toi pour enregistrer le suivi"); return; }
+  // gardé sur le téléphone : il partira avec « Confirmer les suivis »
+  const dr = trackDrafts(); dr[TRACK.order] = { order_id: TRACK.order, tracking: num, carrier, draft: true }; store.set(ORD_DRAFT, dr);
+  renderOrders();
+  const all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order);
+  const next = [...all.slice(i + 1), ...all.slice(0, Math.max(0, i))].find((o) => !trackOf(o.id));
+  if (next) { toast(`Suivi noté : ${num} · commande ${next.pos}`); trackSet(next.id, next.pos); trackGo(); }
+  else { closeTrack(); toast("Tous les suivis sont notés : confirme-les en haut de la liste"); }
+}
+/** Envoie les suivis à confirmer sur le compte : le site les donnera à l'extension, qui les saisira sur Cardmarket. */
+async function confirmTracks(btn) {
+  const dr = trackDrafts(), rows = Object.values(dr); if (!rows.length) return;
+  if (!user || !sb) { toast("Connecte-toi pour confirmer les suivis"); return; }
+  if (btn) btn.disabled = true;
   try {
-    const { error } = await sb.from("suivis").upsert({ user_id: user.id, order_id: TRACK.order, tracking: num, carrier, updated_at: new Date().toISOString(), sent_at: null });
+    const at = new Date().toISOString();
+    const { error } = await sb.from("suivis").upsert(rows.map((r) => ({ user_id: user.id, order_id: r.order_id, tracking: r.tracking, carrier: r.carrier, updated_at: at, sent_at: null })));
     if (error) throw error;
-    ORD.suivis[TRACK.order] = { order_id: TRACK.order, tracking: num, carrier, sent_at: null };
-    renderOrders();
-    const all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order);
-    const next = [...all.slice(i + 1), ...all.slice(0, Math.max(0, i))].find((o) => !ORD.suivis[o.id]);
-    if (next) { toast(`Suivi ajouté : ${num} · commande ${next.pos}`); trackSet(next.id, next.pos); trackGo(); }
-    else { closeTrack(); toast(`Suivi ajouté : ${num} · tous les suivis sont saisis ✓`); }
-  } catch (e) { console.warn(e); toast("Suivi non enregistré (réseau ?)"); }
+    for (const r of rows) ORD.suivis[r.order_id] = { order_id: r.order_id, tracking: r.tracking, carrier: r.carrier, sent_at: null };
+    store.set(ORD_DRAFT, {}); renderOrders();
+    toast(`${rows.length} suivi${rows.length > 1 ? "s" : ""} confirmé${rows.length > 1 ? "s" : ""} : le site les saisira sur Cardmarket`);
+  } catch (e) { console.warn(e); toast("Suivis non envoyés (réseau ?) : réessaie"); if (btn) btn.disabled = false; }
 }
 /* Feuille d'un suivi déjà enregistré : le changer (nouveau scan) ou le supprimer du compte. Supprimer ici ne l'enlève pas de
    Cardmarket s'il y a déjà été saisi : à retirer à la main sur la commande. */
 let trackSheetId = null, trackDelArmed = 0;
 function openTrackSheet(id, pos) {
-  const s = ORD.suivis[id]; if (!s) return;
+  const s = trackOf(id); if (!s) return;
   trackSheetId = id; trackDelArmed = 0;
   $("trackSheetTitle").textContent = `Suivi · commande ${pos || id}`;
   $("trackSheetBody").innerHTML = `<div class="ts-num">${esc(s.tracking)}</div>
-    <p class="muted small">${esc(CARRIER_NAME[s.carrier] || "Transporteur inconnu")} · ${s.sent_at ? "saisi sur Cardmarket ✓" : "en attente : l'extension le saisira sur Cardmarket"}</p>
+    <p class="muted small">${esc(CARRIER_NAME[s.carrier] || "Transporteur inconnu")} · ${s.draft ? "à confirmer : pas encore envoyé (bouton « Confirmer » en haut de la liste)" : s.sent_at ? "saisi sur Cardmarket ✓" : "en attente : l'extension le saisira sur Cardmarket"}</p>
     ${s.sent_at ? `<p class="ts-warn small">Déjà saisi sur Cardmarket : le supprimer ici ne l'enlève pas de la commande Cardmarket.</p>` : ""}
     <div class="ts-acts"><button class="btn" type="button" data-ts="change"><svg class="ico sm"><use href="#i-scan"/></svg> Changer</button><button class="btn danger" type="button" data-ts="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span>Supprimer</span></button></div>`;
   $("trackSheet").hidden = false;
@@ -4183,6 +4203,8 @@ $("trackSheet").addEventListener("click", async (e) => {
   if (a === "del") {
     const b = e.target.closest("[data-ts]");
     if (Date.now() - trackDelArmed > 4000) { trackDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => { if (b.isConnected) b.querySelector("span").textContent = "Supprimer"; }, 4000); return; }
+    const dr = trackDrafts();
+    if (dr[id]) { delete dr[id]; store.set(ORD_DRAFT, dr); closeTrackSheet(); renderOrders(); toast("Suivi retiré"); return; }   // pas encore envoyé : rien sur le compte
     if (!user || !sb) { toast("Connecte-toi pour supprimer le suivi"); return; }
     try {
       const { error } = await sb.from("suivis").delete().eq("user_id", user.id).eq("order_id", id);

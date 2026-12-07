@@ -1085,3 +1085,7 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .to-row span{font:600 11.5px var(--f-mono);color:var(--warn,#f2a541)}
 .to-row span.ok{color:var(--ok,#4fd18b)}
 .to-row.on{background:rgba(47,211,255,.12);border-radius:8px}
+.ord-confirm{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(47,211,255,.1);border:1px solid rgba(47,211,255,.35)}
+.ord-confirm span{font-size:13px}
+.ord-confirm b{color:var(--cyan)}
+.ord-ohead .ord-trackbtn.draft small{color:var(--cyan)}
