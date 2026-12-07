@@ -3961,10 +3961,11 @@ function openSaleList(pf) {
   useSession(saleSession(pf));
   renderList(); $("view-list").scrollTop = 0;
   accLoad();
+  if (pf === "eb") saleEbaySales();
 }
 const EXPORT_HTML = $("exportBtn").innerHTML;
 function salePublished(it) { return !!(it.ebay?.listing || it.vtAt); }
-function saleTag(it) { const v = saleSold(it); return v ? `<span class="tag sold">vendue${v.sold_price != null ? " " + eur(+v.sold_price) : ""}</span>` : it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
+function saleTag(it) { const v = saleSold(it); return !v && it.soldN ? `<span class="tag sold">${it.soldN} vendue${it.soldN > 1 ? "s" : ""}</span>${it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : ""}` : v ? `<span class="tag sold">vendue${v.sold_price != null ? " " + eur(+v.sold_price) : ""}</span>` : it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
 /** Haut de la liste d'une plateforme : plateformes, titre, stats, « Publier ». */
 function renderSaleChrome() {
   const sale = listMode === "sale", pf = salePfOf(current);
@@ -4003,6 +4004,7 @@ $("salePfSeg").addEventListener("click", (e) => { const b = e.target.closest("[d
 function saleBulk(act) {
   const n = selected.size, pf = salePfOf(current);
   if (act === "pub") { salePublish(picked()); return true; }
+  if (act === "del" && picked().some((it) => it.ebay?.listing || it.ci)) { saleWithdraw(picked(), current, true); return true; }
   if (act === "price") {
     openBulk(`Prix de ${n} carte${n > 1 ? "s" : ""}`, `<div class="chips big">${[["1", "Cote"], ["1.1", "Cote +10 %"], ["1.2", "Cote +20 %"], ["0.9", "Cote −10 %"], ["0", "Effacer"]].map(([f, l]) => `<button class="chip" data-sale-price="${f}">${l}</button>`).join("")}</div>
       <form id="salePriceForm" class="acc-form"><input id="salePriceIn" inputmode="decimal" placeholder="Prix pour chaque carte (€)"><button class="btn primary wide" type="submit">Appliquer</button></form>
@@ -4086,12 +4088,14 @@ function renderSaleCard() {
     <p class="muted small card-count">Ces réglages valent pour l'annonce ${SALE_PF[pf]} ; la carte de ta collection ne change pas.</p>
     <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${panel}</div>
     ${pf === "eb" ? `<div class="sale-panel" id="ebLive"></div>` : ""}
-    ${it.ebay?.listing ? `<a class="btn wide" href="${esc(ebListingUrl(it.ebay))}" target="_blank" rel="noopener">${ico("ext")} Voir mon annonce sur eBay</a>` : ""}
+    ${it.ebay?.listing ? `<div class="sale-live"><a class="btn" href="${esc(ebListingUrl(it.ebay))}" target="_blank" rel="noopener">${ico("ext")} Voir mon annonce</a><button class="btn danger" data-act="ebdel" type="button">Retirer d'eBay</button></div>` : ""}
     <button class="btn primary wide sale-pub" data-act="salepub" type="button">${ico("tag")} ${pubTxt}${price ? ` · ${eur(price)}` : ""}</button>`;
   if (pf === "eb") renderEbayLive(it);
 }
 function saleCardClick(a, b, s, it) {
   if (a === "salepub") { salePublish([it], s); return true; }
+  if (a === "ebdel") { saleWithdraw([it], s, false); return true; }
+  if (a === "del" && (it.ebay?.listing || it.ci)) { saleWithdraw([it], s, true); return true; }   // retirée de la liste : l'annonce aussi, et la collection revient à « Collection »
   if (a === "ebtab") { ebTab = b.dataset.tab; renderEbayLive(it); return true; }
   return false;
 }
@@ -4252,6 +4256,75 @@ function saleLinkEbay(it) {
 }
 /** Ligne de la collection vendue (relevé eBay ou « Vendue » sur le site). */
 function saleSold(it) { const r = it.ci && accOn() && accRowOf(it.ci); return r && r.status === "vendu" ? r : null; }
+/* ----- retrait d'eBay : la fiche du SKU est supprimée (comme le site : le simple « withdraw » laisse l'annonce active) -----
+   drop = false : la carte reste dans la liste eBay, hors ligne (collection : « À vendre ») ;
+   drop = true  : la carte quitte aussi la liste de vente (collection : « Collection »). */
+async function saleWithdraw(list, sess = current, drop = false) {
+  const live = list.filter((it) => it.ebay?.listing && !saleSold(it));
+  if (live.length && !(sb && user)) { toast("Connecte-toi (Réglages › Compte) pour retirer tes annonces eBay"); return; }
+  if (!confirm(drop ? `Retirer ${list.length} carte${list.length > 1 ? "s" : ""} de la liste${live.length ? ` et terminer ${live.length} annonce${live.length > 1 ? "s" : ""} eBay en ligne` : ""} ?`
+    : `Terminer ${live.length > 1 ? `les ${live.length} annonces` : "l'annonce"} sur eBay ? La carte reste dans ta liste eBay.`)) return;
+  let done = 0, fail = "";
+  if (live.length) await accLoad(true);
+  for (const it of live) {
+    try {
+      await ebayApi("DELETE", `/sell/inventory/v1/inventory_item/${it.ebay.sku}`).catch((e) => { if (e.status !== 404) throw e; });
+      it.ebay = undefined; done++;
+    } catch (e) { console.warn(e); fail = `${it.nameFR} : ${e.message}`; break; }
+  }
+  const ok = list.filter((it) => !it.ebay?.listing);
+  for (const it of ok) {
+    const r = it.ci && accOn() && accRowOf(it.ci);
+    if (r && r.status !== "vendu") { const { ebay, ...extra } = r.extra || {}; accPatch(r, { status: drop ? "collection" : "avendre", extra }); }
+  }
+  if (drop) {
+    const gone = new Set(ok.map((it) => it.id));
+    sess.items = sess.items.filter((x) => !gone.has(x.id));
+    if (sess === current) { items = sess.items; selected.clear(); if (lastAdded && gone.has(lastAdded.id)) lastAdded = null; }
+  }
+  saveSession(sess); renderLast();
+  if (view === "card") { if (drop) closeCardPage(); else renderCardPage(); } else renderList();
+  toast(fail ? `${done} retirée${done > 1 ? "s" : ""} · arrêt : ${fail}` : drop ? `${ok.length} carte${ok.length > 1 ? "s" : ""} retirée${ok.length > 1 ? "s" : ""} de la liste${done ? ` · ${done} annonce${done > 1 ? "s" : ""} eBay terminée${done > 1 ? "s" : ""}` : ""}` : `Annonce terminée sur eBay`, fail ? 7000 : 3500);
+}
+/* ----- ventes eBay relevées depuis l'appli (même règle que la page Ventes du site) : chaque ligne de commande
+   d'une carte SkanR est notée une fois (extra.ebay_line) ; une vente partielle détache les exemplaires vendus. */
+let ebSalesAt = 0;
+async function saleEbaySales(force = false) {
+  const sess = saleSession("eb", false);
+  if (!sb || !user || !sess?.items.some((it) => it.ebay?.listing)) return;
+  if (!force && Date.now() - ebSalesAt < 5 * 60e3) return; ebSalesAt = Date.now();
+  let lines = [];
+  try {
+    if (!(await ebayCall("status", undefined, "GET")).connected) return;
+    const from = new Date(Date.now() - 90 * 864e5).toISOString().replace(/\.\d+Z$/, ".000Z");
+    for (let offset = 0; offset < 1000; offset += 200) {
+      const r = await ebayApi("GET", "/sell/fulfillment/v1/order", { query: { filter: `creationdate:[${from}..]`, limit: "200", offset: String(offset) } });
+      for (const o of r.orders || []) for (const l of o.lineItems || []) if ((l.sku || "").startsWith("SKANR-"))
+        lines.push({ id: l.sku.slice(6), line: l.lineItemId, order: o.orderId, qty: l.quantity, price: +(l.lineItemCost?.value || 0) / (l.quantity || 1), at: o.creationDate, cancelled: o.cancelStatus?.cancelState === "CANCELED" });
+      if (!r.next || !(r.orders || []).length) break;
+    }
+    await accLoad(true);
+  } catch (e) { console.warn("ventes eBay", e); return; }
+  if (!accOn()) return;
+  const CI = await accMod(), seen = new Set(ACC.rows.map((r) => r.extra?.ebay_line).filter(Boolean));
+  let n = 0;
+  for (const l of lines) {
+    if (l.cancelled || seen.has(l.line)) continue;
+    const r = ACC.rows.find((x) => x.id === l.id && x.status !== "vendu"); if (!r) continue;
+    const it = sess.items.find((x) => x.ci === r.id);
+    const q = Math.min(r.qty, l.qty), ch = { status: "vendu", sold_price: Math.round(l.price * 100) / 100, sold_at: l.at, extra: { ...(r.extra || {}), sold_on: "ebay", ebay_line: l.line, ebay_order: l.order } };
+    try {
+      if (q < r.qty) {   // vente partielle : eBay a déjà baissé la quantité en ligne
+        const { id, created_at, updated_at, ...rest } = r;
+        const [row] = await CI.insertRows(sb, [{ ...rest, ...ch, id: uid(), qty: q }], { ignoreDuplicates: false }); ACC.rows.unshift(row);
+        accPatch(r, { qty: r.qty - q, extra: { ...(r.extra || {}), ebay: r.extra?.ebay && { ...r.extra.ebay, qty: r.qty - q } } });
+        if (it) { it.qty = Math.max(1, it.qty - q); it.soldN = (it.soldN || 0) + q; if (it.ebay) it.ebay.qty = it.qty; }
+      } else accPatch(r, ch);
+      seen.add(l.line); n++;
+    } catch (e) { console.warn("vente eBay", e); }
+  }
+  if (n) { saveSession(sess); accChanged(); if (view === "list" && listMode === "sale") renderList(); toast(`${n} vente${n > 1 ? "s" : ""} eBay notée${n > 1 ? "s" : ""}`); }
+}
 let salePublishing = false;
 async function salePublish(list, sess = current) {
   const pf = salePfOf(sess);
