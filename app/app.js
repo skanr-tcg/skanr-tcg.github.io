@@ -1324,7 +1324,7 @@ async function scanVisualArt() {
     // pictures are offered ("Quelle rareté ?"); other games keep the chosen print, to check
     const opAsk = g === "op" && guess && same.every((c) => artKey(g, c) === key);
     const it = makeItem({ key, code: key, region, game: g, cards: opAsk ? same : [card] }, guess && !opAsk ? { edGuess: true } : {});
-    const shot = camMode === "photo" ? capturePhoto(result.rect, result.source) : null;
+    const shot = autoShot() ? capturePhoto(result.rect, result.source) : null;
     commit(it, "scan");
     if (shot) attachPhoto(shot, it, lastAdded?.id, scanSession);
     visual.done = result.card;
@@ -1462,7 +1462,7 @@ async function scanVisualCard() {
     const match = matchAll(result.code).find((m) => m.code === result.code && DATA.prints[m.key].some((row) => row[0] === result.card));
     if (!match) return true;
     const { rect, source } = result;
-    const shot = camMode === "photo" ? capturePhoto(rect, source) : null;
+    const shot = autoShot() ? capturePhoto(rect, source) : null;
     const ed = await readEdition(rect, rect.y + rect.h * 0.75, source);
     if (stale()) return true;
     // the code arrived after this card was added with a guessed print: the read print replaces the guess;
@@ -1590,7 +1590,7 @@ async function scanFrame() {
     const ed = await readEdition(r, fromY);
     if (ed.ed !== true && passMem?.ed && keysOfCard(passMem.idx).includes(m.key)) ed.ed = true; // read on a frame just before
     const it = makeItem(m, { firstEd: ed.ed === true });
-    const shot = camMode === "photo" ? capturePhoto(r) : null; // picture taken right away, while the card is still in the frame
+    const shot = autoShot() ? capturePhoto(r) : null; // picture taken right away, while the card is still in the frame
     commit(it, "scan");
     visualScanner?.accept(m.code);
     if (shot) attachPhoto(shot, it, lastAdded?.id);
@@ -1639,7 +1639,7 @@ async function scanRiftbound(r, sig) {
   const hits = reads.filter((k) => k === m.key).length;
   if (!(m.exact || hits >= 2)) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; }
   const it = makeItem(m);
-  const shot = camMode === "photo" ? capturePhoto(r) : null;
+  const shot = autoShot() ? capturePhoto(r) : null;
   commit(it, "scan");
   if (shot) attachPhoto(shot, it, lastAdded?.id);
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
@@ -1676,7 +1676,7 @@ async function scanOnePiece(r, sig) {
   if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
   const hits = reads.filter((k) => k === m.key).length;
   if (!(m.exact || hits >= 2)) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; }
-  const shot = camMode === "photo" ? capturePhoto(r) : null;
+  const shot = autoShot() ? capturePhoto(r) : null;
   m.region = await readOnePieceLang(r);
   const it = makeItem(m);
   commit(it, "scan");
@@ -1716,7 +1716,7 @@ async function scanPokemon(r, sig) {
   if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
   const hits = reads.filter((k) => k === m.key).length;
   if (hits < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; } // numbers are short: read twice
-  const shot = camMode === "photo" ? capturePhoto(r) : null;
+  const shot = autoShot() ? capturePhoto(r) : null;
   if (m.needName) { // the same number exists in several sets: read the name at the top of the card
     const top = grab(cam, r.x, r.y, r.w, r.h * 0.15, 960), texts = [];
     for (const b of (await detectText(top)).filter((b) => b.w > b.h * 1.5).slice(0, 4)) texts.push(await recognize(top, b));
@@ -1752,7 +1752,7 @@ async function scanMagic(r, sig) {
   failStreak = 0; showHint(null);
   if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
   if (reads.filter((k) => k === m.key).length < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; } // short numbers: read twice
-  const shot = camMode === "photo" ? capturePhoto(r) : null;
+  const shot = autoShot() ? capturePhoto(r) : null;
   if (!m.region) m.region = REGION_OF[settings.lang] || "";
   const it = makeItem(m);
   commit(it, "scan");
@@ -2641,34 +2641,43 @@ const thumb = (it, big = false) => {
 function renderLast() {
   const box = $("last");
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
-  if (!it) { box.hidden = true; return; }
+  if (!it) { box.hidden = true; box.classList.remove("full"); renderDrawer(); return; }
   refreshCands(it);
   const fresh = box.dataset.id !== it.id + ":" + it.qty;
-  box.dataset.id = it.id + ":" + it.qty;
-  box.hidden = false; box.className = "last" + (it.rarity ? "" : " todo") + (fresh ? " enter" : "");
+  // fiche dépliée (toucher la ligne) : gardée tant que c'est la même carte
+  const full = box.classList.contains("full") && box.dataset.fid === it.id;
+  box.dataset.id = it.id + ":" + it.qty; box.dataset.fid = it.id;
+  box.hidden = false; box.className = "last" + (it.rarity ? "" : " todo") + (fresh ? " enter" : "") + (full ? " full" : "");
+  const ask = it.cands.length > 1 && !it.rarity;
+  const rarChips = `<div class="chips">${it.cands.map((c) => `<button class="chip ${c.rarity === it.rarity ? "on" : ""}" data-rar="${esc(c.rarity)}">${esc(c.rarity)}</button>`).join("")}</div>`;
   box.innerHTML = `
-    <div class="last-top">
+    <div class="last-top" title="Toucher pour voir toute la fiche">
       ${thumb(it, true)}
       <div class="last-main">
         <span class="eyebrow">${isSealed(it) ? "Dernier ajout" : "Dernière carte"}${it.qty > 1 ? ` · ×${it.qty}` : ""}</span>
-        <span class="name">${esc(it.nameFR)}</span>
+        <span class="name">${esc(it.nameFR)}${it.qty > 1 ? ` <em class="last-qty">×${it.qty}</em>` : ""}</span>
         <span class="meta">${isSealed(it) ? metaHtml(it) : `<span class="code">${esc(it.code)}</span><span class="last-set"> · ${esc(it.set)}</span>`}</span>
         ${(() => { const s = stockOf(it); return s ? `<span class="stock-pill">${ico("stack")} Déjà ${s.n} en stock${s.lang && s.lang !== s.n ? ` (${s.lang} ${LANG_SHORT[it.lang] || ""})` : ""}</span>` : ""; })()}
       </div>
       ${priceHtml(it)}
+      <span class="last-quick"><button class="chip" data-act="plus" aria-label="Ajouter un exemplaire">+1</button><button class="chip" data-act="undo" aria-label="Annuler le dernier ajout" title="Annuler">${ico("undo")}</button></span>
     </div>
-    ${it.cands.length > 1 ? `${it.rarity ? "" : `<span class="ask">Quelle rareté ?</span>`}
-      <div class="chips">${it.cands.map((c) => `<button class="chip ${c.rarity === it.rarity ? "on" : ""}" data-rar="${esc(c.rarity)}">${esc(c.rarity)}</button>`).join("")}</div>` : ""}
-    ${versionChips(it)}
-    <div class="actions">
-      ${gameOf(it) !== "ygo" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}" aria-label="1re édition" title="1re édition">1re éd.</button>`}
-      ${foilBtn(it)}
-      <button class="chip" data-act="plus" aria-label="Ajouter un exemplaire">${ico("plus")} 1</button>
-      <button class="chip" data-act="undo" aria-label="Annuler le dernier ajout" title="Annuler">${ico("undo")}</button>
-      ${marketLinks(it)}
+    ${ask ? `<div class="last-ask">${rarChips}</div>` : ""}
+    ${!ask && versionTodo(it) ? `<div class="last-ask">${versionChips(it)}</div>` : ""}
+    <div class="last-more">
+      ${it.cands.length > 1 && !ask ? rarChips : ""}
+      ${!ask && versionTodo(it) ? "" : versionChips(it)}
+      <div class="actions">
+        ${gameOf(it) !== "ygo" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}" aria-label="1re édition" title="1re édition">1re éd.</button>`}
+        ${foilBtn(it)}
+        ${marketLinks(it)}
+      </div>
     </div>`;
+  renderDrawer();
 }
 $("last").addEventListener("click", (e) => {
+  // toucher la ligne (hors boutons) : déplie / replie la fiche de la carte
+  if (e.target.closest(".last-top") && !e.target.closest("button,a")) { $("last").classList.toggle("full"); renderDrawer(); return; }
   const b = e.target.closest("button"); if (!b) return;
   const it = lastAdded && items.find((x) => x.id === lastAdded.id); if (!it) return;
   if (b.dataset.rar) setRarity(it, b.dataset.rar);
@@ -3557,6 +3566,7 @@ function renderSessionBar() {
   $("sessionName").textContent = current.name;
   const { n } = sessionStats(current);
   $("sessionCount").textContent = n;
+  if ($("drawer").classList.contains("open")) renderDrawer();
 }
 function deleteSession(s) {
   const dead = store.get("cs-deleted", []); dead.push({ id: s.id, at: Date.now() }); store.set("cs-deleted", dead);
@@ -3855,6 +3865,8 @@ function renderGame() {
   $("binderBtn").hidden = game !== "ygo";
   $("foilBtn").hidden = !FOIL_GAMES.includes(game);
   $("foilBtn").classList.toggle("on", scanFoil); $("foilBtn").setAttribute("aria-pressed", scanFoil);
+  $("gameBtnImg").src = GAME_LOGO[game] || GAME_LOGO.ygo; $("gameBtn").setAttribute("aria-label", `Jeu : ${GAME_NAME[game] || ""} (changer)`);
+  $("railBinder").hidden = game !== "ygo";
   $("sealedSummary").textContent = `Ajouter un produit scellé ${GAME_NAME[game] || ""}`;
   $("sealedQuery").placeholder = game === "op" ? "Ex. display OP-05, starter deck" : "Ex. display règne de glace, ETB 151";
   if (SEALED_GAMES.includes(game) && $("sealedWrap").open) ensureSealed(game);
@@ -3877,14 +3889,22 @@ $("gameMode").addEventListener("click", (e) => {
   if (!scanning) setStatus(`${GAME_NAME[game]} — touche ici pour lancer la caméra`);
 });
 let camMode = settings.camMode === "photo" ? "photo" : "scan";
+/* Mode Photo : « Auto » = chaque carte reconnue est photographiée ; « Manuel » = la carte est scannée, puis le
+   déclencheur du tiroir la photographie et range la photo avec elle. */
+const autoShot = () => camMode === "photo" && settings.photoMode !== "manuel";
 function renderCamMode() {
   $("camMode").querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b.dataset.cam === camMode));
   $("stage").classList.toggle("photo-mode", camMode === "photo");
   $("importPhotoBtn").hidden = camMode === "photo";
-  $("galleryBtn").hidden = camMode !== "photo";
+  $("railCamIco").innerHTML = `<use href="#i-${camMode === "photo" ? "camera" : "scan"}"/>`;
+  $("railCamTxt").textContent = camMode === "photo" ? "Photo" : "Scan";
+  $("railCam").classList.toggle("on", camMode === "photo");
+  renderDrawer();
 }
 function enterPhotoMode() {
-  setStatus(scanning ? "Mode photo : chaque carte reconnue est photographiée et ajoutée" : "Mode photo : touche ici pour lancer la caméra");
+  setStatus(!scanning ? "Mode photo : touche ici pour lancer la caméra"
+    : settings.photoMode === "manuel" ? "Photo manuelle : scanne la carte, puis appuie sur le déclencheur"
+    : "Mode photo : chaque carte reconnue est photographiée et ajoutée");
 }
 $("camMode").addEventListener("click", (e) => {
   const b = e.target.closest("[data-cam]"); if (!b || b.dataset.cam === camMode) return;
@@ -3892,6 +3912,70 @@ $("camMode").addEventListener("click", (e) => {
   renderCamMode();
   if (camMode === "photo") enterPhotoMode();
   else setStatus(scanning ? "Place une carte dans le cadre" : "Touche ici pour lancer la caméra");
+});
+/* ===== Scanner « rail + tiroir » : menu des jeux, rail à droite, tiroir en bas (replié / déplié) ===== */
+const GAME_LOGO = { ygo: "icons/games/yugioh-cut.png", rb: "icons/games/riftbound.svg", op: "icons/games/onepiece-cut.png", pk: "icons/games/pokemon.png", nm: "icons/games/mythos.png", mg: "icons/games/magic.svg" };
+const drawerIsOpen = () => $("drawer").classList.contains("open");
+function setGamePop(open) { $("gamePop").hidden = !open; $("gameBtn").setAttribute("aria-expanded", String(open)); }
+$("gameBtn").addEventListener("click", () => setGamePop($("gamePop").hidden));
+$("gameMode").addEventListener("click", (e) => { if (e.target.closest("[data-game]")) setGamePop(false); });
+$("offlineScanBtn").addEventListener("click", () => setGamePop(false));
+document.addEventListener("click", (e) => { if (!$("gamePop").hidden && !e.target.closest("#gamePop,#gameBtn")) setGamePop(false); });
+function setDrawer(open) { $("drawer").classList.toggle("open", open); if (!open) $("manualCode").blur(); renderDrawer(); }
+$("drawerGrab").addEventListener("click", () => setDrawer(!drawerIsOpen()));
+$("drawerClose").addEventListener("click", () => setDrawer(false));
+$("railManual").addEventListener("click", () => { setDrawer(true); $("manualCode").focus(); });
+$("railBinder").addEventListener("click", () => openBinderCam());
+$("railCam").addEventListener("click", () => $("camMode").querySelector(`[data-cam="${camMode === "scan" ? "photo" : "scan"}"]`).click());
+$("photoPm").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pm]"); if (!b) return;
+  settings.photoMode = b.dataset.pm; store.set("cs-settings", settings);
+  renderDrawer(); enterPhotoMode();
+});
+$("shotBtn").addEventListener("click", () => {
+  const it = lastAdded && items.find((x) => x.id === lastAdded.id);
+  if (!it) { toast("Scanne d'abord une carte"); return; }
+  if (!scanning) { toast("Lance d'abord la caméra"); return; }
+  attachPhoto(capturePhoto(), it, it.id);
+  toast(`Photo rangée avec « ${it.nameFR} »`);
+});
+// le rail reste juste au-dessus du tiroir, quelle que soit sa hauteur
+if (window.ResizeObserver) new ResizeObserver(() => { $("scanRail").style.bottom = `calc(var(--safe-b) + ${$("drawer").offsetHeight + 22}px)`; }).observe($("drawer"));
+/** État du tiroir : mode photo, déclencheur manuel, partie dépliée (session, ajout à la main, liste, outils). */
+function renderDrawer() {
+  const open = $("drawer").classList.contains("open"), photo = $("stage").classList.contains("photo-mode"), manual = photo && settings.photoMode === "manuel";
+  // menus ouverts : opaques ; tiroir replié : transparent comme les autres boutons du scan
+  $("drawer").classList.toggle("solid", open || $("last").classList.contains("full"));
+  $("drawerMore").hidden = !open;
+  $("drawerGrab").setAttribute("aria-expanded", String(open));
+  $("drawerGrab").setAttribute("aria-label", open ? "Replier le tiroir" : "Déplier le tiroir");
+  $("scanRail").hidden = open;
+  $("photoPm").hidden = !photo;
+  $("photoPm").querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b.dataset.pm === (manual ? "manuel" : "auto")));
+  const it = lastAdded && items.find((x) => x.id === lastAdded.id);
+  $("shotWrap").hidden = !manual;
+  $("shotLbl").textContent = it ? `Photographier « ${it.nameFR} »` : "Scanne d'abord une carte";
+  if (!open) return;
+  const { n, v } = sessionStats(current);
+  $("drName").textContent = current.name; $("drCount").textContent = n; $("drVal").textContent = v ? eur(v) : "";
+  $("drList").innerHTML = items.length ? items.slice(0, 40).map((x) => `<div class="dr-it ${lastAdded?.id === x.id ? "sel" : ""}" data-id="${esc(x.id)}">
+      <button class="dr-pick" type="button" aria-label="Voir la fiche">${thumb(x)}<span class="dr-txt"><b>${esc(x.nameFR)}</b><small>${metaHtml(x)}</small></span></button>
+      <span class="dr-qty"><button type="button" data-q="-1" aria-label="Un de moins">${ico("minus")}</button><b>${x.qty}</b><button type="button" data-q="1" aria-label="Un de plus">${ico("plus")}</button></span>
+      ${priceHtml(x)}</div>`).join("") + (items.length > 40 ? `<p class="muted small dr-more">… et ${items.length - 40} autres lignes dans Listes</p>` : "")
+    : `<p class="muted small dr-more">Session vide : scanne une carte.</p>`;
+}
+$("drList").addEventListener("click", (e) => {
+  const row = e.target.closest(".dr-it"); if (!row) return;
+  const it = items.find((x) => x.id === row.dataset.id); if (!it) return;
+  const q = e.target.closest("[data-q]");
+  if (q) {
+    it.qty += Number(q.dataset.q);
+    if (it.qty <= 0) { items = items.filter((x) => x !== it); if (lastAdded?.id === it.id) lastAdded = null; }
+    saveItems(); renderLast(); return;
+  }
+  // toucher une ligne : elle devient la carte du bas, fiche dépliée, pour la corriger
+  lastAdded = { id: it.id, merged: it.qty > 1 };
+  setDrawer(false); $("last").classList.add("full"); $("last").dataset.fid = it.id; renderLast();
 });
 let photoCache = null; // [{id, createdAt, thumb, blob, w, h, code, name, key}]
 async function loadPhotos() {
