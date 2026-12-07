@@ -1,12 +1,12 @@
 /* SkanR sur ordinateur — page Collection : tableau, filtres, sélection et actions groupées, fiche carte,
    rangement des sessions de scan de l'appli (copiées, jamais modifiées). */
-import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, LANG_SHORT } from "../core/games.js";
+import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, cardImageAlt, LANG_SHORT } from "../core/games.js";
 import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import * as CI from "../core/collection.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
 import { openShare, rowOf } from "./partage.js";
-import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb, ask } from "./store.js";
+import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb, ask, nameIn } from "./store.js";
 
 const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
 const sel = new Set(); let drawerId = null;
@@ -108,7 +108,7 @@ function renderList() {
   $("list").innerHTML = `<div class="tablewrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selAll"${allOn ? " checked" : ""} title="Tout cocher sur cette page"></th><th></th><th>Carte</th><th>Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th>Statut</th></tr></thead><tbody>
     ${vis.map((it) => { const c = cote(it);
       return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
-      <td><div class="cname"><b data-open title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
+      <td><div class="cname"><b data-open title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
       <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || "Non rangée")}</span>${it.comment ? `<small class="comm">Comm. « ${esc(it.comment)} »</small>` : ""}</div></td>
       <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[it.lang] || esc(it.lang)}</span></td>
       <td class="r"><span class="qty"><button data-q="-1">−</button><span>${it.qty}</span><button data-q="1">+</button></span></td>
@@ -131,7 +131,7 @@ function gridHtml(rows) {
     return `<div class="tile${sel.has(it.id) ? " sel" : ""}" data-id="${esc(it.id)}"><div class="im" data-open>${imgTag(it, "", true)}
       <label class="ck" onclick="event.stopPropagation()"><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></label>${it.qty > 1 ? `<span class="qb">×${it.qty}</span>` : ""}
       <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[it.lang] || esc(it.lang)}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
-      <div class="in"><b title="${esc(it.name)}">${esc(it.name || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}${camIco(it)}</small>
+      <div class="in"><b title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}${camIco(it)}</small>
       <div class="pr"><strong title="${it.price != null ? "Mon prix" : "Cote"}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
     <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes<div class="pager">${pageButtons(pages)}</div></div>`;
 }
@@ -180,7 +180,7 @@ function binderHtml(rows) {
       ${book(s.game + "|" + s.pre, shown.map(([n, ks]) => ["Page " + n, ks.map((k) => { const its = own.get(k);
         if (!its) return `<div class="slot" title="Manquante : ${esc(k)}">${esc(s.pre)}<br>${esc(k.slice(s.pre.length + 1))}</div>`;
         const it = its[0], q = its.reduce((a, x) => a + x.qty, 0);
-        return `<div class="slot got" data-id="${esc(it.id)}" data-open title="${esc(it.name)} · ${esc(k)}">${imgTag(it, "", true)}${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; }).join("")]))}</div>`;
+        return `<div class="slot got" data-id="${esc(it.id)}" data-open title="${esc(nameIn(it))} · ${esc(k)}">${imgTag(it, "", true)}${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; }).join("")]))}</div>`;
   }).join("");
   return (html || '<div class="empty"><b>Rien à ranger en classeur</b>Les cartes filtrées n\'ont pas de code de set.</div>') + `<div class="tfoot">${list.length} extensions · ${rows.length} lignes<div class="pager">${pageButtons(pages)}</div></div>`;
 }
@@ -195,12 +195,12 @@ function bpickHtml() {
     <input class="in2" id="bq" placeholder="Chercher…" value="${esc(F.bq || "")}"><button class="lnk" data-bp="all">Tout</button><button class="lnk" data-bp="none">Aucun</button><button class="lnk" data-bp="reset">Par défaut</button><button class="x" data-bp="close" title="Fermer">✕</button></div>
     <div class="bpl">${list.map((e) => `<label class="${isBinder(e.key) ? "on" : ""}"><input type="checkbox" data-bk="${esc(e.key)}"${isBinder(e.key) ? " checked" : ""}><b>${esc(e.label)}</b><small>${e.n} carte${e.n > 1 ? "s" : ""}${e.pages.size ? ` · ${e.pages.size} p.` : ""}</small></label>`).join("")}</div></div>`;
 }
-const cell = (it) => `<div class="slot got" data-id="${esc(it.id)}" data-open title="${esc(it.name)} · ${esc(it.code || it.card_key)}${it.comment ? " · " + esc(it.comment) : ""}">${imgTag(it, "", true)}${it.qty > 1 ? `<span class="q">×${it.qty}</span>` : ""}</div>`;
+const cell = (it) => `<div class="slot got" data-id="${esc(it.id)}" data-open title="${esc(nameIn(it))} · ${esc(it.code || it.card_key)}${it.comment ? " · " + esc(it.comment) : ""}">${imgTag(it, "", true)}${it.qty > 1 ? `<span class="q">×${it.qty}</span>` : ""}</div>`;
 /* même carte (même nom, toutes raretés et éditions confondues) plusieurs fois sur une page, avec des commentaires différents : une seule case, on choisit la version au clic */
 const sameCard = (l) => { const m = new Map(); for (const it of l) { const D = dataFor(it.game), c = cardOf(it), n = D && c != null ? D.cards[c]?.[0] : null;
     const k = it.game + "|" + String(n || it.extra?.nameEN || it.name || it.card_key).toLowerCase(); if (!m.has(k)) m.set(k, []); m.get(k).push(it); } return [...m.values()]; };
 const gcell = (g) => { if (g.length === 1) return cell(g[0]); const it = g[0], q = g.reduce((a, x) => a + x.qty, 0);
-  return `<div class="slot got multi" data-id="${esc(it.id)}" data-ids="${esc(g.map((x) => x.id).join(","))}" data-open title="${esc(it.name)} · ${esc(it.code || it.card_key)} · ${g.length} versions (${esc(g.map((x) => x.comment || "sans commentaire").join(" / "))})">${imgTag(it, "", true)}<span class="vn">${g.length} versions</span>${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; };
+  return `<div class="slot got multi" data-id="${esc(it.id)}" data-ids="${esc(g.map((x) => x.id).join(","))}" data-open title="${esc(nameIn(it))} · ${esc(it.code || it.card_key)} · ${g.length} versions (${esc(g.map((x) => x.comment || "sans commentaire").join(" / "))})">${imgTag(it, "", true)}<span class="vn">${g.length} versions</span>${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; };
 function versionPick(slot) {
   const its = slot.dataset.ids.split(",").map((id) => S.items.find((x) => x.id === id)).filter(Boolean);
   let m = $("vpick"); if (!m) { m = document.createElement("div"); m.id = "vpick"; document.body.appendChild(m);
@@ -305,9 +305,10 @@ function drawer(id) {
   drawerId = id; const D = dataFor(it.game), cands = candidatesFor(it.card_key, it.game), id0 = cmIdOf(it), row = id0 ? priceRow(id0) : null;
   const rows = visible(), i = rows.findIndex((x) => x.id === id);
   $("dPos").textContent = i >= 0 ? `${i + 1} / ${rows.length}${F.issue ? " à corriger" : ""}` : "";
-  const other = it.lang === "French" ? it.extra?.nameEN : it.extra?.nameFR;
+  // carte française : nom français (fiche de l'exemplaire, sinon base du jeu), l'autre langue en dessous
+  const name = nameIn(it), other = nameIn(it, it.lang !== "French");
   $("dBody").innerHTML = `<div class="top2">${imgTag(it, "dimg", true)}
-      <div><h2>${esc(it.name || it.card_key)}</h2>${other && other !== it.name ? `<div class="en">${esc(other)}</div>` : ""}
+      <div><h2>${esc(name || it.card_key)}</h2>${other && other !== name ? `<div class="en">${esc(other)}</div>` : ""}
         <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity, it.game)}</span>` : ""}${it.first_ed ? '<span class="pill">1re édition</span>' : ""}</div>
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
@@ -315,7 +316,7 @@ function drawer(id) {
     ${photoStrip(it.id)}
     ${!id0 && it.status !== "vendu" && onCardmarket(it.game) ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
     ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
-      return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
+      return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true, it.lang))}" data-alt="${esc(cardImageAlt(it.game, c.card, it.lang))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
     <div class="sec"><h4>Cet exemplaire</h4><div class="form2">
       <div class="fld"><label>État</label><select data-k="condition"><option value="">Aucun</option>${CONDS.map((c) => `<option${it.condition === c ? " selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="fld"><label>Langue</label><select data-k="lang">${LANGS.map((l) => `<option value="${l}"${it.lang === l ? " selected" : ""}>${LANG_SHORT[l] || l} — ${l}</option>`).join("")}</select></div>

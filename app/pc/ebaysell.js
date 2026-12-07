@@ -3,7 +3,7 @@
    Catégorie « JCC : cartes à l'unité » (183454) ; état « Non gradée » (4000) + état de la carte (descripteur 40001).
    Ce module ne touche pas à la collection : il rend des résultats, la page Ventes les enregistre. */
 import { ebayApi, ebayStatus } from "./ebay.js";
-import { imgHd, cote, GAMES } from "./store.js";
+import { imgHd, cote, GAMES, nameIn } from "./store.js";
 import { photosOf, listingPhotoUrls } from "./photos.js";
 import { LANG_SHORT } from "../core/games.js";
 
@@ -92,7 +92,7 @@ export function priceOf(it) {
 /** titre (80 caractères au plus) : nom, code, rareté, langue, état, 1re édition */
 export function titleOf(it) {
   const tail = [it.code || it.card_key, it.rarity, LANG_SHORT[it.lang] || it.lang, it.condition, it.first_ed ? "1st" : ""].filter(Boolean).join(" ");
-  const room = 80 - tail.length - 1, name = it.name.length > room ? it.name.slice(0, Math.max(10, room - 1)).trimEnd() + "…" : it.name;
+  const nm = nameIn(it), room = 80 - tail.length - 1, name = nm.length > room ? nm.slice(0, Math.max(10, room - 1)).trimEnd() + "…" : nm;
   return (name + " " + tail).slice(0, 80);
 }
 
@@ -111,14 +111,15 @@ export function blockers(it) {
 /** photos : liens des vraies photos de l'exemplaire (appli SkanR), montrées avant l'illustration officielle */
 function inventoryItem(it, photos = []) {
   const lang = LANGUE[it.lang] || it.lang, cond = COND_TXT[it.condition] || it.condition;
-  const aspects = { "Jeu": [JEU[it.game]], "Nom de la carte": [it.name.slice(0, 65)], "Langue": [lang] };
+  const nm = nameIn(it);   // carte française : nom français
+  const aspects = { "Jeu": [JEU[it.game]], "Nom de la carte": [nm.slice(0, 65)], "Langue": [lang] };
   if (it.code || it.card_key) aspects["Numéro de carte"] = [it.code || it.card_key];
   if (it.rarity) aspects["Rareté"] = [it.rarity.slice(0, 65)];
   if (it.set_name) aspects["Set"] = [it.set_name.slice(0, 65)];
   if (it.foil) aspects["Finition"] = ["Holo"];
   if (it.signed) aspects["Signé"] = ["Oui"];
   if (it.first_ed) aspects["Caractéristiques"] = ["1ère édition"];
-  const description = `<p><b>${html(it.name)}</b></p><ul>
+  const description = `<p><b>${html(nm)}</b></p><ul>
     <li>Jeu : ${html(GAMES[it.game]?.name || JEU[it.game])}</li>
     <li>Extension : ${html(it.set_name || "")} (${html(it.code || it.card_key)})</li>${it.rarity ? `<li>Rareté : ${html(it.rarity)}</li>` : ""}
     <li>Langue : ${html(lang)}</li><li>État : ${html(cond)} (barème Cardmarket)</li>${it.first_ed ? "<li>1re édition</li>" : ""}</ul>

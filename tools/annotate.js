@@ -51,6 +51,11 @@
   /* where am I: visible page + open window */
   const MAQ = /^\/(web|pc)\//.test(location.pathname);   // maquettes et site en construction
   function where() {
+    const w = whereIn();
+    // page de l'appli affichée dans une maquette (maquette-appli-*.html) : la note dit de quelle maquette il s'agit
+    return window.__annotPrefix ? { key: "maquette:" + window.__annotPrefix + ":" + w.key, label: window.__annotPrefix + " › " + w.label } : w;
+  }
+  function whereIn() {
     if (MAQ) {   // maquettes du site : page + onglet ouvert + fenêtre / fiche ouverte
       const file = location.pathname.split("/").pop() || "index.html", h1 = document.querySelector(".head h1, h1")?.textContent.trim() || file;
       const tab = document.querySelector(".status-tabs .on"), tabT = tab ? tab.childNodes[0].textContent.trim() : "";

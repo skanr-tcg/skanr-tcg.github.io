@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — Accueil : valeur de la collection (et son évolution, notée à chaque visite),
    par jeu, ce qu'il reste à faire, cotes du jour de tes cartes (moyenne d'hier contre moyenne 7 jours),
    statuts de vente et activité récente. Tout vient des données déjà chargées (store.js). */
-import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES, toast } from "./store.js";
+import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES, toast, nameIn, sb } from "./store.js";
 import { priceRow, onCardmarket } from "../core/games.js";
 import { cmIdOf } from "../core/csv.js";
 import { doneSessions, showIssue, openSessions, ISSUES } from "./collection.js";
@@ -74,7 +74,105 @@ async function relever() {
   await new Promise((x) => setTimeout(x, 600)); await autoApply(true); shipN = null; await loadShipCount(true);
 }
 
+/* ---- tableau de bord personnalisable : des blocs (widgets) posés sur une grille de 6 colonnes ----
+   Chaque bloc a des tailles permises (S = 1/3, M = 1/2, L = 2/3, Pleine = toute la largeur). Les blocs se rangent par
+   rangées dans l'ordre choisi ; une rangée incomplète est toujours remplie (le dernier bloc s'élargit), donc pas de trou
+   ni de bloc qui saute ailleurs. « Personnaliser » : glisser par la poignée, taille, retirer, ajouter depuis la liste.
+   Disposition enregistrée sur le compte (données du compte Supabase, user_metadata.pc_dash : rien à créer côté serveur),
+   avec une copie dans ce navigateur (pc-home-layout) pour s'afficher tout de suite. */
+const SPAN = { s: 2, m: 3, l: 4, f: 6 }, SIZE_TXT = { s: "S", m: "M", l: "L", f: "Pleine" };
+const LAYOUT_KEY = "pc-home-layout";
+let editing = false, drag = null;
+
+const box = (title, body, cls = "") => `<div class="box${cls ? " " + cls : ""}"><h3>${title}</h3>${body}</div>`;
+const W = {
+  quick: { t: "Actions rapides", d: "Relève, commandes à expédier, stock, sessions, corrections, import.", sizes: ["f"], r: (c) => quick(c.left.length) },
+  value: { t: "Valeur de mes collections", d: "Valeur du jour et sa courbe au fil des visites.", sizes: ["l", "f", "m"],
+    r: (c) => box(`Valeur de mes collections <small>tous les jeux · cote Cardmarket du jour</small>`, `
+      <div class="hero"><span class="v">${eur(c.total)}</span>${c.prev != null ? `<span class="d ${c.total >= c.prev ? "" : "dn"}">${c.total >= c.prev ? "▲ +" : "▼ "}${eur(Math.abs(c.total - c.prev))}<small>depuis le ${new Date(c.pts[c.pts.length - 2][0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>` : ""}<span class="faint" style="margin-left:auto;font-size:13px">${c.cards.toLocaleString("fr-FR")} cartes · ${c.items.length.toLocaleString("fr-FR")} lignes</span></div>
+      <div class="chartw">${chart(c.pts)}</div>`, "hot") },
+  games: { t: "Par jeu", d: "Valeur et nombre de cartes de chaque jeu.", sizes: ["s", "m", "l"],
+    r: (c) => box("Par jeu", `<div class="bars">${c.games.map(({ g, v, n }) => `<a class="brow" href="#collection?game=${g}" title="Voir mes cartes ${esc(GAMES[g]?.name || g)}"><span class="gname"><img src="../icons/games/${ICON[g] || "yugioh.png"}" alt="">${esc(GAMES[g]?.name || g)}</span>
+        <span class="track"><b style="width:${c.total ? Math.max(1, v / c.games[0].v * 100) : 0}%"></b></span><span class="val">${eur(v)}</span><small>${n.toLocaleString("fr-FR")} cartes · ${c.total ? Math.round(v / c.total * 100) : 0} %</small></a>`).join("") || '<p class="faint">Aucune carte</p>'}</div>`) },
+  todo: { t: "À faire", d: "Sessions à ranger, cartes sans prix, sans identifiant ou sans état.", sizes: ["s", "m"],
+    r: (c) => box("À faire", `<ul class="todo">${c.todo.map(([n, b, s, href, lab]) => `<li class="${n ? "" : "okk"}"><span class="n">${n ? n.toLocaleString("fr-FR") : "✓"}</span><span><b>${b}</b><small>${esc(s)}</small></span>${n && href ? (href.startsWith("issue:") ? `<a href="#collection" data-issue="${href.slice(6)}">${lab} ›</a>` : `<a href="${href}">${lab} ›</a>`) : "<span></span>"}</li>`).join("")}</ul>`, "hot") },
+  movers: { t: "Cotes du jour", d: "Tes cartes qui montent ou baissent le plus (hier contre 7 jours).", sizes: ["s", "m"],
+    r: (c) => box(`Cotes du jour <span class="minitabs" id="mvTabs"><button data-mv="up" class="${moveTab === "up" ? "on" : ""}">Hausses</button><button data-mv="dn" class="${moveTab === "dn" ? "on" : ""}">Baisses</button></span>`,
+      `<div id="mvList">${(c.mv[moveTab].map(mvRow).join("")) || '<p class="faint" style="font-size:12.5px">Aucun écart de plus de 5 % entre hier et la moyenne sur 7 jours.</p>'}</div>
+      <p class="faint" style="font-size:11.5px;margin:8px 0 0">Prix moyen d'hier comparé à la moyenne sur 7 jours, cartes à plus de 1 €.</p>`) },
+  top: { t: "Mes cartes les plus chères", d: "Les 7 cartes de ta collection à la plus forte cote.", sizes: ["s", "m"],
+    r: (c) => box("Mes cartes les plus chères", c.top.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${it.qty > 1 ? " · ×" + it.qty : ""}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("")) },
+  status: { t: "Statuts", d: "Nombre de cartes par statut (collection, à vendre, en vente, vendues).", sizes: ["m", "l", "f", "s"],
+    r: (c) => box(`Statuts <a href="#collection">Voir la collection ›</a>`, `<div class="stt-grid">${c.st.map(([k, n]) => `<button class="stc" data-st="${k}"><b>${n.toLocaleString("fr-FR")}</b><span class="stt st-${k}">${ST[k]}</span></button>`).join("")}</div>`) },
+  activity: { t: "Activité récente", d: "Dernières sessions de scan et derniers imports.", sizes: ["m", "s", "l"],
+    r: (c) => box("Activité récente", c.acts.map((a) => `<a class="act" href="${a.href}"><span class="ic">${a.ic}</span><span><b>${esc(a.b)}</b><small>${esc(a.s)} · ${new Date(a.t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span></a>`).join("") || '<p class="faint">Rien pour l\'instant.</p>') },
+  // ---- blocs proposés (à ajouter depuis « Personnaliser ») ----
+  ship: { t: "Commandes à expédier", d: "Le nombre de commandes Cardmarket payées, d'après la dernière relève.", sizes: ["s", "m"],
+    r: () => box(`Commandes à expédier <a href="#ventes">Préparer ›</a>`, `<div class="bign"><b>${shipN == null ? "…" : shipN}</b><span>${shipN == null ? "lecture de la relève…" : shipN ? `commande${shipN > 1 ? "s" : ""} payée${shipN > 1 ? "s" : ""}, avec l'emplacement des cartes` : "aucune commande en attente"}</span></div>`) },
+  sales: { t: "Ventes du mois", d: "Ce que tu as vendu ce mois-ci, par plateforme.", sizes: ["s", "m"],
+    r: (c) => box(`Ventes du mois <small>${new Date().toLocaleDateString("fr-FR", { month: "long" })}</small>`, `<div class="bign"><b>${eur(c.sales.sum)}</b><span>${c.sales.n.toLocaleString("fr-FR")} carte${c.sales.n > 1 ? "s" : ""} vendue${c.sales.n > 1 ? "s" : ""}</span></div>
+      <div class="kvl">${Object.entries(c.sales.by).map(([k, v]) => `<div><span>${esc(PF_NAME[k] || k)}</span><b>${eur(v.sum)}</b><small>${v.n}</small></div>`).join("") || '<p class="faint" style="font-size:12.5px;margin:0">Aucune vente enregistrée ce mois-ci.</p>'}</div>`) },
+  forsale: { t: "En vente", d: "Cartes à vendre et en vente sur chaque plateforme, avec leur valeur.", sizes: ["s", "m"],
+    r: (c) => box(`En vente <a href="#collection?tab=sale">Voir ›</a>`, `<div class="kvl">${c.forsale.map(([k, n, v]) => `<div><span class="stt st-${k}">${ST[k]}</span><b>${eur(v)}</b><small>${n.toLocaleString("fr-FR")}</small></div>`).join("")}</div>`) },
+  recent: { t: "Dernières cartes ajoutées", d: "Les 7 dernières cartes entrées dans ta collection.", sizes: ["s", "m"],
+    r: (c) => box("Dernières cartes ajoutées", c.recent.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)} · ${new Date(it.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("") || '<p class="faint">Rien pour l\'instant.</p>') },
+};
+const DEFAULT = { order: ["quick", "value", "games", "todo", "movers", "top", "status", "activity"], size: {} };
+const PF_NAME = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", autre: "Autre" };
+function loadLayout() {
+  const clean = (l) => (l?.order ? { order: l.order.filter((id) => W[id]), size: l.size || {} } : null);
+  // le compte d'abord (même disposition sur tous les ordinateurs), sinon la copie de ce navigateur
+  const acc = clean(S.user?.user_metadata?.pc_dash);
+  if (acc) return acc;
+  try { const l = clean(JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null")); if (l) return l; } catch {}
+  return structuredClone(DEFAULT);
+}
+let saveTimer = 0;
+function saveLayout(l) {
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify(l));
+  if (S.user) S.user = { ...S.user, user_metadata: { ...(S.user.user_metadata || {}), pc_dash: l } };
+  // sur le compte : une seule écriture après une série de changements (glisser, tailles…)
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => sb.auth.updateUser({ data: { pc_dash: l } }).then(({ error }) => { if (error) throw error; })
+    .catch((e) => { console.warn(e); toast("Disposition gardée sur cet ordinateur seulement (compte injoignable)"); }), 800);
+}
+function resetLayout() {
+  localStorage.removeItem(LAYOUT_KEY);
+  if (S.user) S.user = { ...S.user, user_metadata: { ...(S.user.user_metadata || {}), pc_dash: null } };
+  clearTimeout(saveTimer);
+  sb.auth.updateUser({ data: { pc_dash: null } }).catch((e) => console.warn(e));
+}
+const sizeOf = (L, id) => (W[id].sizes.includes(L.size[id]) ? L.size[id] : W[id].sizes[0]);
+/** largeur de chaque bloc : rangées remplies dans l'ordre ; une rangée incomplète s'étire (la place restante est partagée) */
+function spans(L) {
+  const out = {}; let row = [], used = 0;
+  // place restante d'une rangée : partagée entre ses blocs (un par un, en partant du dernier), pour garder des largeurs égales
+  const close = () => { for (let k = 0; row.length && used < 6; k++, used++) out[row[row.length - 1 - (k % row.length)]]++; row = []; used = 0; };
+  for (const id of L.order) {
+    const s = SPAN[sizeOf(L, id)];
+    if (used + s > 6) close();
+    out[id] = s; row.push(id); used += s;
+    if (used === 6) close();
+  }
+  close();
+  return out;
+}
+const HANDLE = '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+function dashHtml(ctx) {
+  const L = loadLayout(), sp = spans(L);
+  const cells = L.order.map((id) => `<section class="w" data-w="${id}" style="grid-column:span ${sp[id]}">
+      ${editing ? `<div class="w-bar"><span class="w-grip" data-grip title="Glisser pour déplacer">${HANDLE}</span><b>${esc(W[id].t)}</b>
+        ${W[id].sizes.length > 1 ? `<button class="w-size" data-wsize="${id}" title="Changer la taille">${SIZE_TXT[sizeOf(L, id)]}</button>` : ""}
+        <button class="w-del" data-wdel="${id}" title="Retirer ce bloc" aria-label="Retirer">✕</button></div>` : ""}
+      <div class="w-in">${W[id].r(ctx)}</div></section>`).join("");
+  const hidden = Object.keys(W).filter((id) => !L.order.includes(id));
+  const add = editing ? `<section class="w w-add" style="grid-column:span 6"><div class="w-addh"><b>Ajouter un bloc</b><small>${hidden.length ? "Touche un bloc pour l'ajouter à la fin ; glisse-le ensuite à sa place." : "Tous les blocs sont déjà sur ton tableau de bord."}</small></div>
+      <div class="w-cat">${hidden.map((id) => `<button class="w-pick" data-wadd="${id}"><b>${esc(W[id].t)}</b><small>${esc(W[id].d)}</small><span>+ Ajouter</span></button>`).join("")}</div></section>` : "";
+  return `<div class="dash${editing ? " edit" : ""}" id="dash">${cells}${add}</div>`;
+}
+
 export function renderHome() {
+  if (drag) return;
   const items = S.items.filter((i) => i.status !== "vendu"), cards = items.reduce((a, i) => a + i.qty, 0);
   const val = (l) => l.reduce((a, i) => a + (cote(i) ?? 0) * i.qty, 0), total = val(items);
   const games = [...new Set(items.map((i) => i.game))].map((g) => { const l = items.filter((i) => i.game === g); return { g, v: val(l), n: l.reduce((a, i) => a + i.qty, 0) }; }).sort((a, b) => b.v - a.v);
@@ -93,33 +191,81 @@ export function renderHome() {
     [noId, "Cartes sans identifiant Cardmarket", "version à choisir dans la fiche, sinon refusées à l'import Cardmarket", "issue:noid", "Corriger"],
     [noCond, "Cartes sans état", "exportées en NM si rien n'est choisi", "issue:nocond", "Corriger"],
   ];
+  // ventes du mois (par plateforme), cartes en vente, dernières cartes : pour les blocs proposés
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const sales = { n: 0, sum: 0, by: {} };
+  for (const i of S.items) if (i.status === "vendu" && i.sold_at && new Date(i.sold_at) >= m0) {
+    const k = i.extra?.sold_on || "autre", v = (i.sold_price || 0) * i.qty; sales.n += i.qty; sales.sum += v;
+    (sales.by[k] ??= { n: 0, sum: 0 }); sales.by[k].n += i.qty; sales.by[k].sum += v;
+  }
+  const forsale = ["avendre", "cm", "ebay", "vinted"].map((k) => { const l = S.items.filter((i) => i.status === k); return [k, l.reduce((a, i) => a + i.qty, 0), val(l)]; });
+  const recent = [...items].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))).slice(0, 7);
+  const ctx = { items, cards, total, games, pts, prev, left, todo, st, mv, top, acts, sales, forsale, recent };
   const name = (S.user?.email || "").split("@")[0];
   $("homeBody").innerHTML = `
     <div class="head"><div><h1>Tableau de bord</h1><div class="hello">Bonjour ${esc(name)} · ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div></div>
-      <div class="acts" style="margin-left:auto;display:flex;gap:10px;align-items:center">${extBanner()}<a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
-    ${quick(left.length)}
-    <div class="g3">
-      <div class="box hot"><h3>Valeur de mes collections <small>tous les jeux · cote Cardmarket du jour</small></h3>
-        <div class="hero"><span class="v">${eur(total)}</span>${prev != null ? `<span class="d ${total >= prev ? "" : "dn"}">${total >= prev ? "▲ +" : "▼ "}${eur(Math.abs(total - prev))}<small>depuis le ${new Date(pts[pts.length - 2][0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>` : ""}<span class="faint" style="margin-left:auto;font-size:13px">${cards.toLocaleString("fr-FR")} cartes · ${items.length.toLocaleString("fr-FR")} lignes</span></div>
-        <div class="chartw">${chart(pts)}</div></div>
-      <div class="box"><h3>Par jeu</h3><div class="bars">${games.map(({ g, v, n }) => `<a class="brow" href="#collection?game=${g}" title="Voir mes cartes ${esc(GAMES[g]?.name || g)}"><span class="gname"><img src="../icons/games/${ICON[g] || "yugioh.png"}" alt="">${esc(GAMES[g]?.name || g)}</span>
-        <span class="track"><b style="width:${total ? Math.max(1, v / games[0].v * 100) : 0}%"></b></span><span class="val">${eur(v)}</span><small>${n.toLocaleString("fr-FR")} cartes · ${total ? Math.round(v / total * 100) : 0} %</small></a>`).join("") || '<p class="faint">Aucune carte</p>'}</div></div>
-    </div>
-    <div class="g3b">
-      <div class="box hot"><h3>À faire</h3><ul class="todo">${todo.map(([n, b, s, href, lab]) => `<li class="${n ? "" : "okk"}"><span class="n">${n ? n.toLocaleString("fr-FR") : "✓"}</span><span><b>${b}</b><small>${esc(s)}</small></span>${n && href ? (href.startsWith("issue:") ? `<a href="#collection" data-issue="${href.slice(6)}">${lab} ›</a>` : `<a href="${href}">${lab} ›</a>`) : "<span></span>"}</li>`).join("")}</ul></div>
-      <div class="box"><h3>Cotes du jour <span class="minitabs" id="mvTabs"><button data-mv="up" class="${moveTab === "up" ? "on" : ""}">Hausses</button><button data-mv="dn" class="${moveTab === "dn" ? "on" : ""}">Baisses</button></span></h3>
-        <div id="mvList">${(mv[moveTab].map(mvRow).join("")) || '<p class="faint" style="font-size:12.5px">Aucun écart de plus de 5 % entre hier et la moyenne sur 7 jours.</p>'}</div>
-        <p class="faint" style="font-size:11.5px;margin:8px 0 0">Prix moyen d'hier comparé à la moyenne sur 7 jours, cartes à plus de 1 €.</p></div>
-      <div class="box"><h3>Mes cartes les plus chères</h3>${top.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(it.name)}">${esc(it.name)}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${it.qty > 1 ? " · ×" + it.qty : ""}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("")}</div>
-    </div>
-    <div class="g2">
-      <div class="box"><h3>Statuts <a href="#collection">Voir la collection ›</a></h3><div class="stt-grid">${st.map(([k, n]) => `<button class="stc" data-st="${k}"><b>${n.toLocaleString("fr-FR")}</b><span class="stt st-${k}">${ST[k]}</span></button>`).join("")}</div></div>
-      <div class="box"><h3>Activité récente</h3>${acts.map((a) => `<a class="act" href="${a.href}"><span class="ic">${a.ic}</span><span><b>${esc(a.b)}</b><small>${esc(a.s)} · ${new Date(a.t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span></a>`).join("") || '<p class="faint">Rien pour l\'instant.</p>'}</div>
-    </div>`;
+      <div class="acts" style="margin-left:auto;display:flex;gap:10px;align-items:center">${extBanner()}
+        ${editing ? `<button class="btn" data-dash="reset" title="Revenir aux blocs de départ">Par défaut</button><button class="btn primary" data-dash="done">Terminer</button>`
+          : `<button class="btn" data-dash="edit" title="Déplacer, retirer ou ajouter des blocs">Personnaliser</button>`}
+        <a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
+    ${dashHtml(ctx)}`;
 }
 
+/* ---- glisser un bloc par sa poignée : les autres se rangent en douceur (animation de leur ancienne à leur nouvelle place) ---- */
+function flipTo(order) {
+  const dash = $("dash"), secs = [...dash.querySelectorAll(".w[data-w]")], before = new Map(secs.map((x) => [x, x.getBoundingClientRect()]));
+  const L = loadLayout(); L.order = order; saveLayout(L);
+  const sp = spans(L), add = dash.querySelector(".w-add");
+  for (const id of order) { const x = dash.querySelector(`.w[data-w="${id}"]`); x.style.gridColumn = `span ${sp[id]}`; dash.insertBefore(x, add); }
+  for (const x of secs) {
+    if (x.classList.contains("w-drag")) continue;
+    const a = before.get(x), b = x.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) continue;
+    x.style.transition = "none"; x.style.transform = `translate(${dx}px,${dy}px)`;
+    requestAnimationFrame(() => { x.style.transition = "transform .22s ease"; x.style.transform = ""; });
+  }
+}
+function dragStart(e, sec) {
+  e.preventDefault();
+  const r = sec.getBoundingClientRect(), ghost = sec.cloneNode(true);
+  ghost.classList.add("w-ghost");
+  Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: Math.min(r.height, 180) + "px", zIndex: 60, pointerEvents: "none", margin: 0 });
+  document.body.appendChild(ghost); sec.classList.add("w-drag");
+  drag = { id: sec.dataset.w, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, key: "" };
+}
+function dragMove(e) {
+  if (!drag) return;
+  drag.ghost.style.left = e.clientX - drag.dx + "px"; drag.ghost.style.top = e.clientY - drag.dy + "px";
+  const t = document.elementFromPoint(e.clientX, e.clientY)?.closest(".dash .w[data-w]");
+  if (!t || t.dataset.w === drag.id) return;
+  const r = t.getBoundingClientRect(), before = e.clientX < r.left + r.width / 2, key = t.dataset.w + (before ? "<" : ">");
+  if (key === drag.key) return;
+  drag.key = key;
+  const order = loadLayout().order.filter((id) => id !== drag.id);
+  order.splice(order.indexOf(t.dataset.w) + (before ? 0 : 1), 0, drag.id);
+  flipTo(order);
+}
+function dragEnd() {
+  if (!drag) return;
+  drag.ghost.remove(); $("dash")?.querySelector(".w-drag")?.classList.remove("w-drag"); drag = null;
+}
+addEventListener("pointermove", dragMove);
+addEventListener("pointerup", dragEnd);
+addEventListener("pointercancel", dragEnd);
+
 export function mountHome() {
+  $("homeBody").addEventListener("pointerdown", (e) => { const g = editing && e.target.closest("[data-grip]"); if (g) dragStart(e, g.closest(".w")); });
   $("homeBody").addEventListener("click", (e) => {
+    const d = e.target.closest("[data-dash]")?.dataset.dash;
+    if (d) { if (d === "edit") editing = true; if (d === "done") editing = false; if (d === "reset") { resetLayout(); toast("Tableau de bord remis par défaut"); } renderHome(); return; }
+    const L = loadLayout();
+    const sz = e.target.closest("[data-wsize]")?.dataset.wsize;
+    if (sz) { const ss = W[sz].sizes, cur = sizeOf(L, sz); L.size[sz] = ss[(ss.indexOf(cur) + 1) % ss.length]; saveLayout(L); renderHome(); return; }
+    const del = e.target.closest("[data-wdel]")?.dataset.wdel;
+    if (del) { L.order = L.order.filter((id) => id !== del); saveLayout(L); renderHome(); return; }
+    const add = e.target.closest("[data-wadd]")?.dataset.wadd;
+    if (add) { L.order.push(add); saveLayout(L); renderHome(); toast(`« ${W[add].t} » ajouté à la fin`); return; }
+    if (editing) return;   // en mode Personnaliser, le contenu des blocs ne réagit pas
     const q = e.target.closest("[data-qa]"); if (q) { if (q.dataset.qa === "rel") relever(); if (q.dataset.qa === "sess") openSessions(); return; }
     const is = e.target.closest("[data-issue]"); if (is) { e.preventDefault(); showIssue(is.dataset.issue); return; }
     const t = e.target.closest("[data-mv]"); if (t) { moveTab = t.dataset.mv; renderHome(); return; }

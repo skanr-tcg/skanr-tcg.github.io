@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — « Préparer une annonce » (fiche carte) : titre, prix, description et photos de l'exemplaire,
    pour Vinted (à copier, Vinted n'a pas d'accès pour les sites), eBay (publication directe) ou un autre site.
    Photos : celles de l'exemplaire (cochées) et celles d'autres exemplaires de la même carte (à cocher soi-même). */
-import { $, esc, eur, toast, S, GAMES, cote, imgHd, patch, changed } from "./store.js";
+import { $, esc, eur, toast, S, GAMES, cote, imgHd, patch, changed, nameIn } from "./store.js";
 import { photosOf, photosLike, signPhotos, photoUrl, downloadPhoto } from "./photos.js";
 import { sellerReady } from "./ebay.js";
 import { publishItem, priceOf, titleOf, blockers, listingUrl } from "./ebaysell.js";
@@ -14,13 +14,14 @@ let it = null, pf = localStorage.getItem("pc-annonce-pf") || "vinted", pick = ne
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
 const prix0 = (x) => { const p = x.price ?? cote(x); return p == null ? "" : (Math.round(p * 100) / 100).toFixed(2).replace(".", ","); };
 function titre(x) {
-  const t = [x.name, "–", x.code || x.card_key, x.rarity, "–", LANGUE[x.lang] || x.lang, x.condition, x.first_ed ? "1re édition" : ""].filter(Boolean).join(" ").replace(/\s–\s*$/, "");
+  const t = [nameIn(x), "–", x.code || x.card_key, x.rarity, "–", LANGUE[x.lang] || x.lang, x.condition, x.first_ed ? "1re édition" : ""].filter(Boolean).join(" ").replace(/\s–\s*$/, "");
   return t.length > 100 ? t.slice(0, 99) + "…" : t;
 }
 function description(x, avecPhotos) {
-  const other = x.lang === "French" ? x.extra?.nameEN : x.extra?.nameFR;
+  // carte française : le nom français d'abord, l'anglais entre parenthèses (et l'inverse)
+  const name = nameIn(x), other = nameIn(x, x.lang !== "French");
   return [
-    `${GAMES[x.game]?.name || ""} — ${x.name}${other && other !== x.name ? ` (${other})` : ""}`,
+    `${GAMES[x.game]?.name || ""} — ${name}${other && other !== name ? ` (${other})` : ""}`,
     "",
     `• Extension : ${x.set_name || "—"} (${x.code || x.card_key})`,
     x.rarity && `• Rareté : ${x.rarity}`,
@@ -51,7 +52,7 @@ function draw() {
       <img src="${esc(photoUrl(p.thumb_path))}" alt="">${autre ? '<small>autre exemplaire</small>' : ""}</label>`;
   const off = imgHd(it);
   m.innerHTML = `<div class="mbox annbox">
-    <h3>Préparer une annonce</h3><p>${esc(it.name)} · <span class="mono">${esc(it.code || it.card_key)}</span>${it.condition ? " · " + esc(it.condition) : ""} · ${esc(LANGUE[it.lang] || it.lang)}</p>
+    <h3>Préparer une annonce</h3><p>${esc(nameIn(it))} · <span class="mono">${esc(it.code || it.card_key)}</span>${it.condition ? " · " + esc(it.condition) : ""} · ${esc(LANGUE[it.lang] || it.lang)}</p>
     <div class="seg anseg">${Object.entries(PF).map(([k, t]) => `<button data-anpf="${k}" class="${pf === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="anlay"><div class="anf">
       ${eb ? `<div class="fld"><label>Titre eBay <small class="faint">(généré, 80 caractères)</small></label><input class="in2" value="${esc(titleOf(it))}" readonly></div>

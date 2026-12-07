@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — Photos : les photos de cartes envoyées depuis l'appli (Mes photos › « Envoyer au site »).
    Fiches : table card_photos ; images : stockage privé « card-photos » (supabase/schema-photos.sql), lues par liens signés
    valables une heure. Chaque photo est reliée à sa carte de la collection (item_id = identifiant de la ligne de scan). */
-import { $, esc, eur, toast, sb, S, ST, GAMES, locName, ask } from "./store.js";
+import { $, esc, eur, toast, sb, S, ST, GAMES, locName, ask, nameIn } from "./store.js";
 
 const BUCKET = "card-photos", TTL = 3600, MAX = 200;   // 200 photos par compte (aussi imposé par Supabase)
 let PH = [], loaded = false, q = "", fg = "all", idx = -1, VL = [];   // VL : photos parcourues par la visionneuse
@@ -105,7 +105,7 @@ async function openViewer(id, from) {
       <span class="kind">${idx + 1} / ${list.length} · ${esc(GAMES[p.game]?.name || p.game)}</span>
       <h3>${esc(p.name || it?.name || "Carte non identifiée")}</h3>
       <p><span class="mono">${esc(p.code || "")}</span>${p.code ? " · " : ""}${new Date(p.taken_at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}<br>${p.w}×${p.h} · ${size(p.bytes || 0)}</p>
-      ${it ? `<div class="phcard"><small class="faint">Dans ta collection</small><b>${esc(it.name)}</b>
+      ${it ? `<div class="phcard"><small class="faint">Dans ta collection</small><b>${esc(nameIn(it))}</b>
           <span>${esc(ST[it.status] || it.status)}${it.rarity ? " · " + esc(it.rarity) : ""}${it.condition ? " · " + esc(it.condition) : ""}${it.price ? " · " + eur(it.price) : ""}</span>
           ${it.location_id || it.comment ? `<span class="faint">${esc([locName(it.location_id), it.comment].filter(Boolean).join(" · "))}</span>` : ""}
           <a class="lnk" href="#collection?card=${encodeURIComponent(it.id)}" data-pv="go">Voir la carte ›</a></div>`

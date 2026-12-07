@@ -3,7 +3,7 @@
    et le bilan (chiffre, cartes vendues, marge quand le prix d'achat est connu, par plateforme, par mois).
    eBay (ebaysell.js) : « Synchroniser eBay » publie, met à jour ou retire les annonces selon la collection ;
    les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
-import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask } from "./store.js";
+import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask, nameIn } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
 import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette, lines as relLines, fetchSuivis, suivis, suivisErreurs, syncSuivis, donnerSuivis, veilleEtat } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
@@ -107,7 +107,7 @@ function saleTab() {
     <div class="tablewrap"><table><thead><tr><th></th><th>Carte</th><th>État · langue</th><th>Plateforme</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th>${pf === "ebay" ? '<th class="r" title="Prix sur eBay, à part de Cardmarket. Vide : Mon prix (ou la cote) × le coefficient des Réglages">Prix eBay</th>' : ""}<th></th></tr></thead><tbody>
     ${shown.map((it) => { const dbl = d.some((l) => l.includes(it));
       return `<tr data-id="${esc(it.id)}"><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
-        <td><div class="cname"><b>${esc(it.name)}${dbl ? '<span class="dup">aussi ailleurs</span>' : ""}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small></div></td>
+        <td><div class="cname"><b>${esc(nameIn(it))}${dbl ? '<span class="dup">aussi ailleurs</span>' : ""}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small></div></td>
         <td>${condBadge(it.condition)} <span class="faint">${esc(LANG_SHORT[it.lang] || it.lang || "")}</span></td>
         <td><select class="tsel" data-move>${["cm", "ebay", "vinted", "avendre"].map((k) => `<option value="${k}"${it.status === k ? " selected" : ""}>${PF[k]}</option>`).join("")}<option value="collection">Retirer de la vente</option></select>${ebCell(it)}</td>
         <td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r">${it.price != null ? eur(it.price) : '<span class="faint">—</span>'}</td>
@@ -156,7 +156,7 @@ function bilanTab() {
     <div class="grid2"><div>
       <div class="box"><h3>Par plateforme</h3>${byPf.length ? `<div class="bars">${byPf.map(([k, v]) => `<div class="brow"><span class="lg">${logo(k)}${k ? PF[k] : "Non précisée"}</span><div class="btrack"><i class="net" style="width:${v / mx * 100}%"></i></div><b>${eur(v)}</b></div>`).join("")}</div>` : '<p class="faint">Aucune vente avec un prix sur cette période.</p>'}</div>
       <div class="box flat"><h3>Ventes <small>${l.length} ligne${l.length > 1 ? "s" : ""}</small></h3><div class="tablewrap" style="border-top:0;margin-top:10px"><table><thead><tr><th></th><th>Carte</th><th>Plateforme</th><th>Date</th><th class="r">Qté</th><th class="r">Vendue</th><th class="r">Achat</th></tr></thead><tbody>
-        ${l.slice(0, 150).map((i) => `<tr data-id="${esc(i.id)}"><td><span class="thw" data-open>${imgTag(i)}</span></td><td><div class="cname"><b>${esc(i.name)}${i.hors ? '<span class="dup" title="Vendue sur Cardmarket, absente de ta collection SkanR (autre version, accessoire…) : comptée dans le bilan">hors collection</span>' : ""}</b><small>${esc(i.code || i.card_key)} ${rarIcon(i.rarity, i.game)}</small></div></td>
+        ${l.slice(0, 150).map((i) => `<tr data-id="${esc(i.id)}"><td><span class="thw" data-open>${imgTag(i)}</span></td><td><div class="cname"><b>${esc(nameIn(i))}${i.hors ? '<span class="dup" title="Vendue sur Cardmarket, absente de ta collection SkanR (autre version, accessoire…) : comptée dans le bilan">hors collection</span>' : ""}</b><small>${esc(i.code || i.card_key)} ${rarIcon(i.rarity, i.game)}</small></div></td>
           <td>${i.extra?.sold_on ? `<span class="lg">${logo(i.extra.sold_on)}${PF[i.extra.sold_on]}</span>` : '<span class="faint">—</span>'}</td><td>${new Date(soldAt(i)).toLocaleDateString("fr-FR")}</td><td class="r">${i.qty}</td>
           <td class="r">${i.sold_price != null ? `<b>${eur(i.sold_price)}</b>` : '<button class="lnk" data-sell>noter le prix</button>'}</td><td class="r">${i.buy_price != null ? eur(i.buy_price) : '<span class="faint">—</span>'}</td></tr>`).join("") || '<tr><td colspan="7" class="faint" style="padding:14px">Aucune vente sur cette période.</td></tr>'}
       </tbody></table></div></div>

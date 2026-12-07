@@ -14,13 +14,14 @@ Output: app/data/onepiece.json, same shape as cards.json:
 Every version points to exactly one Cardmarket product: the versions of a code are paired with the products
 expansion by expansion (a card-list set -> the Cardmarket expansion sharing the most codes with it).
 """
-import argparse, collections, datetime, json, os, re, sys, urllib.request
+import argparse, collections, datetime, html, json, os, re, sys, time, urllib.request
 
 OPTCG = "https://optcgapi.com/api/{}/"
 IMG = "https://optcgapi.com/media/static/Card_Images/"
 CM_SINGLES = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_18.json"
 CM_SEALED = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_18.json"
 CM_PRICES = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_18.json"
+OP_FR = "https://fr.onepiece-cardgame.com/cardlist/"   # liste officielle Bandai en français (extensions sorties en France)
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = re.compile(r"\(\s*((?:[A-Z]{1,4}\d{0,2})-\d{3})\s*\)")   # Cardmarket also writes "Uta ( ST11-001)"
 VARIANT = [("manga", "Manga"), ("sp", "SP"), ("reprint", "Réimpression"), ("parallel", "Parallèle"), ("alternate art", "Illustration alternative"), ("gold", "Gold")]
@@ -37,6 +38,35 @@ def fetch(url, cache, name):
         os.makedirs(cache, exist_ok=True)
         open(p, "wb").write(raw)
     return json.loads(raw.decode("utf-8"))
+
+
+def french_names(cache):
+    """Noms français des cartes (code -> nom), d'après la liste officielle française de Bandai : une page par extension.
+    Rien si le site ne répond pas (la base garde alors les noms anglais)."""
+    p = os.path.join(cache, "op_fr.json") if cache else None
+    if p and os.path.exists(p):
+        return json.load(open(p, encoding="utf-8"))
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (card-scanner-data-build)"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.read().decode("utf-8", "replace")
+    names = {}
+    try:
+        series = sorted(set(re.findall(r'<option value="(\d{6})"', get(OP_FR))))
+        for s in series:
+            page = get(OP_FR + "?series=" + s)
+            for cid, block in re.findall(r'<dl class="modalCol" id="([^"]+)">(.*?)</dl>', page, re.S):
+                m = re.search(r'<div class="cardName">([^<]+)</div>', block)
+                if m:
+                    names.setdefault(cid.split("_")[0].upper(), html.unescape(m.group(1)).strip())
+            time.sleep(0.5)
+    except Exception as e:   # noqa: BLE001 — la base se construit quand même
+        print(f"onepiece: noms français indisponibles ({e})", file=sys.stderr)
+        return names
+    if p:
+        os.makedirs(cache, exist_ok=True)
+        json.dump(names, open(p, "w", encoding="utf-8"), ensure_ascii=False)
+    return names
 
 
 def clean_name(n):
@@ -68,6 +98,7 @@ def main():
     singles = fetch(CM_SINGLES, a.cache, "op_cm18.json")["products"]
     sealed = fetch(CM_SEALED, a.cache, "op_ns18.json")["products"]
     prices_raw = {g["idProduct"]: g for g in fetch(CM_PRICES, a.cache, "op_pg18.json")["priceGuides"]}
+    fr_names = french_names(a.cache)
 
     # Japanese / Asian editions on Cardmarket: their sealed products are marked as such
     asian = {p["idExpansion"] for p in sealed if re.search(r"Non-English|Asia Region|Japanese", p["name"], re.I)}
@@ -147,7 +178,8 @@ def main():
             img = img[len(IMG):] if img.startswith(IMG) else ""
             ck = (name, img)
             if ck not in card_idx:
-                card_idx[ck] = len(cards); cards.append([name, "", img])
+                fr = fr_names.get(code, "")
+                card_idx[ck] = len(cards); cards.append([name, fr if fr and fr != name else "", img])
             rarity = (e.get("rarity") or "") if e else ""
             lab = variant(e)[1] if e else ""
             rar = label or (f"{rarity} {lab}".strip() if rarity else lab) or "Carte"

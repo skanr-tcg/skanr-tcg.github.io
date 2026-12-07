@@ -4,7 +4,7 @@
 
 export const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh", file: "cards.json", lang: "French" },
-  rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=160&fm=webp&accountingTag=RB` },
+  rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u, hd) => `${u}?w=${hd ? 744 : 360}&fm=webp&accountingTag=RB` },   // 744 px = taille d'origine
   op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u },
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u, offCardmarket: true },   // pas (encore) vendu sur Cardmarket
@@ -63,16 +63,20 @@ export function cmPrice(cm) {
 /** Image d'une carte (index dans la base du jeu) ; chaîne vide si inconnue.
     hd = grande image (grille, fiche, classeur). Yu-Gi-Oh : vignette 112 px hébergée par SkanR, ou grande image de YGOPRODeck.
     À FAIRE plus tard : héberger nous-mêmes les grandes images Yu-Gi-Oh (YGOPRODeck demande de ne pas afficher ses images directement). */
-export function cardImage(g, card, hd = false) {
-  const D = DB[g], f = D?.cards?.[card]?.[2];
+/** Pokémon en français (lang « French ») : l'image française de TCGdex (« fr/ » au lieu de « en/ ») ; l'anglaise devient
+    l'image de secours (cardImageAlt), et celle de pokemontcg.io / TCGplayer la seconde (cardImageAlt sans langue). */
+const pkFr = (g, c, lang) => g === "pk" && lang === "French" && c?.[2] && c[2].startsWith("en/");
+export function cardImage(g, card, hd = false, lang = "") {
+  const D = DB[g], c = D?.cards?.[card], f = c?.[2];
   if (!f) return "";
   if (g === "ygo") return hd ? `https://images.ygoprodeck.com/images/cards/${f}.jpg` : IMG_BASE + f + ".webp";
-  return GAMES[g].img((D.img || "") + f);
+  return GAMES[g].img((D.img || "") + (pkFr(g, c, lang) ? "fr/" + f.slice(3) : f), hd);
 }
 
 /** Image de secours (Naruto Mythos : version française, quand l'anglaise a disparu du site officiel) ; chaîne vide sinon. */
-export function cardImageAlt(g, card) {
+export function cardImageAlt(g, card, lang = "") {
   const D = DB[g], c = D?.cards?.[card];
+  if (pkFr(g, c, lang)) return GAMES[g].img((D.img || "") + c[2]);   // l'image anglaise, si la française manque
   if (g === "pk" && c?.[3])   // pas d'image chez TCGdex : celle de pokemontcg.io ou de TCGplayer (même règle que l'appli)
     return c[3].startsWith("tcg:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${c[3].slice(4)}_200w.jpg` : `https://images.pokemontcg.io/${c[3]}.png`;
   const f = g === "nm" && c?.[5];

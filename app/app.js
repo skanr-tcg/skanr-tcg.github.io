@@ -114,7 +114,7 @@ let DATA = null, PREFIXES = null;
 /* Other card games: each has its own database (data/<file>). Their items carry game: "rb" / "op". */
 const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh" },
-  rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=160&fm=webp&accountingTag=RB` },
+  rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=360&fm=webp&accountingTag=RB` },
   op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", img: (u) => u },
   // Pokémon: big database (4 MB), loaded only when the game is used
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lazy: true, img: (u) => `${u}/low.jpg` },
@@ -2476,7 +2476,7 @@ function commit(it, source) {
 }
 /* ----- several versions under the same code (e.g. RA05-FR070): ask which one, right when it is scanned ----- */
 /** Small picture of one version (games whose database has pictures: Riftbound, One Piece). */
-const candImg = (it, c) => { const g = gameOf(it), D = dataFor(g), f = D && g !== "ygo" && D.cards[c.card]?.[2], a = f && altImgOf(g, D.cards[c.card]); return f ? `<img class="pick-img" src="${esc(GAMES[g].img(D.img + f))}" alt="" loading="lazy" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} ${IMG_FALLBACK}>` : ""; };
+const candImg = (it, c) => { const g = gameOf(it), D = dataFor(g), f = D && g !== "ygo" && D.cards[c.card]?.[2], fr = f && pkFrPath(g, D.cards[c.card], it.lang), a = f && (fr ? GAMES[g].img(D.img + f) : altImgOf(g, D.cards[c.card])); return f ? `<img class="pick-img" src="${esc(GAMES[g].img(D.img + (fr || f)))}" alt="" loading="lazy" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} ${IMG_FALLBACK}>` : ""; };
 const pricePlain = (p) => !p ? "—" : p.lo === p.hi ? eur(p.lo) : `${num(p.lo)}–${num(p.hi)} €`;
 function askVersion(id) {
   const box = $("pick"), it = items.find((x) => x.id === id);
@@ -2639,13 +2639,18 @@ const itemPhoto = (it) => { if (!it.photos?.length || !photoCache) return null; 
 // Pokémon: when TCGdex has no picture (trainer kits, galleries, promos…), the pokemontcg.io or TCGplayer one (cards[i][3])
 const pkAlt = (a) => (a.startsWith("tcg:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${a.slice(4)}_200w.jpg` : `https://images.pokemontcg.io/${a}.png`);
 const altImgOf = (g, c) => (g === "nm" && c?.[5] ? GAMES[g].img(dataFor(g).img + c[5]) : g === "pk" && c?.[3] ? pkAlt(c[3]) : "");
-const IMG_FALLBACK = `onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.remove()"`;
+/** Pokémon en français : l'image française de TCGdex (même chemin, « fr/ » au lieu de « en/ ») ; puis l'anglaise, puis
+    celle de pokemontcg.io / TCGplayer (toutes les extensions n'ont pas leurs images françaises). */
+const pkFrPath = (g, c, lang) => (g === "pk" && lang === "French" && c?.[2] && c[2].startsWith("en/") ? "fr/" + c[2].slice(3) : "");
+const IMG_FALLBACK = `onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=this.dataset.alt2||'';this.dataset.alt2=''}else this.remove()"`;
 function rbImg(it, alt = false) {
   const g = gameOf(it), D = dataFor(g); if (!D) { ensureGame(g); return ""; } // e.g. Pokémon cards synced from another device
   // the database is rebuilt every night and its card numbers can move: core/cardpick.js (shared with the desktop site)
   const k = pickCard(D, it), c = k != null && D.cards[k];
-  if (alt) return altImgOf(g, c);
-  return c && c[2] ? GAMES[g].img(D.img + c[2]) : "";
+  const fr = pkFrPath(g, c, it.lang);   // carte Pokémon française : image française, l'anglaise en secours
+  if (alt === 2) return fr ? altImgOf(g, c) : "";   // 2e secours (carte française) : pokemontcg.io / TCGplayer
+  if (alt) return fr ? GAMES[g].img(D.img + c[2]) : altImgOf(g, c);
+  return c && c[2] ? GAMES[g].img(D.img + (fr || c[2])) : "";
 }
 const thumb = (it, big = false) => {
   const ph = itemPhoto(it);
@@ -2654,7 +2659,7 @@ const thumb = (it, big = false) => {
     return ph ? `<span class="thumb ${big ? "lg" : ""} has-photo"><img src="${blobUrl(ph)}" alt="">${sealedBadge(it)}</span>`
       : `<span class="thumb ${big ? "lg" : ""} sealed-th">${sealedLogo(it)}${sealedBadge(it)}</span>`;
   }
-  if (!ph && gameOf(it) !== "ygo") { const u = rbImg(it), a = u && rbImg(it, true); return `<span class="thumb ${big ? "lg" : ""}">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} ${IMG_FALLBACK}>` : ""}${rarBadge(it.rarity, gameOf(it))}</span>`; }
+  if (!ph && gameOf(it) !== "ygo") { const u = rbImg(it), a = u && rbImg(it, true), a2 = a && rbImg(it, 2); return `<span class="thumb ${big ? "lg" : ""}">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""}${a2 && a2 !== a ? ` data-alt2="${esc(a2)}"` : ""} ${IMG_FALLBACK}>` : ""}${rarBadge(it.rarity, gameOf(it))}</span>`; }
   // print chosen by default (artwork recognised, code unread): to check
   const edq = it.edGuess || versionTodo(it) ? `<span class="rar r-q ed-q" title="Édition à vérifier">Éd ?</span>` : "";
   if (ph) return `<span class="thumb ${big ? "lg" : ""} has-photo"><img src="${blobUrl(ph)}" alt="">${rarBadge(it.rarity, gameOf(it))}${edq}<span class="cam-badge">${ico("camera")}${it.photos.length > 1 ? it.photos.length : ""}</span></span>`;

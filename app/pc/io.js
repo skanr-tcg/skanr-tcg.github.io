@@ -6,7 +6,7 @@ import { openCsvCards } from "./csvcards.js";
 import { planSync, applySync, lastSync, undoSync } from "./stocksync.js";
 import { showIssue } from "./collection.js";
 import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, DEFAULT_RULE } from "../core/csv.js";
-import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll, ask } from "./store.js";
+import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll, ask, nameIn } from "./store.js";
 import { visible, selection } from "./collection.js";
 
 let sub = "export", scope = "", imp = null, intent = "";   // intent : "stock" (mettre à jour le stock Cardmarket) ou "" (importer dans la collection)
@@ -58,7 +58,7 @@ function renderExport() {
       <div class="box flat"><h3>Aperçu <small>${list.length ? `15 premières lignes sur ${list.length}` : ""}</small></h3>
         ${list.length ? `<div class="tablewrap" style="border-top:0"><table><thead><tr><th></th><th>Carte</th><th>État</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Exporté à</th></tr></thead><tbody>
         ${list.slice(0, 15).map((it) => { const p = priceFor(it, RULE);
-          return `<tr><td>${imgTag(it)}</td><td><div class="cname"><b>${esc(it.name)}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${cmIdOf(it) ? "" : ' <span class="warnid">sans identifiant</span>'}</small></div></td><td>${condBadge(it.condition)}</td><td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r"><b class="newp">${eur(p.price)}</b><br><span class="src-tag">${p.src}</span></td></tr>`; }).join("")}
+          return `<tr><td>${imgTag(it)}</td><td><div class="cname"><b>${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${cmIdOf(it) ? "" : ' <span class="warnid">sans identifiant</span>'}</small></div></td><td>${condBadge(it.condition)}</td><td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r"><b class="newp">${eur(p.price)}</b><br><span class="src-tag">${p.src}</span></td></tr>`; }).join("")}
         </tbody></table></div>` : '<p class="faint">Aucune carte dans ce choix.</p>'}
       </div>
     </div>

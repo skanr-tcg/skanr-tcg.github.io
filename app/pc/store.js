@@ -154,10 +154,17 @@ export function version(it) {
 export const cote = (it) => cmPrice(it.cm_id || it.extra?.cm || version(it)?.cm)?.lo ?? null;
 /* carte à montrer (image, nom) : même règle que l'appli, partagée dans core/cardpick.js */
 export const cardOf = (it) => pickCard(dataFor(it.game), { key: it.card_key, card: it.extra?.card, cm: it.cm_id || it.extra?.cm, nameEN: it.extra?.nameEN, nameFR: it.extra?.nameFR, name: it.name, rarity: it.rarity });
-export const img = (it) => { const c = cardOf(it); return c != null ? cardImage(it.game, c) : ""; };
+/** nom de la carte dans une langue (annonces eBay, Vinted) : en français pour une carte française quand on le connaît
+    (fiche de l'exemplaire, sinon la base de cartes du jeu), sinon en anglais. */
+export function nameIn(it, fr = it.lang === "French") {
+  const c = cardOf(it), row = c != null ? dataFor(it.game)?.cards?.[c] : null;
+  const en = it.extra?.nameEN || row?.[0] || "", frn = it.extra?.nameFR || row?.[1] || "";
+  return (fr ? frn || en : en || frn) || it.name || "";
+}
+export const img = (it) => { const c = cardOf(it); return c != null ? cardImage(it.game, c, false, it.lang) : ""; };
 /** image en grand (aperçu au survol, fiche) : pleine définition pour Yu-Gi-Oh, la même ailleurs */
-export const imgHd = (it) => { const c = cardOf(it); return c != null ? cardImage(it.game, c, true) : ""; };
-export const imgTag = (it, cls = "thumb", hd = false) => { const c = cardOf(it), u = c != null ? cardImage(it.game, c, hd) : "", a = c != null ? (hd && it.game === "ygo" ? cardImage(it.game, c) : cardImageAlt(it.game, c)) : "";
-  return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.style.visibility='hidden'">` : `<span class="${cls}"></span>`; };
+export const imgHd = (it) => { const c = cardOf(it); return c != null ? cardImage(it.game, c, true, it.lang) : ""; };
+export const imgTag = (it, cls = "thumb", hd = false) => { const c = cardOf(it), u = c != null ? cardImage(it.game, c, hd, it.lang) : "", a = c != null ? (hd && it.game === "ygo" ? cardImage(it.game, c) : cardImageAlt(it.game, c, it.lang)) : "", a2 = c != null && it.game === "pk" ? cardImageAlt(it.game, c) : "";
+  return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""}${a2 && a2 !== a ? ` data-alt2="${esc(a2)}"` : ""} onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=this.dataset.alt2||'';this.dataset.alt2=''}else this.style.visibility='hidden'">` : `<span class="${cls}"></span>`; };
 export const locName = (id) => S.locations.find((l) => l.id === id)?.name || "";
 export { GAMES };
