@@ -35,8 +35,8 @@ function navBadges() {
     b.textContent = n > 999 ? "999+" : n; b.title = title; b.dataset.href = href || ""; };
   const done = doneSessions(), left = S.sessions.filter((x) => !done.has(x.id)).length;
   const fix = S.items.filter((i) => ISSUES.noid.test(i)).length;
-  set("sessions", left, `${left} session(s) à ranger`);
-  set("collection", fix, `${fix} carte(s) sans identifiant Cardmarket : clic pour les corriger`, "#collection?issue=noid&view=table");
+  set("sessions", left, `${left} ${(left) > 1 ? "sessions" : "session"} à ranger`);
+  set("collection", fix, `${fix} ${(fix) > 1 ? "cartes" : "carte"} sans identifiant Cardmarket : clic pour les corriger`, "#collection?issue=noid&view=table");
 }
 onChange(navBadges); onChange(() => { if (!$("view-ventes").hidden) renderVentes(); if (!$("view-home").hidden) renderHome(); });
 document.querySelector(".nav").addEventListener("click", (e) => { const b = e.target.closest(".n[data-href]"); if (b?.dataset.href) { e.preventDefault(); location.hash = b.dataset.href; } });

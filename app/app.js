@@ -1832,7 +1832,7 @@ function showDebug(zone, res, r) {
   g.lineWidth = 3;
   for (const b of res.boxes) { g.strokeStyle = "rgba(240,162,74,.9)"; g.strokeRect(b.x, b.y, b.w, b.h); }
   for (const l of res.lines) { g.strokeStyle = l.matches.length ? "#55c993" : "#3b82f6"; g.strokeRect(l.box.x, l.box.y, l.box.w, l.box.h); }
-  $("debugText").textContent = `Lignes lues : ${res.lines.map((l) => l.text || "∅").join(" ⏎ ") || "(aucune)"}\nCode(s) reconnu(s) : ${res.matches.map((m) => m.code + (m.unsure ? " (incertain)" : "")).join(", ") || "aucun"}\nVidéo ${cam.videoWidth}×${cam.videoHeight} · carte ${Math.round(r.w)}×${Math.round(r.h)} px · ${res.boxes.length} zone(s) de texte`;
+  $("debugText").textContent = `Lignes lues : ${res.lines.map((l) => l.text || "∅").join(" ⏎ ") || "(aucune)"}\nCode(s) reconnu(s) : ${res.matches.map((m) => m.code + (m.unsure ? " (incertain)" : "")).join(", ") || "aucun"}\nVidéo ${cam.videoWidth}×${cam.videoHeight} · carte ${Math.round(r.w)}×${Math.round(r.h)} px · ${res.boxes.length} ${(res.boxes.length) > 1 ? "zones" : "zone"} de texte`;
   $("debug").hidden = false;
 }
 /* ----- diagnostic recording: the real camera frames (full resolution, around the card) and what was read
@@ -2848,7 +2848,7 @@ function renderList() {
   $("sessionTitle").closest(".title-box").hidden = coll; $("collTitle").hidden = !coll;
   $("selectBtn").querySelector("span").textContent = selecting ? "Terminer" : "Sélectionner";
   if (!coll && document.activeElement !== $("sessionTitle")) { $("sessionTitle").value = current.name; growTitle(); }
-  $("sessionDates").hidden = coll; $("switchSessionBtn").hidden = coll;
+  $("sessionDates").hidden = coll; $("switchSessionBtn").hidden = coll; $("clearBtn").hidden = coll;
   if (!coll) {
     const fmt = (t, o) => new Date(t).toLocaleString("fr-FR", o);
     const lastScan = items.reduce((m, x) => Math.max(m, x.createdAt || 0), 0);
@@ -3434,7 +3434,7 @@ $("exportBtn").addEventListener("click", async () => {
   if (games.size > 1) { toast("Cette liste mélange plusieurs jeux : choisis un jeu avec les logos en haut, puis exporte."); bump($("listGames")); return; }
   const { csv, count, missing } = buildCsv();
   if (!count) { toast("Rien à exporter (choisis la rareté des cartes en orange)."); return; }
-  if (missing && !confirm(`${missing} carte(s) sans identifiant Cardmarket : elles ne pourront pas être mises en vente automatiquement. Exporter quand même ?`)) return;
+  if (missing && !confirm(`${missing} ${(missing) > 1 ? "cartes" : "carte"} sans identifiant Cardmarket : elles ne pourront pas être mises en vente automatiquement. Exporter quand même ?`)) return;
   const slug = (listMode === "collection" ? "ma collection" : current.name).normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
   const gname = games.size === 1 ? GAMES[[...games][0]].name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + "-" : "";
   const name = `cardmarket-${gname}${slug || "scan"}.csv`;
@@ -3572,16 +3572,34 @@ $("view-home").addEventListener("click", (e) => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
   $("view-home").classList.add("leaving"); hubLeaving = setTimeout(go, 560);
 });
+/* conseil d'installation sur l'écran d'accueil du téléphone (masqué une fois installée ou refermé) */
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; renderInstallTip(); });
+window.addEventListener("appinstalled", () => { installEvt = null; store.set("cs-install-tip", "done"); renderInstallTip(); });
+function renderInstallTip() {
+  const tip = $("installTip"); if (!tip) return;
+  const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), phone = ios || /Android/.test(navigator.userAgent);
+  tip.hidden = installed || !phone || store.get("cs-install-tip", "") !== "" || (!ios && !installEvt);
+  if (tip.hidden) return;
+  $("installTxt").textContent = ios ? "Dans Safari : bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil »." : "Elle s'ouvrira comme une vraie appli, en plein écran, même sans réseau.";
+  $("installBtn").hidden = !installEvt;
+}
+$("installBtn").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === "accepted") store.set("cs-install-tip", "done"); renderInstallTip(); });
+$("installX").addEventListener("click", () => { store.set("cs-install-tip", "hidden"); renderInstallTip(); });
 function renderHome() {
+  renderInstallTip();
   const md = user?.user_metadata || {};
   const name = (md.full_name || md.name || md.custom_claims?.global_name || "").split(" ")[0] || (user?.email ? user.email.split("@")[0] : "");
   $("homeHello").textContent = user ? `Bonjour ${name}` : "Tes cartes restent sur ce téléphone";
   const { n } = sessionStats(current);
   $("homeScanSub").textContent = n ? `Continuer « ${current.name} » · ${n} carte${n > 1 ? "s" : ""}` : `Session « ${current.name} »`;
   $("homeListSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
-  let cards = 0, val = 0; for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; }
+  let cards = 0, val = 0, own = 0; for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; for (const x of s.items) if (ownPrice(x) != null) own += x.qty; }
   $("homeCards").textContent = cards;
   $("homeValue").textContent = val ? eur(val) : "—";
+  // même règle que l'écran Ma collection : surtout tes prix → « valeur (tes prix) », sinon la cote
+  $("homeValueL").textContent = own && own >= cards * 0.5 ? "de valeur (tes prix)" : "de cote estimée";
   fitText();
   updateHomeSync();
 }
@@ -4226,7 +4244,7 @@ async function sync() {
     lastSync = Date.now(); store.set("cs-lastsync", lastSync);
     if (skipped.length) {
       const e = skipped[0].e, name = skipped[0].row.name || "session supprimée";
-      setCloud("err", `${skipped.length} session(s) non envoyée(s), dont « ${name} » (${[e.code, e.message].filter(Boolean).join(" · ").slice(0, 140)}). Les autres sont synchronisées.`);
+      setCloud("err", `${skipped.length} ${(skipped.length) > 1 ? "sessions" : "session"} non envoyée(s), dont « ${name} » (${[e.code, e.message].filter(Boolean).join(" · ").slice(0, 140)}). Les autres sont synchronisées.`);
     } else setCloud("ok");
   } catch (e) {
     console.warn(e);

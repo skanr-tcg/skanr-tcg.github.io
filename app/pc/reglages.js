@@ -104,7 +104,7 @@ export function mountReglages() {
   $("rgAdd").onclick = () => save({ name: "Nouvel emplacement", kind: "boite" }, {}, "Emplacement ajouté");
   $("rgDet").addEventListener("click", async (e) => { if (e.target.id !== "rgAddDet") return; e.target.disabled = true;
     const det = detected(); let pos = S.locations.length;
-    try { for (const [, e] of det) await saveLocation({ name: "Classeur " + e.label, kind: "classeur", comment: e.label, position: pos++ }); renderReglages(); changed(); toast(`${det.length} classeur(s) ajouté(s)`); }
+    try { for (const [, e] of det) await saveLocation({ name: "Classeur " + e.label, kind: "classeur", comment: e.label, position: pos++ }); renderReglages(); changed(); toast(`${det.length} ${(det.length) > 1 ? "classeurs ajoutés" : "classeur ajouté"}`); }
     catch (er) { toast("Non enregistré : " + esc(er.message)); e.target.disabled = false; } });
   $("lblBtn").onclick = () => openLbl(null);
   $("lbClose").onclick = () => $("lbl").hidden = true;

@@ -650,8 +650,6 @@ img[src^="pf-"]{background:none!important;padding:0!important;border-radius:23%;
 .st img{width:18px!important;height:18px!important}
 
 /* eBay : tuile allongée (2:1), plus lisible ; les cadres qui la contiennent s'élargissent */
-img[src="pf-ebay.png"][alt]{width:auto!important;aspect-ratio:2/1;border-radius:11.5%/23%}
-.pf.pf-eb,.sellb .pf.pf-eb,.lgx:has(img[src="pf-ebay.png"]){width:auto!important}
 
 /* filtre « Commentaire » (commentaires Cardmarket) */
 .find.comf{width:210px}

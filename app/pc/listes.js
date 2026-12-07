@@ -102,7 +102,7 @@ function deckView(l) {
       <div class="stats"><div class="stat"><small>Cartes</small><b>${total}</b></div><div class="stat"><small>Déjà à toi</small><b>${total - missN} / ${total}</b></div><div class="stat"><small>Pour le compléter</small><b>${eur(cost)}</b></div></div>
       <div class="lacts"><button class="lnk" data-lshare>Partager</button><button class="lnk del" data-ldel>Supprimer la liste</button></div></div>
     <div class="lprog"><i style="width:${total ? (total - missN) / total * 100 : 0}%"></i></div>
-    ${l.data.unknown?.length ? `<div class="issuebar"><i>!</i><div><b>${l.data.unknown.length} ligne(s) non reconnue(s)</b><small>${l.data.unknown.slice(0, 8).map(esc).join(" · ")}${l.data.unknown.length > 8 ? "…" : ""}</small></div></div>` : ""}
+    ${l.data.unknown?.length ? `<div class="issuebar"><i>!</i><div><b>${l.data.unknown.length} ${(l.data.unknown.length) > 1 ? "lignes non reconnues" : "ligne non reconnue"}</b><small>${l.data.unknown.slice(0, 8).map(esc).join(" · ")}${l.data.unknown.length > 8 ? "…" : ""}</small></div></div>` : ""}
     ${part("Main deck", l.data.main)}${part("Extra deck", l.data.extra)}${part("Side deck", l.data.side)}
     <p class="faint" style="font-size:12px">Possédées : toutes versions confondues, hors cartes vendues. Coût : version la moins chère à la cote du jour.</p>`;
 }

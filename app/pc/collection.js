@@ -175,7 +175,7 @@ function binderHtml(rows) {
     const name = [...s.names].sort((a, b) => b[1] - a[1])[0][0] || s.pre, got = keys.filter((k) => own.has(k)).length, pct = keys.length ? Math.round(got / keys.length * 100) : 0;
     const chunks = []; for (let i = 0; i < keys.length; i += 9) chunks.push([i / 9 + 1, keys.slice(i, i + 9)]);
     const shown = chunks.filter(([, ks]) => ks.some((k) => own.has(k)));
-    return `<div class="binder-set"><h3>${esc(name)} <small>${esc(s.pre)} · ${got} / ${keys.length} · ${pct} %${shown.length < chunks.length ? ` · ${chunks.length - shown.length} page(s) vide(s) masquée(s)` : ""}</small><span class="prog"><i style="width:${pct}%"></i></span></h3>
+    return `<div class="binder-set"><h3>${esc(name)} <small>${esc(s.pre)} · ${got} / ${keys.length} · ${pct} %${shown.length < chunks.length ? ` · ${chunks.length - shown.length} ${(chunks.length - shown.length) > 1 ? "pages vides masquées" : "page vide masquée"}` : ""}</small><span class="prog"><i style="width:${pct}%"></i></span></h3>
       ${book(s.game + "|" + s.pre, shown.map(([n, ks]) => ["Page " + n, ks.map((k) => { const its = own.get(k);
         if (!its) return `<div class="slot" title="Manquante : ${esc(k)}">${esc(s.pre)}<br>${esc(k.slice(s.pre.length + 1))}</div>`;
         const it = its[0], q = its.reduce((a, x) => a + x.qty, 0);
@@ -238,7 +238,7 @@ function binderByComment(rows) {
     }
     return `<div class="binder-set"><h3>${esc(name)} <small>${esc(B.label)} · ${info} · ${n} cartes</small></h3>${body}</div>`;
   }).join("");
-  return (html || '<div class="empty"><b>Aucune carte</b></div>') + `<div class="tfoot">${bl.length} classeur(s) · ${ll.length} autre(s) groupe(s) · ${rows.length} lignes<div class="pager">${pageButtons(pages)}</div></div>`;
+  return (html || '<div class="empty"><b>Aucune carte</b></div>') + `<div class="tfoot">${bl.length} ${(bl.length) > 1 ? "classeurs" : "classeur"} · ${ll.length} ${(ll.length) > 1 ? "autres groupes" : "autre groupe"} · ${rows.length} lignes<div class="pager">${pageButtons(pages)}</div></div>`;
 }
 const pageButtons = (pages) => { if (pages <= 1) return ""; const P = F.page, set = new Set([1, pages, P - 1, P, P + 1].filter((p) => p >= 1 && p <= pages)); let last = 0, h = "";
   for (const p of [...set].sort((a, b) => a - b)) { if (p - last > 1) h += '<span class="faint">…</span>'; h += `<button data-page="${p}" class="${p === P ? "on" : ""}">${p}</button>`; last = p; } return h; };
@@ -292,15 +292,15 @@ function selbar() {
 }
 async function bulk(act, v) {
   const cs = selection(); if (!cs.length) return;
-  if (act === "status") { patchMany(cs, { status: v }); toast(`${cs.length} ligne(s) : ${ST[v]}`); }
-  if (act === "cond") { patchMany(cs, { condition: v === "-" ? null : v }); toast(`État appliqué à ${cs.length} ligne(s)`); }
-  if (act === "lang") { patchMany(cs, { lang: v }); toast(`Langue appliquée à ${cs.length} ligne(s)`); }
-  if (act === "loc") { patchMany(cs, { location_id: v === "-" ? null : v }); toast(`Emplacement appliqué à ${cs.length} ligne(s)`); }
+  if (act === "status") { patchMany(cs, { status: v }); toast(`${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} : ${ST[v]}`); }
+  if (act === "cond") { patchMany(cs, { condition: v === "-" ? null : v }); toast(`État appliqué à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
+  if (act === "lang") { patchMany(cs, { lang: v }); toast(`Langue appliquée à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
+  if (act === "loc") { patchMany(cs, { location_id: v === "-" ? null : v }); toast(`Emplacement appliqué à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
   if (act === "comment") { const c = await ask("Commentaire Cardmarket pour les lignes sélectionnées (vide = effacer) :", { input: cs[0].comment || "", ok: "Enregistrer" }); if (c === null) return; patchMany(cs, { comment: c.trim() }); toast("Commentaire appliqué"); }
   if (act === "delete") {
-    if (!(await ask(`Retirer ${cs.length} ligne(s) de la collection ? (annulable tout de suite)`, { ok: "Retirer", danger: true }))) return;
+    if (!(await ask(`Retirer ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} de la collection ? (annulable tout de suite)`, { ok: "Retirer", danger: true }))) return;
     const ids = cs.map((i) => i.id); await softDelete(ids); S.items = S.items.filter((i) => !sel.has(i.id)); sel.clear();
-    toast(`${ids.length} ligne(s) retirée(s) · <button class="lnk" id="undoDel">Annuler</button>`);
+    toast(`${ids.length} ${(ids.length) > 1 ? "lignes retirées" : "ligne retirée"} · <button class="lnk" id="undoDel">Annuler</button>`);
     $("undoDel")?.addEventListener("click", async () => { await softDelete(ids, false); await loadAll(); toast("Retour annulé ✓"); });
   }
   if (act === "export") { location.hash = "#io/export/selection"; return; }

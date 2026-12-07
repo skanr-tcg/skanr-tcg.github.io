@@ -727,3 +727,4 @@ body:has(#view-scan:not([hidden])) .toast{bottom:auto;top:calc(var(--safe-t) + 1
 .og-ok{color:var(--ok);font-weight:800;font-size:18px}
 .og-bar{display:block;width:84px;height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
 .og-bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.session-del{align-self:flex-start;margin-top:4px}

@@ -90,7 +90,7 @@ function csv(g) {
   const name = `cardmarket-${(s.name || "session").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}.csv`;
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast(`${esc(name)} téléchargé · ${lines} ligne(s)${missing ? ` · ${missing} sans identifiant Cardmarket` : ""}`);
+  toast(`${esc(name)} téléchargé · ${lines} ${(lines) > 1 ? "lignes" : "ligne"}${missing ? ` · ${missing} sans identifiant Cardmarket` : ""}`);
 }
 
 export function mountSessions() {

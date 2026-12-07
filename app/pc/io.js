@@ -36,10 +36,10 @@ function renderExport() {
   const sold = list.filter((i) => ["ebay", "vinted"].includes(i.status)).length, nocond = list.filter((i) => !i.condition).length;
   const fix = (k) => ` <button class="lnk" data-issue="${k}" data-game="${game}">Voir et corriger ›</button>`;
   const checks = [
-    [missing ? "w" : "ok", missing ? `${missing} carte(s) sans identifiant Cardmarket : version à choisir dans la fiche (sinon refusées par Cardmarket).${fix("noid")}` : "Toutes les cartes ont leur identifiant Cardmarket"],
-    [noPrice ? "w" : "ok", noPrice ? `${noPrice} carte(s) sans prix ni cote : à compléter.${fix("noprice")}` : "Toutes les cartes ont un prix"],
-    [nocond ? "w" : "ok", nocond ? `${nocond} carte(s) sans état : exportées en NM.${fix("nocond")}` : "Tous les états sont renseignés"],
-    [sold ? "w" : "ok", sold ? `${sold} carte(s) déjà en vente sur eBay / Vinted` : "Aucune carte déjà en vente ailleurs"],
+    [missing ? "w" : "ok", missing ? `${missing} ${(missing) > 1 ? "cartes" : "carte"} sans identifiant Cardmarket : version à choisir dans la fiche (sinon refusées par Cardmarket).${fix("noid")}` : "Toutes les cartes ont leur identifiant Cardmarket"],
+    [noPrice ? "w" : "ok", noPrice ? `${noPrice} ${(noPrice) > 1 ? "cartes" : "carte"} sans prix ni cote : à compléter.${fix("noprice")}` : "Toutes les cartes ont un prix"],
+    [nocond ? "w" : "ok", nocond ? `${nocond} ${(nocond) > 1 ? "cartes" : "carte"} sans état : exportées en NM.${fix("nocond")}` : "Tous les états sont renseignés"],
+    [sold ? "w" : "ok", sold ? `${sold} ${(sold) > 1 ? "cartes" : "carte"} déjà en vente sur eBay / Vinted` : "Aucune carte déjà en vente ailleurs"],
   ];
   $("ioBody").innerHTML = `<div class="grid2io">
     <div>
@@ -79,7 +79,7 @@ function download() {
   showExportCards(name);
   const after = $("exAfter").value;
   if (after) patchMany(list.filter((i) => i.status !== after), { status: after });
-  toast(`${esc(name)} téléchargé · ${lines} ligne(s)${after ? " · passées « En vente »" : ""}`); changed();
+  toast(`${esc(name)} téléchargé · ${lines} ${(lines) > 1 ? "lignes" : "ligne"}${after ? " · passées « En vente »" : ""}`); changed();
 }
 
 /* ================= import ================= */
@@ -90,7 +90,7 @@ function renderImport() {
         <h4>${intent === "stock" ? "Dépose ton export de stock Cardmarket" : "Dépose ton fichier CSV ici"}</h4><p>ou <label class="lnk">choisis-le<input type="file" id="file" accept=".csv,text/csv" hidden></label> — ${intent === "stock" ? "il fait foi pour tes cartes « en vente · Cardmarket » : aperçu avant d'écrire, annulable" : "les cartes vont dans ta collection (pas dans ton stock Cardmarket) · export Cardmarket, CSV de l'appli SkanR, PowerTools"}</p></div></div>`
       : importPreview()}
     </div><div class="side3">
-      ${(() => { const u = lastSync(); return u ? `<div class="box flat"><h3>Dernière mise à jour du stock</h3><div class="hrow"><div><b>${esc(u.file || "Stock Cardmarket")}</b><small>${new Date(u.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${Object.keys(u.prev).length} carte(s) modifiée(s) · ${u.added.length} ajoutée(s)</small></div><span class="hacts"><button class="lnk" id="syncUndo">Annuler</button></span></div></div>` : ""; })()}
+      ${(() => { const u = lastSync(); return u ? `<div class="box flat"><h3>Dernière mise à jour du stock</h3><div class="hrow"><div><b>${esc(u.file || "Stock Cardmarket")}</b><small>${new Date(u.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${Object.keys(u.prev).length} ${(Object.keys(u.prev).length) > 1 ? "cartes modifiées" : "carte modifiée"} · ${u.added.length} ${(u.added.length) > 1 ? "ajoutées" : "ajoutée"}</small></div><span class="hacts"><button class="lnk" id="syncUndo">Annuler</button></span></div></div>` : ""; })()}
       <div class="box flat"><h3>Historique <small>annulable</small></h3>${hist.length ? hist.map((h) => `<div class="hrow"><div><b>${esc(h.file)}</b><small>${h.date} · ${h.n} lignes · ${h.cards} cartes</small></div><span class="hacts"><a class="lnk" href="#collection?src=${encodeURIComponent(h.src)}">Voir ›</a><button class="lnk" data-undo="${esc(h.src)}">Annuler</button></span></div>`).join("") : '<p class="faint">Aucun import pour l\'instant.</p>'}</div>
     </div></div>`;
 }
@@ -102,13 +102,13 @@ function importPreview() {
     <div class="tally"><div class="g"><b>${known}</b><span>reconnues dans la base</span></div><div class="w"><b>${unknown}</b><span>inconnues : gardées avec le nom du fichier</span></div><div class="x"><b>${bad.length}</b><span>illisibles, mises de côté</span></div></div>
     <div class="rule" style="margin-top:12px">
       <div class="fld"${imp.mode === "sync" ? " hidden" : ""}><label>Statut des cartes importées</label><select id="imSt"><option value="collection">Collection</option><option value="avendre">À vendre</option><option value="cm">Déjà en vente sur Cardmarket</option></select></div>
-      <div class="fld"><label>Que faire de ce fichier ? <span>${dup} ligne(s) déjà dans ma collection</span></label><select id="imMode"><option value="sync"${imp.mode === "sync" ? " selected" : ""}>Mettre à jour mon stock Cardmarket (le fichier fait foi)</option><option value="merge"${imp.mode === "merge" ? " selected" : ""}>Ajouter : additionner les quantités</option><option value="add"${imp.mode === "add" ? " selected" : ""}>Ajouter : lignes à part</option></select></div>
+      <div class="fld"><label>Que faire de ce fichier ? <span>${dup} ${(dup) > 1 ? "lignes" : "ligne"} déjà dans ma collection</span></label><select id="imMode"><option value="sync"${imp.mode === "sync" ? " selected" : ""}>Mettre à jour mon stock Cardmarket (le fichier fait foi)</option><option value="merge"${imp.mode === "merge" ? " selected" : ""}>Ajouter : additionner les quantités</option><option value="add"${imp.mode === "add" ? " selected" : ""}>Ajouter : lignes à part</option></select></div>
     </div>
     ${imp.mode === "sync" ? syncPreview() : ""}
     <div class="tablewrap" style="border-top:0;max-height:380px;overflow:auto"><table><thead><tr><th>Ligne</th><th>Carte</th><th>Code</th><th>État</th><th class="r">Qté</th><th class="r">Prix</th><th></th></tr></thead><tbody>
       ${rows.slice(0, 60).map((r) => `<tr><td class="faint">${r.line}</td><td><b>${esc(r.row.name)}</b> ${rarIcon(r.row.rarity, r.row.game)}</td><td class="mono">${esc(r.row.code || r.row.card_key)}</td><td>${condBadge(r.row.condition)}</td><td class="r">${r.row.qty}</td><td class="r">${eur(r.row.price)}</td><td>${r.known ? "" : '<span class="warnid">inconnue</span>'}${match(r.row) ? ' <span class="dupt">déjà là</span>' : ""}</td></tr>`).join("")}
     </tbody></table></div>${rows.length > 60 ? `<p class="faint">… et ${rows.length - 60} autres lignes</p>` : ""}
-    ${bad.length ? `<details style="margin-top:8px"><summary class="faint">${bad.length} ligne(s) mise(s) de côté</summary>${bad.slice(0, 30).map((b) => `<div class="faint" style="font-size:12px">ligne ${b.line} : ${esc(b.why)} — ${esc(b.raw)}</div>`).join("")}</details>` : ""}
+    ${bad.length ? `<details style="margin-top:8px"><summary class="faint">${bad.length} ${(bad.length) > 1 ? "lignes mises" : "ligne mise"} de côté</summary>${bad.slice(0, 30).map((b) => `<div class="faint" style="font-size:12px">ligne ${b.line} : ${esc(b.why)} — ${esc(b.raw)}</div>`).join("")}</details>` : ""}
     <div class="ctl2"><button class="btn ghost" id="imCancel">Changer de fichier</button><button class="btn primary" id="imGo">${imp.mode === "sync" ? "Mettre à jour mon stock" : `Importer ${rows.length} lignes`}</button></div></div>`;
 }
 /* aperçu de la mise à jour du stock : ce qui change avant d'écrire quoi que ce soit */
@@ -122,8 +122,8 @@ function syncPreview() {
     ${li("passent « en vente · Cardmarket » (étaient en collection ou à vendre)", p.changed.filter((c) => c.moved), (c) => `<div class="sl">${nm(c.items[0])}</div>`)}
     ${li("nouvelles, ajoutées en vente", p.added, (r) => `<div class="sl">${nm(r)} ×${r.qty}</div>`)}
     ${p.missing.length > 50 && p.missing.length > (p.same + p.changed.length) * 0.3 ? `<div class="issuebar"><i>!</i><div><b>Beaucoup de cartes absentes du fichier (${p.missing.length})</b><small>L'export est peut-être incomplet (export interrompu, un seul jeu, une seule extension…). Laisse « Ne rien changer » pour les absentes, sauf si tu es sûr qu'il contient tout ton stock ${esc(GAMES[p.game]?.name || p.game)}.</small></div></div>` : ""}
-    ${p.missing.length ? `<div class="fld" style="margin-top:10px"><label>${p.missing.length} carte(s) « en vente · Cardmarket » chez toi, absentes du fichier (vendues ou retirées)</label><select id="syncMiss"><option value="">Ne rien changer</option><option value="vendu">Les passer en « Vendue »</option><option value="collection">Les remettre en « Collection »</option></select></div>${li("absentes du fichier", p.missing, (i) => `<div class="sl">${nm(i)} ×${i.qty}</div>`)}` : ""}
-    ${p.noid.length ? `<div class="issuebar"><i>!</i><div><b>${p.noid.length} carte(s) en vente sans identifiant Cardmarket : impossibles à comparer, laissées telles quelles</b><small>Choisis leur version pour qu'elles soient prises en compte à la prochaine mise à jour. <a class="lnk" href="#collection?issue=noid&game=${p.game}&view=table">Les corriger ›</a></small></div></div>` : ""}
+    ${p.missing.length ? `<div class="fld" style="margin-top:10px"><label>${p.missing.length} ${(p.missing.length) > 1 ? "cartes" : "carte"} « en vente · Cardmarket » chez toi, absentes du fichier (vendues ou retirées)</label><select id="syncMiss"><option value="">Ne rien changer</option><option value="vendu">Les passer en « Vendue »</option><option value="collection">Les remettre en « Collection »</option></select></div>${li("absentes du fichier", p.missing, (i) => `<div class="sl">${nm(i)} ×${i.qty}</div>`)}` : ""}
+    ${p.noid.length ? `<div class="issuebar"><i>!</i><div><b>${p.noid.length} ${(p.noid.length) > 1 ? "cartes" : "carte"} en vente sans identifiant Cardmarket : impossibles à comparer, laissées telles quelles</b><small>Choisis leur version pour qu'elles soient prises en compte à la prochaine mise à jour. <a class="lnk" href="#collection?issue=noid&game=${p.game}&view=table">Les corriger ›</a></small></div></div>` : ""}
     <p class="faint" style="font-size:12px;margin:8px 0 0">Seules les cartes ${esc(GAMES[p.game]?.name || p.game)} sont concernées. La mise à jour peut être annulée ensuite (« Dernière mise à jour du stock »).</p></div>`;
 }
 /* « Cartes du CSV » : la grille des cartes du fichier lu ou téléchargé */
@@ -174,7 +174,7 @@ async function doImport() {
   if (imp.mode === "sync") {
     $("imGo").disabled = true; $("imGo").textContent = "Mise à jour…";
     try { const r = await applySync(imp.plan || planSync(imp), $("syncMiss")?.value || "", imp.file); imp = null; renderImport();
-      toast(`Stock mis à jour : ${r.changed} carte(s) modifiée(s), ${r.added} ajoutée(s)${r.missing ? `, ${r.missing} absente(s) traitée(s)` : ""}`); }
+      toast(`Stock mis à jour : ${r.changed} ${(r.changed) > 1 ? "cartes modifiées" : "carte modifiée"}, ${r.added} ${(r.added) > 1 ? "ajoutées" : "ajoutée"}${r.missing ? `, ${r.missing} ${(r.missing) > 1 ? "absentes traitées" : "absente traitée"}` : ""}`); }
     catch (e) { toast("Mise à jour interrompue : " + esc(e.message || e)); $("imGo").disabled = false; }
     return;
   }
@@ -189,7 +189,7 @@ async function doImport() {
   try { await insertRows(add); imp = null; await loadAll();
     // après l'import : ses cartes à corriger (sans identifiant Cardmarket : inconnues ou plusieurs versions), sinon toutes ses cartes
     const fixN = S.items.filter((i) => i.source === id && onCardmarket(i.game) && !cmIdOf(i)).length, src = encodeURIComponent(id);
-    toast(`Import terminé : ${add.length} ligne(s) ajoutée(s)${merged.length ? `, ${merged.length} quantité(s) additionnée(s)` : ""} · ${fixN ? `<a class="lnk" href="#collection?src=${src}&issue=noid&view=table">${fixN} à corriger ›</a>` : `<a class="lnk" href="#collection?src=${src}">Voir ›</a>`}`); }
+    toast(`Import terminé : ${add.length} ${(add.length) > 1 ? "lignes ajoutées" : "ligne ajoutée"}${merged.length ? `, ${merged.length} ${(merged.length) > 1 ? "quantités additionnées" : "quantité additionnée"}` : ""} · ${fixN ? `<a class="lnk" href="#collection?src=${src}&issue=noid&view=table">${fixN} à corriger ›</a>` : `<a class="lnk" href="#collection?src=${src}">Voir ›</a>`}`); }
   catch (e) { toast("Import interrompu : " + esc(e.message || e)); $("imGo").disabled = false; }
 }
 function imports() {
@@ -233,11 +233,11 @@ export function mountIO() {
     const st = e.target.closest("[data-stock]"); if (st) { useStock(st.dataset.stock); return; }
     if (e.target.id === "imGo") doImport();
     if (e.target.id === "syncUndo") { if (!(await ask("Annuler la dernière mise à jour du stock : remettre les quantités, prix et statuts d'avant, et retirer les cartes ajoutées ?", { ok: "Annuler la mise à jour", cancel: "Garder", danger: true }))) return;
-      const n = await undoSync(); renderImport(); toast(`Mise à jour annulée : ${n} carte(s) remise(s) comme avant`); }
+      const n = await undoSync(); renderImport(); toast(`Mise à jour annulée : ${n} ${(n) > 1 ? "cartes remises" : "carte remise"} comme avant`); }
     const u = e.target.closest("[data-undo]");
     if (u) { const ids = S.items.filter((i) => i.source === u.dataset.undo).map((i) => i.id);
-      if (!(await ask(`Annuler cet import : retirer ${ids.length} ligne(s) de la collection ?`, { ok: "Annuler l'import", cancel: "Garder", danger: true }))) return;
-      await softDelete(ids); await loadAll(); toast(`Import annulé : ${ids.length} ligne(s) retirée(s)`); }
+      if (!(await ask(`Annuler cet import : retirer ${ids.length} ${(ids.length) > 1 ? "lignes" : "ligne"} de la collection ?`, { ok: "Annuler l'import", cancel: "Garder", danger: true }))) return;
+      await softDelete(ids); await loadAll(); toast(`Import annulé : ${ids.length} ${(ids.length) > 1 ? "lignes retirées" : "ligne retirée"}`); }
   });
   body.addEventListener("dragover", (e) => { if (e.target.closest("#drop")) { e.preventDefault(); $("drop").classList.add("over"); } });
   body.addEventListener("dragleave", (e) => { if (e.target.closest("#drop")) $("drop").classList.remove("over"); });

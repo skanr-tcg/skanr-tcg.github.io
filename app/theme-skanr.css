@@ -146,3 +146,10 @@ main{bottom:calc(-1 * var(--vp-gap,0px))}
 /* badges de rareté partagés avec le site (core/rarity.js) : .rar ne sert plus que d'emplacement */
 .rar.rarw{min-width:0!important;height:auto!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;display:inline-flex;align-items:center}
 .thumb .rar.rarw .rari{box-shadow:0 0 0 2px var(--surface)}
+
+/* accueil : conseil d'installation */
+.install-tip{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 10px 10px 14px;background:var(--surface);border-left:3px solid var(--cyan,#2fd3ff)}
+.install-tip[hidden]{display:none}
+.install-tip>div{flex:1;min-width:0}.install-tip b{display:block;font:800 14px var(--f-title);font-style:italic}
+.install-tip span{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:2px}
+.install-x{background:none;border:0;color:var(--muted);font-size:16px;padding:6px;min-height:0;cursor:pointer}

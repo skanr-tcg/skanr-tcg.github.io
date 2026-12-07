@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=88">
-<link rel="stylesheet" href="theme-skanr.css?v=9">
+<link rel="stylesheet" href="style.css?v=89">
+<link rel="stylesheet" href="theme-skanr.css?v=10">
 </head>
 <body>
 
@@ -96,7 +96,9 @@
       <div class="hub-brand"><strong>SkanR <em>TCG</em></strong><span id="homeHello">Bonjour</span></div>
       <span class="sync-pill" id="homeSync"><span class="cloud-dot"></span><span id="homeSyncTxt">Hors compte</span></span>
     </header>
-    <p class="hub-stats"><b id="homeCards">0</b> cartes · <b class="val" id="homeValue">—</b> de cote estimée</p>
+    <p class="hub-stats"><b id="homeCards">0</b> cartes · <b class="val" id="homeValue">—</b> <span id="homeValueL">de cote estimée</span></p>
+    <div class="install-tip" id="installTip" hidden><div><b>Installe SkanR sur ton téléphone</b><span id="installTxt"></span></div>
+      <button class="btn small" type="button" id="installBtn" hidden>Installer</button><button class="install-x" type="button" id="installX" aria-label="Masquer ce conseil">✕</button></div>
 
     <button class="band b-scan" type="button" data-go="scan">
       <svg class="ico"><use href="#i-scan"/></svg>
@@ -272,6 +274,7 @@
     </header>
     <p class="muted small session-dates" id="sessionDates"></p>
     <button class="btn small session-switch" id="switchSessionBtn" type="button"><svg class="ico sm"><use href="#i-stack"/></svg> Changer de session</button>
+    <button class="btn small danger session-del" id="clearBtn" type="button"><svg class="ico sm"><use href="#i-trash"/></svg> Supprimer cette session</button>
     <div class="stats">
       <div class="stat"><span class="stat-v" id="statCards">0</span><span class="stat-l">cartes</span></div>
       <div class="stat"><span class="stat-v" id="statValue">—</span><span class="stat-l" id="statValueL">cote estimée</span></div>
@@ -438,8 +441,8 @@
       </div>
     </section>
 
-    <button class="btn danger wide" id="clearBtn"><svg class="ico sm"><use href="#i-trash"/></svg> Supprimer cette session</button>
     <p class="muted small center" id="dataInfo"></p>
+    <p class="muted small center legal"><a href="privacy.html">Confidentialité</a> · <a href="terms.html">Conditions d'utilisation</a></p>
   </section>
 </main>
 
@@ -557,6 +560,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=128"></script>
+<script type="module" src="app.js?v=129"></script>
 </body>
 </html>

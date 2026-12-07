@@ -748,3 +748,13 @@ tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
 .shrow .kind2{font:700 11px var(--ft);font-style:italic;text-transform:uppercase;color:var(--o);min-width:120px}
 .shrow b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shrow .acts{display:flex;gap:6px}
+
+/* accueil public : QR code vers l'appli (sur ordinateur) ; sur téléphone, un simple bouton */
+.lqr{display:flex;align-items:center;gap:16px;margin:18px 0 4px;max-width:520px;background:var(--surface);padding:12px 16px 12px 12px;text-decoration:none;color:var(--ink);border-left:3px solid var(--o);scroll-margin-top:30px}
+.lqr img{width:104px;height:104px;border-radius:6px;flex:none;background:#fff}
+.lqr b{display:block;font:800 16px var(--ft);font-style:italic;margin-bottom:4px}
+.lqr small{color:var(--muted);font-size:13px;line-height:1.45}
+.lqr u{color:var(--ink);text-decoration:none;font-weight:700}
+.lapp-m{display:none!important}
+@media (max-width:820px){.lqr{display:none}.lapp-m{display:inline-flex!important}}
+.lqr.in{display:flex!important;margin:8px 0 0}
