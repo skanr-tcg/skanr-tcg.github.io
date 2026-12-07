@@ -22,7 +22,7 @@ create index if not exists locations_user_idx on public.locations (user_id, upda
 create table if not exists public.collection_items (
   id          text primary key,
   user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  game        text not null default 'ygo' check (game in ('ygo', 'op', 'pk', 'rb', 'nm')),
+  game        text not null default 'ygo' check (game in ('ygo', 'op', 'pk', 'rb', 'nm', 'mg')),
   card_key    text not null,                            -- code du set sans la langue (MP24-001)
   code        text not null default '',                 -- code imprimé sur la carte (MP24-FR001)
   cm_id       bigint,                                   -- produit Cardmarket (version exacte)
@@ -49,6 +49,9 @@ create table if not exists public.collection_items (
   updated_at  timestamptz not null default now(),
   deleted     boolean not null default false
 );
+-- Magic (mg) ajouté après la création de la table : la règle des jeux acceptés est remplacée (sans rien effacer)
+alter table public.collection_items drop constraint if exists collection_items_game_check;
+alter table public.collection_items add constraint collection_items_game_check check (game in ('ygo', 'op', 'pk', 'rb', 'nm', 'mg'));
 create index if not exists collection_items_user_idx   on public.collection_items (user_id, updated_at desc);
 create index if not exists collection_items_status_idx on public.collection_items (user_id, game, status);
 
