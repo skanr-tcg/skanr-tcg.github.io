@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=91">
+<link rel="stylesheet" href="style.css?v=93">
 <link rel="stylesheet" href="theme-skanr.css?v=11">
 </head>
 <body>
@@ -252,20 +252,19 @@
   <section id="view-list" class="view" hidden>
     <div class="list-hub" id="listHub">
       <div class="install-tip ranger-tip" id="hubRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="hubRangerBtn">Ranger</button></div>
-      <button class="tile hub-tile" data-mode="session" type="button">
-        <span class="tile-ico"><svg class="ico"><use href="#i-stack"/></svg></span>
-        <span class="tile-txt"><strong>Sessions</strong><span id="hubSessionSub">Session en cours</span></span>
-        <svg class="ico chev"><use href="#i-chev"/></svg>
+      <div class="hub-copy" id="hubHead" aria-hidden="true"></div><!-- en-tête de l'accueil, recopié à l'affichage -->
+      <!-- même style que l'accueil : bandes à bord en dents de requin -->
+      <button class="band hub-band b-lists" data-mode="session" type="button">
+        <svg class="ico"><use href="#i-stack"/></svg>
+        <span class="band-txt"><strong>Sessions</strong><span id="hubSessionSub">Session en cours</span></span>
       </button>
-      <button class="tile hub-tile" data-mode="collection" type="button">
-        <span class="tile-ico"><svg class="ico"><use href="#i-card"/></svg></span>
-        <span class="tile-txt"><strong>Ma Collection</strong><span id="hubCollSub">Toutes tes cartes</span></span>
-        <svg class="ico chev"><use href="#i-chev"/></svg>
+      <button class="band r hub-band b-coll" data-mode="collection" type="button">
+        <span class="band-txt"><strong>Ma Collection</strong><span id="hubCollSub">Toutes tes cartes</span></span>
+        <svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg>
       </button>
-      <button class="tile hub-tile" data-mode="history" type="button">
-        <span class="tile-ico"><svg class="ico"><use href="#i-clock"/></svg></span>
-        <span class="tile-txt"><strong>Historique</strong><span id="hubHistSub">Toutes tes sessions</span></span>
-        <svg class="ico chev"><use href="#i-chev"/></svg>
+      <button class="band hub-band b-set" data-mode="history" type="button">
+        <svg class="ico"><use href="#i-clock"/></svg>
+        <span class="band-txt"><strong>Historique</strong><span id="hubHistSub">Toutes tes sessions</span></span>
       </button>
     </div>
     <div class="list-back" id="listBack">
@@ -333,6 +332,10 @@
           </optgroup>
         </select>
       </label>
+      <div class="view-tg" id="listView" role="group" aria-label="Affichage de la liste">
+        <button type="button" data-lv="list" aria-label="Affichage en liste" title="Liste"><svg class="ico"><use href="#i-list"/></svg></button>
+        <button type="button" data-lv="grid" aria-label="Affichage en grille" title="Grille"><svg class="ico"><use href="#i-grid"/></svg></button>
+      </div>
     </div>
     <p class="muted small" id="listCount" hidden></p>
     <p class="note" id="exportNote" hidden></p>
@@ -500,9 +503,12 @@
   <video id="binderVideo" playsinline muted autoplay></video>
   <div class="binder-guide" id="binderGuide" aria-hidden="true"></div>
   <div class="binder-cam-top">
+    <div class="binder-cam-row">
     <select id="binderLayout2" class="binder-layout" aria-label="Disposition des cartes">
       <option value="3x3">3×3</option><option value="3x2">3×2</option><option value="3x1">3×1</option><option value="4x3">4×3</option><option value="2x2">2×2</option><option value="2x1">2×1</option>
     </select>
+    <select id="binderRes" class="binder-layout" aria-label="Résolution de la photo"><option value="max">Résolution max</option></select>
+    </div>
     <div id="binderCamInfo" class="small">Aligne les cartes sur la grille, à plat, sans reflet</div>
   </div>
   <div class="binder-cam-bar">
@@ -579,6 +585,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=132"></script>
+<script type="module" src="app.js?v=134"></script>
 </body>
 </html>

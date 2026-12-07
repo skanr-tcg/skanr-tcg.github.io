@@ -2381,9 +2381,12 @@ async function openBinderCam() {
   if (scanning || stream) stopCamera(true); // one camera at a time
   $("binderCam").hidden = false; $("binderCamInfo").textContent = "Ouverture de la caméra…";
   try {
-    binderStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    // résolution choisie en haut de la caméra classeur (« max » = la plus haute que le téléphone accepte)
+    const [rw, rh] = (BINDER_RES.find((x) => x.join("x") === settings.binderRes) || [4032, 3024]);
+    binderStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: rw }, height: { ideal: rh } } });
     const v = $("binderVideo"); v.srcObject = binderStream; await v.play();
     const tr = binderStream.getVideoTracks()[0];
+    fillBinderRes(tr);
     try { if (tr.getCapabilities?.().focusMode?.includes("continuous")) await tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch {}
     await waitForVideo(v);
     drawBinderGuide();
@@ -2393,6 +2396,19 @@ async function openBinderCam() {
     toast(e && e.name === "NotAllowedError" ? "Accès à la caméra refusé (Réglages › Safari › Caméra)" : "La caméra ne répond pas");
   }
 }
+/* Résolutions proposées pour la photo d'une page (4:3, du plus fin au plus léger) ; seules celles que le téléphone
+   annonce (getCapabilities) sont gardées, sinon toutes sont proposées et le téléphone prend la plus proche. */
+const BINDER_RES = [[4032, 3024], [3264, 2448], [2592, 1944], [2048, 1536], [1600, 1200]];
+function fillBinderRes(tr) {
+  let max = 0; try { max = tr.getCapabilities?.().width?.max || 0; } catch {}
+  const list = BINDER_RES.filter(([w]) => !max || w <= max), cur = settings.binderRes || "max";
+  $("binderRes").innerHTML = `<option value="max">Résolution max</option>` + list.map(([w, h]) => `<option value="${w}x${h}">${Math.round((w * h) / 1e6)} Mpx · ${w}×${h}</option>`).join("");
+  $("binderRes").value = list.some((x) => x.join("x") === cur) ? cur : "max";
+}
+$("binderRes").addEventListener("change", (e) => {
+  settings.binderRes = e.target.value; store.set("cs-settings", settings);
+  closeBinderCam(false); openBinderCam();   // la nouvelle résolution demande de rouvrir la caméra
+});
 const waitForVideo = async (v) => { for (let i = 0; i < 40 && !v.videoWidth; i++) await sleep(50); };
 $("binderCamBtn").addEventListener("click", openBinderCam);
 $("binderCamClose").addEventListener("click", () => closeBinderCam());
@@ -3055,6 +3071,10 @@ function renderList() {
   renderBulkBar();
   $("moreBtn").hidden = shown.length <= showMax;
   $("moreBtn").textContent = `Afficher ${Math.min(PAGE, shown.length - showMax)} de plus (${shown.length - showMax} restantes)`;
+  // affichage Liste / Grille (comme sur le site), gardé sur le téléphone
+  const grid = settings.listView === "grid";
+  $("list").classList.toggle("grid", grid);
+  $("listView").querySelectorAll("[data-lv]").forEach((b) => { const on = b.dataset.lv === (grid ? "grid" : "list"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
   $("list").innerHTML = shown.slice(0, showMax).map((it) => {
     const isNew = !coll && Date.now() - it.createdAt < 1500, open = openId === it.id && !selecting, sel = selected.has(it.id);
     return `<div class="item ${it.rarity ? "" : "todo"} ${isNew ? "enter" : ""} ${sel ? "selected" : ""}" data-id="${esc(it.id)}">
@@ -3174,10 +3194,15 @@ function setListHub(on) {
     $("hubSessionSub").textContent = `« ${current.name} » · ${n} carte${n > 1 ? "s" : ""}`;
     $("hubCollSub").textContent = `${coll} carte${coll > 1 ? "s" : ""} au total`;
     $("hubHistSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
+    renderHome();   // calcule l'en-tête de l'accueil (total, cote) et le recopie ici
     renderRanger(); accLoad();
     $("view-list").scrollTop = 0;
   }
 }
+$("listView").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lv]"); if (!b) return;
+  settings.listView = b.dataset.lv; store.set("cs-settings", settings); renderList();
+});
 $("listHub").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setListMode(b.dataset.mode); });
 $("listBackBtn").addEventListener("click", () => setListHub(true));
 /** From "Ma collection": open the session and scroll to (and unfold) that card. */
@@ -3820,6 +3845,13 @@ function renderInstallTip() {
 }
 $("installBtn").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === "accepted") store.set("cs-install-tip", "done"); renderInstallTip(); });
 $("installX").addEventListener("click", () => { store.set("cs-install-tip", "hidden"); renderInstallTip(); });
+/** Listes › choix : même en-tête que l'accueil (logo, bonjour, synchro, total), copié sans les identifiants. */
+function copyHubHead() {
+  const head = document.createElement("div");
+  for (const sel of [".hub-head", ".hub-stats"]) { const el = $("view-home").querySelector(sel); if (el) head.appendChild(el.cloneNode(true)); }
+  head.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+  $("hubHead").replaceChildren(...head.childNodes);
+}
 function renderHome() {
   renderInstallTip();
   const md = user?.user_metadata || {};
@@ -3838,6 +3870,7 @@ function renderHome() {
   renderRanger(); accLoad();
   fitText();
   updateHomeSync();
+  copyHubHead();   // le choix de Listes montre le même en-tête, à jour
 }
 function updateHomeSync(state) {
   const pill = $("homeSync");
@@ -3960,7 +3993,7 @@ function renderDrawer() {
   $("photoPm").hidden = !photo;
   $("photoPm").querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b.dataset.pm === (manual ? "manuel" : "auto")));
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
-  $("shotWrap").hidden = !manual;
+  $("shotWrap").hidden = !manual || open;   // tiroir déplié : pas de déclencheur
   $("shotLbl").textContent = it ? `Photographier « ${it.nameFR} »` : "Scanne d'abord une carte";
   if (!open) return;
   const { n, v } = sessionStats(current);
