@@ -1214,3 +1214,6 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .sale-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sale-row small{color:var(--muted);flex:none}
 .sale-pub{margin:12px 0 30px}
+.tag.sold{background:rgba(242,193,78,.18);color:#f2c14e}
+.sale-sold-btn{margin:0 0 10px}
+.sale-sold-btn[hidden]{display:none}

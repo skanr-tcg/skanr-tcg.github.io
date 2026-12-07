@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=113">
+<link rel="stylesheet" href="style.css?v=114">
 <link rel="stylesheet" href="theme-skanr.css?v=11">
 </head>
 <body>
@@ -322,6 +322,7 @@
       <button class="btn small" id="selectBtn" type="button"><svg class="ico sm"><use href="#i-check"/></svg> <span>Sélectionner</span></button>
     </header>
     <p class="muted small session-dates" id="sessionDates"></p>
+    <button class="btn small sale-sold-btn" id="saleSoldBtn" type="button" hidden><svg class="ico sm"><use href="#i-trash"/></svg> <span>Retirer les vendues</span></button>
     <div class="session-acts">
       <button class="btn small session-switch" id="switchSessionBtn" type="button"><svg class="ico sm"><use href="#i-stack"/></svg> Changer de session</button>
       <button class="btn small danger session-del" id="clearBtn" type="button" aria-label="Supprimer cette session" title="Supprimer cette session"><svg class="ico sm"><use href="#i-trash"/></svg> Supprimer</button>
@@ -657,6 +658,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=152"></script>
+<script type="module" src="app.js?v=153"></script>
 </body>
 </html>

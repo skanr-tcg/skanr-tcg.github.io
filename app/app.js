@@ -3744,6 +3744,7 @@ function buildCsv(list = listSource()) {
 }
 $("exportBtn").addEventListener("click", async () => {
   if (listMode === "sale" && salePfOf(current) !== "cm") { salePublish(visibleItems(listSource())); return; }
+  if (listMode === "sale") saleLink(visibleItems(listSource()).filter((it) => it.rarity), "cm").catch((e) => console.warn(e));   // Cardmarket : en vente dans la collection
   // a Cardmarket export holds one game: with "Tous" and several games in the list, ask which one
   const games = new Set(listSource().map(gameOf));
   if (games.size > 1) { toast("Cette liste mélange plusieurs jeux : choisis un jeu avec les logos en haut, puis exporte."); bump($("listGames")); return; }
@@ -3959,16 +3960,18 @@ function openSaleList(pf) {
   setListHub(false);
   useSession(saleSession(pf));
   renderList(); $("view-list").scrollTop = 0;
+  accLoad();
 }
 const EXPORT_HTML = $("exportBtn").innerHTML;
 function salePublished(it) { return !!(it.ebay?.listing || it.vtAt); }
-function saleTag(it) { return it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
+function saleTag(it) { const v = saleSold(it); return v ? `<span class="tag sold">vendue${v.sold_price != null ? " " + eur(+v.sold_price) : ""}</span>` : it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
 /** Haut de la liste d'une plateforme : plateformes, titre, stats, « Publier ». */
 function renderSaleChrome() {
   const sale = listMode === "sale", pf = salePfOf(current);
   $("view-list").classList.toggle("sale", sale);
   $("salePfSeg").hidden = !sale;
   if (!sale || !pf) {
+    $("saleSoldBtn").hidden = true;
     if ($("exportBtn").dataset.sale) { $("exportBtn").innerHTML = EXPORT_HTML; delete $("exportBtn").dataset.sale; $("collTitle").textContent = "Ma collection"; $("statTodoBox").querySelector(".stat-l").textContent = "à vérifier"; }
     return;
   }
@@ -3985,8 +3988,15 @@ function renderSaleChrome() {
   $("exportBtn").dataset.sale = "1";
   $("exportBtn").innerHTML = `${ico("tag")} ${pf === "cm" ? "Exporter CSV" : "Publier"}${n ? " " + n : ""}`;
   $("empty").querySelector("p").textContent = `Liste ${SALE_PF[pf]} vide : passe le scanner en « Mise en vente ».`;
+  const sold = src.filter(saleSold).length;
+  $("saleSoldBtn").hidden = !sold; $("saleSoldBtn").querySelector("span").textContent = `Retirer les vendues (${sold})`;
   const w = $("wipeBtn").querySelector("span"); w.textContent = w.textContent.replace("cette session", "cette liste").replace("vider la session", "vider la liste");
 }
+$("saleSoldBtn").addEventListener("click", () => {
+  const n = items.filter(saleSold).length; if (!n) return;
+  items = items.filter((it) => !saleSold(it)); lastAdded = lastAdded && items.some((x) => x.id === lastAdded.id) ? lastAdded : null;
+  saveItems(); renderLast(); toast(`${n} carte${n > 1 ? "s" : ""} vendue${n > 1 ? "s" : ""} retirée${n > 1 ? "s" : ""} de la liste`);
+});
 $("salePfSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-spf]"); if (b && b.dataset.spf !== salePfOf(current)) openSaleList(b.dataset.spf); });
 
 /* ----- Sélectionner : Publier, Prix, Plateforme, Retirer ----- */
@@ -4167,7 +4177,7 @@ function ebBlockers(it) {
   if (!it.photos?.length && !officialImg(it)) b.push("pas d'image");
   return b;
 }
-async function ebPublishOne(it, st) {
+async function ebPublishOne(it, st, sku = "SKANR-" + (it.ci || it.id)) {
   const lang = LANG_WORD_FR[it.lang] || it.lang, nm = saleName(it), urls = [...await ebPhotoUrls(it), officialImg(it)].filter((u) => /^https:\/\//.test(u) && u.length <= 500).slice(0, 24);
   const aspects = { "Jeu": [EB_JEU[gameOf(it)]], "Nom de la carte": [nm.slice(0, 65)], "Langue": [lang] };
   if (it.code) aspects["Numéro de carte"] = [it.code];
@@ -4178,7 +4188,7 @@ async function ebPublishOne(it, st) {
   const h = (x) => esc(String(x ?? ""));
   const description = `<p><b>${h(nm)}</b></p><ul><li>Jeu : ${h(EB_JEU[gameOf(it)])}</li><li>Extension : ${h(it.set)} (${h(it.code)})</li>${it.rarity ? `<li>Rareté : ${h(it.rarity)}</li>` : ""}<li>Langue : ${h(lang)}</li><li>État : ${h(COND_TXT[it.condition] || it.condition)} (barème Cardmarket)</li>${it.firstEd ? "<li>1re édition</li>" : ""}</ul>
     <p>${it.photos?.length ? "Photos : la carte envoyée (exemplaire réel), puis l'illustration officielle." : "Photo d'illustration : la carte envoyée est celle décrite ci-dessus."} Envoi soigné sous pochette et protection rigide.</p>`;
-  const sku = "SKANR-" + it.id, price = { value: salePrice(it, "eb").toFixed(2), currency: "EUR" };
+  const price = { value: salePrice(it, "eb").toFixed(2), currency: "EUR" };
   await ebayApi("PUT", `/sell/inventory/v1/inventory_item/${sku}`, { body: { availability: { shipToLocationAvailability: { quantity: it.qty } }, condition: "USED_VERY_GOOD",
     conditionDescriptors: [{ name: "40001", values: [EB_COND[it.condition] || "400010"] }], product: { title: ebTitle(it), description, aspects, imageUrls: urls } } });
   const offer = { availableQuantity: it.qty, categoryId: "183454", listingDescription: description, merchantLocationKey: "SKANR", listingPolicies: st.pol, pricingSummary: { price } };
@@ -4195,6 +4205,53 @@ async function ebPublishOne(it, st) {
   it.ebay = { sku, offer: offerId, listing: pub.listingId || it.ebay?.listing, env: st.env, price: +price.value, at: new Date().toISOString() };
 }
 const exportCsvNow = () => $("exportBtn").click();   // dans une liste Cardmarket, le bouton garde l'export CSV
+/* ----- lien avec la collection du compte (collection_items, comme le site) -----
+   Publier (eBay), préparer (Vinted) ou exporter (Cardmarket) une carte d'une liste de vente la met « En vente » dans la
+   collection : la même carte y est retrouvée (même version, langue, édition, foil, état ; statut Collection ou À vendre),
+   coupée si la ligne en compte plus ; sinon une ligne est créée (id = celui de la carte de la liste). La ligne liée
+   est gardée dans it.ci. Le SKU eBay est celui de cette ligne (SKANR-<id>) : le relevé des ventes du site la passe en
+   « Vendue », et la liste de vente le montre. */
+const PF_STATUS = { cm: "cm", eb: "ebay", vt: "vinted" };
+/** Ligne de la collection qui correspond à la carte (pure : testée à part). */
+function saleMatch(rows, it, want) {
+  return rows.find((x) => !x.deleted && (x.status === "collection" || x.status === "avendre") && x.qty > 0 && x.game === want.game
+    && x.card_key === want.card_key && (x.rarity || "") === want.rarity && x.lang === want.lang && !!x.first_ed === want.first_ed && !!x.foil === want.foil
+    && (!x.condition || !want.condition || x.condition === want.condition) && !x.extra?.ebay?.listing) || null;
+}
+async function saleLink(list, pf, sess = current) {
+  if (!sb || !user || !list.length) return 0;
+  await accLoad(true); if (!accOn()) return 0;
+  const CI = await accMod(), st = PF_STATUS[pf], fresh = [];
+  let n = 0;
+  for (const it of list) {
+    let r = it.ci && accRowOf(it.ci);
+    if (r && r.status === "vendu") continue;   // déjà vendue : on n'y touche plus
+    const want = { ...CI.fromSession(it, sess.id), source: "vente:" + pf };
+    if (!r) {
+      const m = saleMatch(ACC.rows, it, want);
+      if (m && m.qty > it.qty) {   // la ligne en a plus : on en détache les exemplaires vendus
+        accPatch(m, { qty: m.qty - it.qty });
+        fresh.push({ ...want, location_id: m.location_id || null, buy_price: m.buy_price ?? null, tags: m.tags || [], source: m.source || want.source, status: st }); it.ci = it.id;
+      } else if (m) { it.ci = m.id; r = m; }
+      else { fresh.push({ ...want, status: st }); it.ci = it.id; }
+    }
+    if (r) accPatch(r, { status: st, qty: it.qty, condition: want.condition || r.condition, ...(want.price != null ? { price: want.price } : {}), ...(want.comment ? { comment: want.comment } : {}) });
+    n++;
+  }
+  if (fresh.length) {
+    const rows = await CI.insertRows(sb, fresh, { ignoreDuplicates: false });
+    ACC.rows = [...rows, ...ACC.rows.filter((r) => !rows.some((x) => x.id === r.id))]; accSave(); accChanged();
+  }
+  saveSession(sess);
+  return n;
+}
+/** Une fois l'annonce eBay en ligne : elle est notée sur la ligne de la collection (même forme que le site). */
+function saleLinkEbay(it) {
+  const r = it.ci && accRowOf(it.ci); if (!r || !it.ebay) return;
+  accPatch(r, { status: "ebay", extra: { ...(r.extra || {}), ebay: { sku: it.ebay.sku, offer: it.ebay.offer, listing: it.ebay.listing, env: it.ebay.env, at: it.ebay.at, qty: it.qty, price: it.ebay.price } } });
+}
+/** Ligne de la collection vendue (relevé eBay ou « Vendue » sur le site). */
+function saleSold(it) { const r = it.ci && accOn() && accRowOf(it.ci); return r && r.status === "vendu" ? r : null; }
 let salePublishing = false;
 async function salePublish(list, sess = current) {
   const pf = salePfOf(sess);
@@ -4209,6 +4266,7 @@ async function salePublish(list, sess = current) {
     const ps = list.flatMap((it) => (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean));
     if (ps.length) await sharePhotos(ps);
     for (const it of list) it.vtAt = Date.now();
+    saleLink(list, "vt", sess).catch((e) => console.warn(e));
     saveSession(sess); if (view === "card") renderCardPage();
     toast(`Description copiée${ps.length ? ` · ${ps.length} photo${ps.length > 1 ? "s" : ""} partagée${ps.length > 1 ? "s" : ""}` : ""} : colle-la dans l'annonce Vinted`, 5000); return;
   }
@@ -4221,9 +4279,10 @@ async function salePublish(list, sess = current) {
   try {
     toast("Connexion à eBay…");
     const st = await ebSeller();
+    await saleLink(ok, "eb", sess).catch((e) => { console.warn(e); toast("Collection non mise à jour : " + (e.message || e)); });
     for (const it of ok) {
       toast(`Publication ${done + 1}/${ok.length}…`);
-      try { await ebPublishOne(it, st); done++; saveSession(sess); } catch (e) { console.warn(e); fail = `${it.nameFR} : ${e.message}`; break; }
+      try { await ebPublishOne(it, st); saleLinkEbay(it); done++; saveSession(sess); } catch (e) { console.warn(e); fail = `${it.nameFR} : ${e.message}`; break; }
     }
   } catch (e) { fail = e.message; }
   salePublishing = false;
