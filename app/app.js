@@ -3876,6 +3876,17 @@ async function loadOrders() {
   ORD.loading = false; ORD.loaded = Date.now();
   renderOrders();
 }
+/* Code de l'extension d'une carte vendue (ex. JUSH), d'après son produit Cardmarket et la base Yu-Gi-Oh ; sinon le nom
+   de l'extension donné par l'export. */
+let ordSetCodes = null;
+function ordExt(l) {
+  if (!ordSetCodes && DATA?.prints) {
+    ordSetCodes = new Map();
+    for (const [k, rows] of Object.entries(DATA.prints)) for (const r of rows) for (const id of [].concat(r[3] || [])) if (id && !ordSetCodes.has(id)) ordSetCodes.set(id, k.slice(0, k.indexOf("-")));
+  }
+  const code = (l.game || "ygo") === "ygo" ? ordSetCodes?.get(l.pid) : "";
+  return `<span class="code"${l.set ? ` title="${esc(l.set)}"` : ""}>${esc(code || l.set || "")}${l.cn ? ` #${esc(l.cn)}` : ""}</span>`;
+}
 const ordNat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 const ordBinder = (c) => (String(c || "").match(/^([A-Za-zÀ-ÿ]+\d*)/) || [])[1] || "";
 /** En-tête d'une commande (vue « Par commande ») : toucher pour déplier ; son numéro de suivi, ou le bouton pour le scanner. */
@@ -3920,7 +3931,7 @@ function renderOrders() {
     const on = pk.has(l.key), name = l.nameOther || l.name;
     return `<label class="ord-it${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""} aria-label="Carte prélevée">
       <span class="ord-main"><b>${l.qty > 1 ? `<em class="ord-q">×${l.qty}</em> ` : ""}${esc(name)}</b>
-        <small>${l.cn ? `<span class="code">${esc(l.cn)}</span>` : esc(l.set)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}<span class="ord-lang">${esc(LANG_SHORT[l.lang] || l.lang || "")}</span>${l.first ? `<span class="ord-lang">1re</span>` : ""}${ORD.view === "order" ? "" : `<span class="ord-cde">Cde ${l.pos || "—"}</span>`}</small></span>
+        <small>${ordExt(l)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}<span class="ord-lang">${esc(LANG_SHORT[l.lang] || l.lang || "")}</span>${l.first ? `<span class="ord-lang">1re</span>` : ""}${ORD.view === "order" ? "" : `<span class="ord-cde">Cde ${l.pos || "—"}</span>`}</small></span>
       <span class="ord-side"><b class="ord-loc">${esc(l.comment || "—")}</b><span class="price">${esc(eur(l.price))}</span></span></label>`;
   };
   let rows = "";
@@ -3978,6 +3989,8 @@ function trackFind(line, mr = false) {
   for (const m of t.matchAll(/[A-Z]{2}\d{9}[A-Z]{2}/g)) if (s10ok(m[0])) out.push({ num: m[0], carrier: m[0][0] === "C" ? "colissimo" : "laposte", sure: true });
   // La Poste / Colissimo en France : 13 caractères, un chiffre puis une lettre (6A…, 8R… Colissimo ; 1L… Lettre suivie)
   for (const m of t.matchAll(/(?<![0-9])\d[A-Z]\d{11}(?![0-9])/g)) out.push({ num: m[0], carrier: m[0][0] === "1" ? "laposte" : "colissimo", sure: false });
+  // Sticker suivi La Poste : « SD : 880001568245758 », 14 chiffres puis un chiffre ou une lettre (le numéro sans « SD »)
+  for (const m of t.matchAll(/[S5]D(\d{14}[0-9A-Z])(?![0-9])/g)) out.push({ num: m[1], carrier: "laposte", sure: false });
   if (mr) for (const m of t.matchAll(/(?<![0-9])\d{8}(?![0-9])/g)) out.push({ num: m[0], carrier: "mondialrelay", sure: false });
   return out;
 }
@@ -4000,10 +4013,75 @@ function trackRect(v) {
   const x = Math.max(0, (g.left - dx) / sc), y = Math.max(0, (g.top - dy) / sc);
   return { x, y, w: Math.min(v.videoWidth - x, g.width / sc), h: Math.min(v.videoHeight - y, g.height / sc) };
 }
-async function openTrack(orderId, pos) {
-  TRACK.order = orderId; TRACK.pos = pos || ""; TRACK.last = "";
+/** Transporteur attendu d'après le mode d'envoi de la commande (relève) : on ne cherche que ses numéros. */
+function trackKind(orderId) {
+  const m = String(ORD.rel?.modes?.[orderId]?.methode || "");
+  if (!m) return null;
+  if (/mondial|relay|relais/i.test(m)) return "mondialrelay";
+  if (/colis/i.test(m)) return "colissimo";
+  if (/lettre|suivi|sticker|recommand|letter|tracked/i.test(m)) return "laposte";
+  return null;
+}
+/** Le numéro va-t-il avec le mode d'envoi ? (sans mode connu : tous les formats) */
+function trackFits(f) {
+  const k = TRACK.kind; if (!k) return true;
+  if (k === "mondialrelay") return f.carrier === "mondialrelay";
+  return f.carrier !== "mondialrelay";   // La Poste et Colissimo partagent des formats (13 caractères, international)
+}
+/* Suivis en chaîne : les commandes à suivre (mode d'envoi suivi, ou pas encore connu), dans l'ordre des commandes.
+   On passe de l'une à l'autre sans fermer la caméra ; après « Valider », la suivante sans numéro s'ouvre seule. */
+function trackOrders() {
+  const m = new Map();
+  for (const l of ORD.rel ? releveLines(ORD.rel) : []) { if (!m.has(l.orderId)) m.set(l.orderId, []); m.get(l.orderId).push(l); }
+  return [...m.entries()].filter(([id]) => { const md = ORD.rel?.modes?.[id]; return !md || md.suivi; })
+    .map(([id, ls]) => ({ id, pos: ls[0].pos || "", ls })).sort((a, b) => (a.pos || 0) - (b.pos || 0));
+}
+function trackSet(orderId, pos) {
+  TRACK.order = orderId; TRACK.pos = pos || ""; TRACK.last = ""; TRACK.kind = trackKind(orderId); TRACK.menu = false;
   $("trackTitle").textContent = `Suivi · commande ${TRACK.pos || orderId}`;
-  $("trackRes").hidden = true; $("trackCam").hidden = false; $("trackInfo").textContent = "Ouverture de la caméra…";
+  $("trackRes").hidden = true; $("trackCam").classList.remove("res");
+  renderTrackOrd();
+}
+/** Lecture de l'étiquette (le lecteur est chargé une fois, puis gardé jusqu'à la fermeture). */
+function trackGo() {
+  const tok = ++TRACK.loop;
+  if (!TRACK.ready) $("trackInfo").textContent = "Chargement du lecteur…";
+  getEngine().then(() => {
+    TRACK.ready = true; if (tok !== TRACK.loop) return;
+    $("trackInfo").textContent = `Vise le numéro de l'étiquette${TRACK.kind ? ` · ${CARRIER_NAME[TRACK.kind]}` : ""}`;
+    TRACK.how = visualScanner?.engine === "gpu" && visualScanner.ocr ? "moteur GPU" : "moteur CPU"; trackTick(tok);
+  }).catch((e) => { console.warn(e); $("trackInfo").textContent = "Lecteur indisponible : saisis le numéro à la main"; });
+}
+/** Récapitulatif de la commande sous le cadre : cartes à mettre dans le colis ; menu pour choisir une autre commande. */
+function renderTrackOrd() {
+  const box = $("trackOrd"), all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order), o = all[i];
+  if (!o) { box.hidden = true; return; }
+  box.hidden = false;
+  const n = o.ls.reduce((t, l) => t + l.qty, 0), amt = o.ls.reduce((t, l) => t + (l.price || 0) * l.qty, 0), md = ORD.rel?.modes?.[o.id], s = ORD.suivis[o.id];
+  const left = all.filter((x) => !ORD.suivis[x.id]).length;
+  const head = `<div class="to-head"><button class="to-nav" type="button" data-tnav="-1" aria-label="Commande précédente"${i > 0 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button>
+    <button class="to-pick" type="button" data-tmenu aria-expanded="${!!TRACK.menu}"><b>Commande ${esc(String(o.pos))} <svg class="ico sm"><use href="#i-chev"/></svg></b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${md?.methode ? ` · ${esc(md.methode)}` : ""}</small></button>
+    <button class="to-nav" type="button" data-tnav="1" aria-label="Commande suivante"${i < all.length - 1 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button></div>`;
+  const state = `<p class="to-state">${s ? `Suivi déjà saisi : <b>${esc(s.tracking)}</b> (un nouveau scan le remplace)` : `${i + 1} / ${all.length} · ${left ? `${left} sans suivi` : "tous les suivis sont saisis ✓"}`}</p>`;
+  const body = TRACK.menu
+    ? `<div class="to-list">${all.map((x) => { const sx = ORD.suivis[x.id], nx = x.ls.reduce((t, l) => t + l.qty, 0);
+        return `<button class="to-row${x.id === o.id ? " on" : ""}" type="button" data-tgo="${esc(x.id)}"><b>Commande ${esc(String(x.pos))}</b><small>${nx} carte${nx > 1 ? "s" : ""}</small><span class="${sx ? "ok" : ""}">${sx ? esc(sx.tracking) : "sans suivi"}</span></button>`; }).join("")}</div>`
+    : `<div class="to-list">${[...o.ls].sort((a, b) => ordNat.compare(a.comment || "", b.comment || "")).map((l) => `<div class="to-card">${l.qty > 1 ? `<em>×${l.qty}</em>` : ""}<span><b>${esc(l.nameOther || l.name)}</b><small>${ordExt(l)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}</small></span><i>${esc(l.comment || "—")}</i></div>`).join("")}</div>`;
+  box.innerHTML = head + state + body;
+}
+function trackSwitch(id) {
+  const o = trackOrders().find((x) => x.id === id); if (!o) return;
+  trackSet(o.id, o.pos); trackGo();
+}
+$("trackOrd").addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-tnav]");
+  if (nav) { const all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order), o = all[i + +nav.dataset.tnav]; if (o) trackSwitch(o.id); return; }
+  if (e.target.closest("[data-tmenu]")) { TRACK.menu = !TRACK.menu; renderTrackOrd(); return; }
+  const go = e.target.closest("[data-tgo]"); if (go) trackSwitch(go.dataset.tgo);
+});
+async function openTrack(orderId, pos) {
+  trackSet(orderId, pos); TRACK.ready = false;
+  $("trackCam").hidden = false; $("trackInfo").textContent = "Ouverture de la caméra…";
   TRACK.hadEngine = !!engineP;   // déjà chargé pour le scan de cartes : on le garde à la fermeture
   try {
     TRACK.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -4016,9 +4094,7 @@ async function openTrack(orderId, pos) {
   if ("BarcodeDetector" in window) {
     try { const f = await BarcodeDetector.getSupportedFormats(); const want = ["code_128", "data_matrix", "qr_code"].filter((x) => f.includes(x)); if (want.length) TRACK.det = new BarcodeDetector({ formats: want }); } catch {}
   }
-  $("trackInfo").textContent = "Chargement du lecteur…";
-  const tok = ++TRACK.loop;
-  getEngine().then(() => { if (tok === TRACK.loop) $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette"; TRACK.how = visualScanner?.engine === "gpu" && visualScanner.ocr ? "moteur GPU" : "moteur CPU"; trackTick(tok); }).catch((e) => { console.warn(e); $("trackInfo").textContent = "Lecteur indisponible : saisis le numéro à la main"; });
+  trackGo();
 }
 async function trackTick(tok) {
   if (tok !== TRACK.loop || $("trackCam").hidden || !$("trackRes").hidden) return;
@@ -4026,15 +4102,15 @@ async function trackTick(tok) {
   if (v.videoWidth) {
     try {
       let found = [];
-      if (TRACK.det) for (const c of await TRACK.det.detect(v)) found.push(...trackFind(c.rawValue, true).map((x) => ({ ...x, sure: true })));
+      if (TRACK.det) for (const c of await TRACK.det.detect(v)) found.push(...trackFind(c.rawValue, true).filter(trackFits).map((x) => ({ ...x, sure: true })));
       if (!found.length) {
         const r = trackRect(v), c = grab(v, r.x, r.y, r.w, r.h, 1280);
         const raw = await detectText(c, 960);
         // un numéro imprimé par groupes (« 6A 123 456 789 01 ») sort en plusieurs morceaux : ils sont lus ensemble
         const boxes = trackLines(raw).filter((b) => b.w > b.h * 2.5).sort((a, b) => b.h - a.h).slice(0, 12);
         const texts = []; for (const b of boxes) { if (tok !== TRACK.loop) return; texts.push(await recognize(c, b)); }
-        const mr = texts.some((s) => /MONDIAL|RELAY/i.test(s));
-        for (const s of texts) found.push(...trackFind(s, mr));
+        const mr = TRACK.kind ? TRACK.kind === "mondialrelay" : texts.some((s) => /MONDIAL|RELAY/i.test(s));
+        for (const s of texts) found.push(...trackFind(s, mr).filter(trackFits));
         // ce que le lecteur voit, affiché sous le titre : aide à viser (et à comprendre une étiquette qui ne passe pas)
         const seen = texts.map((s) => s.replace(/\s+/g, "")).filter((s) => /\d{4}/.test(s)).sort((a, b) => b.length - a.length)[0];
         if (!found.length) $("trackInfo").textContent = raw.length ? `Lu : ${seen || "pas de numéro"} · ${TRACK.how}` : `Aucun texte vu · ${TRACK.how}`;
@@ -4052,10 +4128,10 @@ function trackShow(f) {
   TRACK.loop++;   // la lecture s'arrête
   $("trackInfo").textContent = f ? "Numéro lu" : "Saisie à la main";
   $("trackNum").value = f?.num || "";
-  const car = f?.carrier || "colissimo";
+  const car = TRACK.kind || f?.carrier || "colissimo";
   $("trackCarrier").querySelectorAll("[data-carrier]").forEach((b) => b.classList.toggle("on", b.dataset.carrier === car));
   $("trackHint").textContent = f ? "Vérifie le numéro : l'acheteur le verra sur Cardmarket." : "Tape le numéro tel qu'il est sur l'étiquette.";
-  $("trackRes").hidden = false;
+  $("trackRes").hidden = false; $("trackCam").classList.add("res");
   if (!f) $("trackNum").focus();
 }
 function closeTrack() {
@@ -4078,7 +4154,11 @@ async function saveTrack() {
     const { error } = await sb.from("suivis").upsert({ user_id: user.id, order_id: TRACK.order, tracking: num, carrier, updated_at: new Date().toISOString(), sent_at: null });
     if (error) throw error;
     ORD.suivis[TRACK.order] = { order_id: TRACK.order, tracking: num, carrier, sent_at: null };
-    closeTrack(); renderOrders(); toast(`Suivi ajouté : ${num}`);
+    renderOrders();
+    const all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order);
+    const next = [...all.slice(i + 1), ...all.slice(0, Math.max(0, i))].find((o) => !ORD.suivis[o.id]);
+    if (next) { toast(`Suivi ajouté : ${num} · commande ${next.pos}`); trackSet(next.id, next.pos); trackGo(); }
+    else { closeTrack(); toast(`Suivi ajouté : ${num} · tous les suivis sont saisis ✓`); }
   } catch (e) { console.warn(e); toast("Suivi non enregistré (réseau ?)"); }
 }
 /* Feuille d'un suivi déjà enregistré : le changer (nouveau scan) ou le supprimer du compte. Supprimer ici ne l'enlève pas de
@@ -4113,7 +4193,7 @@ $("trackSheet").addEventListener("click", async (e) => {
 });
 $("trackClose").addEventListener("click", closeTrack);
 $("trackManual").addEventListener("click", () => trackShow(null));
-$("trackAgain").addEventListener("click", () => { $("trackRes").hidden = true; TRACK.last = ""; $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette"; const tok = ++TRACK.loop; trackTick(tok); });
+$("trackAgain").addEventListener("click", () => { $("trackRes").hidden = true; $("trackCam").classList.remove("res"); TRACK.last = ""; trackGo(); });
 $("trackOk").addEventListener("click", saveTrack);
 $("trackCarrier").addEventListener("click", (e) => { const b = e.target.closest("[data-carrier]"); if (!b) return; $("trackCarrier").querySelectorAll("[data-carrier]").forEach((x) => x.classList.toggle("on", x === b)); });
 /** Listes › choix : même en-tête que l'accueil (logo, bonjour, synchro, total), copié sans les identifiants. */

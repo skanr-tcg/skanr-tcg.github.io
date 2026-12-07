@@ -1000,7 +1000,7 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .track-cam{position:fixed;inset:0;z-index:45;background:#000}
 .track-cam[hidden]{display:none}
 .track-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.track-guide{position:absolute;left:5%;right:5%;top:30%;height:26%;border:2px solid var(--cyan);border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+.track-guide{position:absolute;left:5%;right:5%;top:22%;height:24%;border:2px solid var(--cyan);border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
 .track-top{position:absolute;left:0;right:0;top:0;padding:calc(var(--safe-t,0px) + 14px) 16px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .track-top b{font:800 italic 20px var(--f-title)}
 .track-top span{font-size:13px;opacity:.9}
@@ -1055,3 +1055,33 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 #trackSheet .ts-warn{color:var(--warn,#f2a541);margin:8px 0 0}
 #trackSheet .ts-acts{display:flex;gap:8px;margin-top:16px}
 #trackSheet .ts-acts .btn{flex:1;justify-content:center}
+
+/* Suivis en chaîne : récapitulatif de la commande sous le cadre de scan, flèches et menu des commandes */
+.track-ord{position:absolute;left:10px;right:10px;top:calc(46% + 12px);bottom:calc(var(--safe-b,0px) + 78px);display:flex;flex-direction:column;gap:6px;padding:10px 10px 8px;border-radius:16px;background:rgba(10,13,20,.66);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;min-height:0}
+.track-ord[hidden],.track-cam.res .track-ord{display:none}
+.to-head{display:flex;align-items:center;gap:8px}
+.to-nav{position:relative;isolation:isolate;flex:none;width:44px;height:40px;display:grid;place-items:center;background:none;border:0;color:var(--ink);cursor:pointer}
+.to-nav::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);border-radius:5px;background:var(--surface);border:1px solid var(--line-2,#2b3140)}
+.to-nav[data-tnav="-1"] .ico{transform:rotate(180deg)}
+.to-nav:disabled{opacity:.35}
+.to-pick{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;color:#fff;cursor:pointer;padding:2px 0}
+.to-pick b{font:800 italic 17px var(--f-title);display:flex;align-items:center;gap:4px}
+.to-pick b .ico{transform:rotate(90deg);transition:transform .15s}
+.to-pick[aria-expanded="true"] b .ico{transform:rotate(-90deg)}
+.to-pick small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.to-state{margin:0;text-align:center;font-size:11.5px;color:var(--muted)}
+.to-state b{color:var(--ink);font-family:var(--f-mono)}
+.to-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;-webkit-overflow-scrolling:touch}
+.to-card{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid rgba(255,255,255,.07)}
+.to-card em{flex:none;font:800 13px var(--f-mono);color:var(--cyan);font-style:normal}
+.to-card>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.to-card>span>b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.to-card small{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.to-card small .code{font-family:var(--f-mono);color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.to-card>i{flex:none;font:700 12px var(--f-mono);font-style:normal;color:var(--gold,#f2c14e)}
+.to-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:9px 6px;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);color:#fff;text-align:left;cursor:pointer;font:inherit}
+.to-row b{font-size:13.5px}
+.to-row small{font-size:11px;color:var(--muted)}
+.to-row span{font:600 11.5px var(--f-mono);color:var(--warn,#f2a541)}
+.to-row span.ok{color:var(--ok,#4fd18b)}
+.to-row.on{background:rgba(47,211,255,.12);border-radius:8px}

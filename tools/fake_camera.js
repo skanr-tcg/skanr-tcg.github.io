@@ -17,7 +17,7 @@
     g.globalAlpha = 1;
     if (st.card && st.card.startsWith("label:")) {   // étiquette de colis (scan du numéro de suivi)
       const num = st.card.slice(6), lw = W * 0.8, lh = lw * 0.62;
-      g.save(); g.translate(W / 2, H * 0.37); g.rotate(-1.5 * Math.PI / 180);
+      g.save(); g.translate(W / 2, H * 0.33); g.rotate(-1.5 * Math.PI / 180);
       g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 30; g.fillStyle = "#f6f6f2"; g.fillRect(-lw / 2, -lh / 2, lw, lh); g.shadowBlur = 0;
       g.fillStyle = "#111"; g.font = "bold 46px Arial"; g.textAlign = "left";
       g.fillText(/^\d{8}$/.test(num) ? "MONDIAL RELAY" : "COLISSIMO", -lw / 2 + 40, -lh / 2 + 70);
