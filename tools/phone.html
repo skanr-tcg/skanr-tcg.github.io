@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SkanR · aperçu téléphone en direct</title>
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+:root{--bg:#070a10;--surface:#10131b;--surface-2:#1a1e29;--line:#1d212c;--ink:#eef3fa;--muted:#8a9ab5;--o:#2fd3ff;--ink-o:#03141c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(900px 600px at 80% -10%,#0c1f38,transparent 60%),var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,select{font:inherit;color:inherit}
+.wrap{display:grid;grid-template-columns:auto 300px;gap:32px;justify-content:center;align-items:start;padding:18px}
+@media (max-width:760px){.wrap{grid-template-columns:1fr;justify-items:center;gap:16px;padding:10px}aside{width:100%;max-width:420px}}
+.box{position:relative}
+.phone{position:absolute;left:0;top:0;transform-origin:top left;background:#000;border-radius:54px;padding:12px;box-shadow:0 0 0 2px #2a2f3a,0 30px 80px rgba(0,0,0,.6)}
+iframe{display:block;border:0;border-radius:42px;background:#000}
+aside h1{margin:4px 0 2px;font-size:20px}
+aside p{margin:0 0 14px;color:var(--muted)}
+.grp{background:var(--surface);border-radius:10px;padding:12px;margin-bottom:10px}
+.grp h2{margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.b{border:1px solid transparent;border-radius:8px;background:var(--surface-2);padding:7px 11px;cursor:pointer;font-weight:600}
+.b.on{border-color:var(--o);color:var(--o)}
+.b.pri{background:var(--o);color:var(--ink-o)}
+select{width:100%;background:var(--surface-2);border:0;border-radius:8px;padding:8px}
+.st{font-size:12px;color:var(--muted);margin-top:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4fd18b;margin-right:6px}
+.flash{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--o);color:var(--ink-o);padding:6px 14px;border-radius:16px;font-weight:700;display:none}
+kbd{background:var(--surface-2);border-radius:4px;padding:0 5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box" id="box"><div class="phone" id="phone"><iframe id="f" title="Appli SkanR"></iframe></div></div>
+  <aside>
+    <h1>Aperçu téléphone</h1>
+    <p>La vraie appli, à la taille d'un téléphone. Elle se recharge seule quand un fichier change. Crayon orange à droite de l'écran = noter un changement.</p>
+    <div class="grp"><h2>Aller à</h2><div class="btns" id="views">
+      <button class="b" data-v="scan">Scanner</button><button class="b" data-v="home">Accueil</button><button class="b" data-v="list">Listes</button><button class="b" data-v="photos">Photos</button><button class="b" data-v="settings">Réglages</button>
+    </div></div>
+    <div class="grp"><h2>Carte devant la caméra</h2>
+      <select id="card">
+        <option value="">Aucune (table vide)</option>
+        <option value="46986414">Magicien Sombre</option>
+        <option value="89631139">Dragon Blanc aux Yeux Bleus</option>
+        <option value="14558127">Ash Blossom &amp; Joyous Spring</option>
+        <option value="84211599">Pot de Prospérité</option>
+        <option value="83764719">Monster Reborn</option>
+      </select>
+      <div class="st">Fausse caméra : le scanner lit vraiment la carte affichée.</div>
+    </div>
+    <div class="grp"><h2>Téléphone</h2><div class="btns" id="devs">
+      <button class="b" data-d="390x844">iPhone 15</button><button class="b" data-d="430x932">iPhone Pro Max</button><button class="b" data-d="375x667">iPhone SE</button><button class="b" data-d="412x915">Android</button>
+    </div></div>
+    <div class="grp"><div class="btns"><button class="b pri" id="reload">Recharger</button><button class="b" id="auto">Rechargement auto</button></div>
+      <div class="st" id="state"><span class="dot"></span>En direct</div></div>
+    <p>Les notes du crayon vont dans <kbd>feedback/ui-notes.md</kbd> : dis-moi « je t'ai fait des annotations ».</p>
+  </aside>
+</div>
+<div class="flash" id="flash">Appli mise à jour ✓</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const S = Object.assign({ dev: "390x844", view: "scan", card: "46986414", auto: true }, JSON.parse(localStorage.getItem("phone-preview") || "{}"));
+const save = () => localStorage.setItem("phone-preview", JSON.stringify(S));
+const f = $("#f");
+function fit() {
+  const [w, h] = S.dev.split("x").map(Number), pw = w + 24, ph = h + 24;
+  f.width = w; f.height = h;
+  const narrow = innerWidth <= 760, availW = narrow ? innerWidth - 20 : innerWidth - 300 - 32 - 36;
+  const s = Math.min(1, (innerHeight - (narrow ? 20 : 36)) / ph, availW / pw);
+  $("#phone").style.transform = `scale(${s})`; $("#box").style.width = pw * s + "px"; $("#box").style.height = ph * s + "px";
+}
+function marks() {
+  document.querySelectorAll("#devs .b").forEach((b) => b.classList.toggle("on", b.dataset.d === S.dev));
+  document.querySelectorAll("#views .b").forEach((b) => b.classList.toggle("on", b.dataset.v === S.view));
+  $("#auto").classList.toggle("on", S.auto); $("#card").value = S.card;
+  $("#state").innerHTML = S.auto ? '<span class="dot"></span>En direct : rechargé à chaque changement' : "Rechargement auto arrêté";
+}
+const win = () => f.contentWindow, doc = () => f.contentDocument;
+// vue affichée dans l'appli (pour la retrouver après un rechargement)
+function curView() { const v = doc()?.querySelector("section.view:not([hidden])"); return v ? v.id.replace("view-", "") : S.view; }
+function go(v) {
+  S.view = v; save(); marks();
+  const t = doc()?.querySelector(`.tab[data-view="${v}"]`); if (t) t.click();
+}
+function load() { f.src = "/?phone=1"; }
+f.addEventListener("load", () => {
+  // l'appli démarre sur l'Accueil : on la ramène sur la page affichée avant
+  let n = 0; const t = setInterval(() => {
+    const d = doc(); n++;
+    if (win()?.__fakeCam) win().__fakeCam.set(S.card);
+    if (d?.querySelector(`.tab[data-view="${S.view}"]`) && d.querySelector("section.view:not([hidden])")) { clearInterval(t); if (S.view !== "home") go(S.view); }
+    if (n > 60) clearInterval(t);
+  }, 150);
+});
+$("#views").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) go(b.dataset.v); });
+$("#devs").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b) return; S.dev = b.dataset.d; save(); marks(); fit(); });
+$("#card").addEventListener("change", (e) => { S.card = e.target.value; save(); win()?.__fakeCam?.set(S.card); });
+$("#reload").addEventListener("click", () => { S.view = curView(); save(); load(); });
+$("#auto").addEventListener("click", () => { S.auto = !S.auto; save(); marks(); });
+addEventListener("resize", fit);
+// rechargement automatique : un fichier de l'appli a changé (sauf pendant l'écriture d'une note)
+let stamp = null;
+setInterval(() => {
+  if (!S.auto || document.hidden) return;
+  fetch("/__mtime").then((r) => r.json()).then((m) => {
+    if (stamp === null) { stamp = m; return; }
+    if (m === stamp) return;
+    if (doc()?.querySelector(".an-edit")) return;   // une note est en cours : on attend
+    stamp = m; S.view = curView(); save(); load();
+    const fl = $("#flash"); fl.style.display = "block"; setTimeout(() => (fl.style.display = "none"), 1600);
+  }).catch(() => {});
+}, 1000);
+fit(); marks(); load();
+</script>
+</body>
+</html>

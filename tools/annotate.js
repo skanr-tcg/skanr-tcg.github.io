@@ -19,6 +19,7 @@
   .an-count{position:absolute;top:-6px;left:-6px;min-width:20px;height:20px;border-radius:10px;background:#2fd3ff;color:#03141c;font:700 11px Inter,sans-serif;display:grid;place-items:center;padding:0 5px}
   .an-bar{position:fixed;left:8px;right:8px;top:8px;z-index:100001;background:#0b111c;border:1px solid #2e3f5c;border-top:2px solid #ff5b3a;border-radius:8px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.6)}
   .an-bar .an-where{flex:1 1 100%;font-size:12px;color:#8a9ab5}
+  .an-bar.an-low{top:auto;bottom:8px}
   .an-bar .an-where b{color:#eef3fa}
   .an-hl{position:fixed;z-index:99998;pointer-events:none;border:2px solid #ff5b3a;background:rgba(255,91,58,.12);border-radius:3px;transition:all .06s}
   .an-hint{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);white-space:nowrap;font-size:13px;z-index:100001;background:#ff5b3a;color:#1e0802;font-weight:700;padding:8px 14px;border-radius:4px;pointer-events:none}
@@ -92,6 +93,7 @@
       <button data-a="draw">${svg(I.lasso)} Entourer</button>
       <button data-a="page">${svg(I.page)} Note sur la page</button>
       <button data-a="list">${svg(I.list)} Mes notes</button>
+      <button data-a="move" title="Mettre la barre en haut ou en bas de l'écran">⇅ ${localStorage.getItem("an-bar-low") ? "En haut" : "En bas"}</button>
       ${MAQ ? "" : `<button data-a="demo">${svg(I.cards)} Cartes de démo</button>`}
       <button data-a="close" aria-label="Fermer">${svg(I.x)}</button></div>`);
     bar.onclick = (e) => {
@@ -102,17 +104,20 @@
       if (a === "list") openList();
       if (a === "demo") demo();
       if (a === "close") closeBar();
+      if (a === "move") { const low = !localStorage.getItem("an-bar-low"); low ? localStorage.setItem("an-bar-low", "1") : localStorage.removeItem("an-bar-low"); closeBar(); openBar(); }
     };
+    bar.classList.toggle("an-low", !!localStorage.getItem("an-bar-low"));
     refresh();
   }
   function closeBar() { stopAim(); bar?.remove(); bar = null; }
 
   /* aiming */
   function startAim() {
-    aiming = true; hl ??= el('<div class="an-hl"></div>'); hint ??= el('<div class="an-hint">Clique sur l\'élément à changer · Échap = annuler</div>');
+    aiming = true; barHide(true); hl ??= el('<div class="an-hl"></div>'); hint ??= el('<div class="an-hint">Clique sur l\'élément à changer · Échap = annuler</div>');
     hl.style.display = "block"; hint.style.display = "block";
   }
-  function stopAim() { aiming = false; if (hl) hl.style.display = "none"; if (hint) hint.style.display = "none"; }
+  const barHide = (on) => { if (bar) bar.style.display = on ? "none" : ""; };
+  function stopAim() { aiming = false; barHide(false); if (hl) hl.style.display = "none"; if (hint) hint.style.display = "none"; }
   document.addEventListener("mousemove", (e) => {
     if (!aiming || e.target.closest("[data-annot]")) return;
     const r = pickable(e.target).getBoundingClientRect();
@@ -130,7 +135,7 @@
   let drawLayer = null, tempShape = null;
   const pathOf = (pts) => pts.map((p, i) => (i ? "L" : "M") + p[0] + "," + p[1]).join(" ") + " Z";
   function startDraw() {
-    stopAim(); drawLayer?.remove();
+    stopAim(); barHide(true); drawLayer?.remove();
     drawLayer = el('<div class="an-draw"><svg><path d=""/></svg></div>');
     hint ??= el('<div class="an-hint"></div>'); hint.textContent = "Entoure la zone à changer (clic maintenu) · Échap = annuler"; hint.style.display = "block";
     const path = drawLayer.querySelector("path"); let pts = null;
@@ -140,7 +145,7 @@
       if (!pts || pts.length < 4) { pts = null; return; }
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
       const B = { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
-      drawLayer.remove(); drawLayer = null; hint.style.display = "none";
+      drawLayer.remove(); drawLayer = null; hint.style.display = "none"; barHide(false);
       // élément qui contient toute la zone : sert d'ancre pour reposer le dessin au bon endroit plus tard
       const cx = (B.left + B.right) / 2, cy = (B.top + B.bottom) / 2;
       let a = document.elementsFromPoint(cx, cy).find((x) => !x.closest("[data-annot]"));

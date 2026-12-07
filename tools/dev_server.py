@@ -7,12 +7,17 @@ Sert le dossier app/ comme http.server, avec trois différences :
   (bouton crayon pour noter ce qu'il faut changer) ;
 - les maquettes se rechargent seules dès qu'un de leurs fichiers change (/__mtime) ;
 - sw.js est remplacé par un service worker vide : on voit toujours la dernière version des fichiers ;
-- /__notes lit / écrit les notes dans feedback/ui-notes.json (+ feedback/ui-notes.md, lisible).
+- /__notes lit / écrit les notes dans feedback/ui-notes.json (+ feedback/ui-notes.md, lisible) ;
+- /__phone : aperçu téléphone de la vraie appli (tools/phone.html), rechargé à chaque changement, avec une
+  fausse caméra (tools/fake_camera.js, ajoutée seulement aux adresses ?phone=1) qui filme une carte sur une table ;
+  /__card/<passcode>.jpg donne l'image de la carte (YGOPRODeck, gardée dans feedback/.cartes/).
 Rien de tout ça n'est publié : l'appli en ligne ne change pas.
 """
 import argparse
 import json
+import re
 import time
+import urllib.request
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +25,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 ANNOTATE = ROOT / "tools" / "annotate.js"
+PHONE = ROOT / "tools" / "phone.html"
+FAKECAM = ROOT / "tools" / "fake_camera.js"
+CARDS = ROOT / "feedback" / ".cartes"
+# fichiers de l'appli surveillés pour le rechargement automatique (en plus des dossiers web, pc, core)
+APP_FILES = ("index.html", "app.js", "style.css", "theme-skanr.css", "offline-games.js", "visual-scan.js")
 NOTES = ROOT / "feedback" / "ui-notes.json"
 NOTES_MD = ROOT / "feedback" / "ui-notes.md"
 EMPTY_SW = b"self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));"
@@ -68,6 +78,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path in ("/", "/index.html"):
             html = (APP / "index.html").read_text(encoding="utf-8")
             html = html.replace("</body>", '<script src="/__annotate.js"></script>\n</body>')
+            if "phone=1" in self.path:   # aperçu téléphone : fausse caméra avant tout le reste
+                html = html.replace("<head>", '<head>\n<script src="/__fakecam.js"></script>', 1)
             return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
         for sub in ("web", "pc"):                       # maquettes (web) et site en construction (pc)
             if path.startswith(f"/{sub}/") and (path.endswith(".html") or path == f"/{sub}/"):
@@ -77,9 +89,26 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
         if path == "/__mtime":
             last = max((x.stat().st_mtime for d in ("web", "pc", "core") for x in (APP / d).rglob("*") if x.is_file() and ".git" not in x.parts), default=0)
+            last = max([last] + [(APP / f).stat().st_mtime for f in APP_FILES if (APP / f).is_file()] + [x.stat().st_mtime for x in (ANNOTATE, FAKECAM)])
             return self.send_bytes(json.dumps(last).encode(), "application/json")
         if path == "/sw.js":
             return self.send_bytes(EMPTY_SW, "text/javascript")
+        if path == "/__phone":
+            return self.send_bytes(PHONE.read_bytes(), "text/html; charset=utf-8")
+        if path == "/__fakecam.js":
+            return self.send_bytes(FAKECAM.read_bytes(), "text/javascript; charset=utf-8")
+        m = re.fullmatch(r"/__card/(\d{4,10})\.jpg", path)
+        if m:
+            f = CARDS / f"{m.group(1)}.jpg"
+            if not f.is_file():
+                try:
+                    req = urllib.request.Request(f"https://images.ygoprodeck.com/images/cards/{m.group(1)}.jpg", headers={"User-Agent": "skanr-dev-preview"})
+                    data = urllib.request.urlopen(req, timeout=15).read()
+                    CARDS.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(data)
+                except OSError:
+                    return self.send_error(404)
+            return self.send_bytes(f.read_bytes(), "image/jpeg")
         if path == "/__annotate.js":
             return self.send_bytes(ANNOTATE.read_bytes(), "text/javascript; charset=utf-8")
         if path == "/__notes":
@@ -121,4 +150,5 @@ if __name__ == "__main__":
     print(f"Appli + mode annotation : http://localhost:{port}  (notes : {NOTES_MD})")
     print(f"Maquettes du site       : http://localhost:{port}/web/  (rechargement automatique)")
     print(f"Site en construction    : http://localhost:{port}/pc/")
+    print(f"Aperçu téléphone        : http://localhost:{port}/__phone  (fausse caméra, rechargement automatique)")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
