@@ -5,7 +5,7 @@
    les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask } from "./store.js";
 import { LANG_SHORT } from "../core/games.js";
-import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection } from "./releve.js";
+import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
 import { ebayStatus, sellerReady } from "./ebay.js";
 import { publishItem, withdrawItem, blockers, priceOf, basePrice, listingUrl, ebaySales } from "./ebaysell.js";
@@ -215,25 +215,47 @@ function picking(a, orders, st) {
   const lines = [...all].sort(shipView === "order" ? (x, y) => x.pos - y.pos || byLoc(x, y) : byLoc);
   const group = (l) => shipView === "order" ? `Commande ${l.pos || ""} · ${l.orderId}` : place(l).binder ? `Classeur ${place(l).binder}` : "Sans emplacement";
   const done = all.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0), tot = all.reduce((s, l) => s + l.qty, 0);
-  let last = "";
-  const rows = lines.map((l) => {
-    const g = group(l), head = g !== last ? `<div class="binder">${esc(g)}</div>` : ""; last = g;
+  const rowOf = (l) => {
     const it = item(l), on = pk.has(l.key), code = it ? (it.card_key || "").replace(/-[^-]*$/, "") : "", note = a.none.includes(l) ? '<em class="new soft" title="Vendue sur Cardmarket, absente de ta collection SkanR">hors collection</em>' : a.doubt.some(([x]) => x === l) ? '<em class="new warn">à vérifier</em>' : "";
-    return head + `<label class="pick${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""}>
-      ${(() => { const c = it || { game: l.game || "ygo", cm_id: l.pid, card_key: "", name: l.name, extra: { nameEN: l.nameOther } }; return `<span class="mini" data-hd="${esc(imgHd(c))}">${imgTag(c, "")}`; })()}<b class="qty${l.qty > 1 ? " many" : ""}" title="Quantité : ${l.qty}">×${l.qty}</b></span>
+    return `<label class="pick${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""}>
       <span class="num cdeN" title="Commande ${esc(l.orderId)}">${l.pos || "—"}</span>
+      ${(() => { const c = it || { game: l.game || "ygo", cm_id: l.pid, card_key: "", name: l.name, extra: { nameEN: l.nameOther } }; return `<span class="mini" data-hd="${esc(imgHd(c))}">${imgTag(c, "")}`; })()}<b class="qty${l.qty > 1 ? " many" : ""}" title="Quantité : ${l.qty}">×${l.qty}</b></span>
       <span class="loc">${esc(l.comment || "—")}</span>
+      <span class="ext" title="${esc(l.set)}"><b>${esc(code || l.set)}</b>${l.cn ? ` #${esc(l.cn)}` : ""}</span>
       <span class="tags">${l.rarity ? rarIcon(l.rarity, l.game) : ""}${l.cond ? condBadge(l.cond) : ""}${flag(l.lang)}${l.first ? '<em title="1re édition">1re</em>' : ""}</span>
       <span class="card"><b>${esc(l.name)}${l.version ? ` <small class="faint">${esc(l.version)}</small>` : ""}${note}</b>${(() => { const en = it?.extra?.nameEN || (l.nameOther !== l.name ? l.nameOther : ""); return en && en !== l.name ? `<i>${esc(en)}</i>` : ""; })()}</span>
-      <span class="ext" title="${esc(l.set)}"><b>${esc(code || l.set)}</b>${l.cn ? ` #${esc(l.cn)}` : ""}</span>
       <span class="r">${eur(l.price)}</span></label>`;
+  };
+  // groupes qu'on déplie / replie d'un clic sur leur en-tête : emplacements ouverts par défaut, commandes repliées
+  const cardOf = (l) => item(l) || { game: l.game || "ygo", cm_id: l.pid, card_key: "", name: l.name, extra: { nameEN: l.nameOther } };
+  const groups = new Map(); for (const l of lines) { const g = group(l); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(l); }
+  const rows = [...groups].map(([g, ls]) => {
+    const isOrder = shipView === "order", open = isOrder ? shipOpen.has(g) : !shipClosed.has(g);
+    const n = ls.reduce((s, l) => s + l.qty, 0), got = ls.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0);
+    const count = `<span class="gcount${got === n ? " ok" : ""}">${got ? `${got}/` : ""}${n} carte${n > 1 ? "s" : ""}</span>`;
+    const side = isOrder ? orderSide(ls, open, cardOf) : "";
+    return `<div class="binder grp${open ? " open" : ""}${isOrder ? " ord" : ""}" data-grp="${esc(g)}" role="button" tabindex="0" aria-expanded="${open}"><span class="gchev" aria-hidden="true">›</span><span class="gname">${isOrder ? `<b>Commande ${esc(String(ls[0].pos || ""))}</b><small>${esc(ls[0].orderId)}</small>` : esc(g)}</span>${count}${side}</div>${open ? (isOrder ? CARD_HEAD.replace("cols-head", "cols-head sub") : "") + ls.map(rowOf).join("") : ""}`;
   }).join("");
   return `<div class="bar2"><div class="seg" id="shipView"><button data-sv="loc" class="${shipView === "loc" ? "on" : ""}">Par emplacement</button><button data-sv="order" class="${shipView === "order" ? "on" : ""}">Par commande</button></div>
     <span class="pprog"><b>${done}</b> / ${tot} carte${tot > 1 ? "s" : ""} prélevée${done > 1 ? "s" : ""}<span class="pbar"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span></span><span class="spacer"></span>${done ? '<button class="btn ghost sm" data-unpick>Tout décocher</button>' : ""}</div>
-    <div class="picks"><div class="pick cols-head" aria-hidden="true"><span></span><span></span><span>Cde</span><span>Emplacement</span><span>Détails</span><span>Carte</span><span>Extension</span><span class="r">Prix</span></div>${rows}</div>`;
+    <div class="picks">${shipView === "order" ? ORDER_HEAD : CARD_HEAD}${rows}</div>`;
+}
+/* vue « Par commande », à droite de l'en-tête : adresse, mode d'envoi (relevés par l'extension, gardés sur cet ordinateur),
+   bouton étiquette, et quand la commande est repliée, ses premières cartes en miniature */
+let shipOpen = new Set(), shipClosed = new Set();
+const CARD_HEAD = `<div class="pick cols-head" aria-hidden="true"><span></span><span>Cde</span><span></span><span>Emplacement</span><span>Extension</span><span>Détails</span><span>Carte</span><span class="r">Prix</span></div>`;
+const ORDER_HEAD = `<div class="pick cols-head ohead" aria-hidden="true"><span></span><span>Commande</span><span>Cartes</span><span>Adresse de livraison</span><span>Mode d'envoi</span><span>Étiquette</span><span>Aperçu</span></div>`;
+const ETQ = "pc-etq-faites", etqFaites = () => { try { return JSON.parse(localStorage.getItem(ETQ) || "{}"); } catch { return {}; } };
+function orderSide(ls, open, cardOf) {
+  const id = ls[0].orderId, c = adresses()[id], faite = etqFaites()[id];
+  const mode = c?.methode ? `<span class="shipm${c.suivi ? " tracked" : ""}">${esc(c.methode)}${c.suivi ? " · suivi" : ""}</span>` : "";
+  const adr = c?.adresse?.length ? `<span class="shipa">${c.adresse.map((x) => `<span>${esc(x)}</span>`).join("")}</span>` : `<span class="shipa faint">relance une relève</span>`;
+  const etq = !c?.adresse?.length ? "<span></span>" : `<button class="btn ghost sm etq${faite ? " faite" : ""}" type="button" data-etq="${esc(id)}" title="Imprimer l'étiquette (imprimante de l'ordinateur, via l'extension)">${faite ? "✓ Étiquette" : "🖨 Étiquette"}</button>`;
+  const minis = open ? "<span></span>" : `<span class="gminis">${ls.slice(0, 5).map((l) => `<span class="gmini">${imgTag(cardOf(l), "")}</span>`).join("")}${ls.length > 5 ? `<em>+${ls.length - 5}</em>` : ""}</span>`;
+  return `${adr}${mode || "<span></span>"}${etq}${minis}`;
 }
 async function loadShip(force) {
-  REL_CACHE = await fetchReleve(force); relLoaded = true;
+  [REL_CACHE] = await Promise.all([fetchReleve(force), fetchAdresses()]); relLoaded = true;
   DOUBT = REL_CACHE?.at ? analyse(REL_CACHE).doubt : [];
   if (!$("view-ventes").hidden && tab === "ship") $("vBody").innerHTML = shipTab();
 }
@@ -293,6 +315,18 @@ export function mountVentes() {
   $("vTabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { tab = b.dataset.t; renderVentes(); } };
   const body = $("vBody");
   body.addEventListener("click", (e) => {
+    const etq = e.target.closest("[data-etq]");
+    if (etq) {
+      etq.disabled = true; etq.textContent = "Impression…";
+      askEtiquette(etq.dataset.etq).then((r) => {
+        if (r?.ok) { const f = etqFaites(); f[etq.dataset.etq] = Date.now(); localStorage.setItem(ETQ, JSON.stringify(f)); toast("Étiquette envoyée à l'imprimante"); }
+        else toast(`Étiquette non imprimée : ${r?.message || "extension indisponible"}`);
+        renderVentes();
+      });
+      return;
+    }
+    const grp = e.target.closest("[data-grp]");
+    if (grp) { const g = grp.dataset.grp, s = shipView === "order" ? shipOpen : shipClosed; s.has(g) ? s.delete(g) : s.add(g); renderVentes(); return; }
     const sv = e.target.closest("[data-sv]"); if (sv) { shipView = sv.dataset.sv; localStorage.setItem("pc-ship-view", shipView); renderVentes(); return; }
     if (e.target.closest("[data-unpick]")) { ask("Tout décocher ?", { ok: "Décocher" }).then((y) => { if (y) { savePicked(new Set()); renderVentes(); } }); return; }
 

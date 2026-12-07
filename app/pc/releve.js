@@ -5,42 +5,11 @@
    relève est relue cent fois. Seules les correspondances sûres (produit, langue, état) sont notées sans demander. */
 import { esc, S, SALE, patch, insertRows, changed, toast, isLoading, sb } from "./store.js";
 import { cmIdOf } from "../core/csv.js";
+import { lines } from "../core/releve.js";   // lecture de l'export : partagée avec l'appli
+export { lines };
 
 const PORT = localStorage.getItem("pc-releve-port") || 8790;   // autre port : tests
-const LANG = { Français: "French", French: "French", Anglais: "English", English: "English", Allemand: "German", German: "German", Italien: "Italian", Italian: "Italian",
-  Espagnol: "Spanish", Spanish: "Spanish", Portugais: "Portuguese", Portuguese: "Portuguese", Japonais: "Japanese", Japanese: "Japanese", Coréen: "Korean", Korean: "Korean" };
 export const PAID_URL = "https://www.cardmarket.com/fr/YuGiOh/Orders/Sales/Paid/Articles?presale=0";
-
-/* section de l'export → jeu (null : accessoires, tapis… jamais dans la collection) */
-const sectionGame = (h) => /yu-?gi/i.test(h) ? "ygo" : /pok/i.test(h) ? "pk" : /one ?piece/i.test(h) ? "op" : /riftbound/i.test(h) ? "rb" : /magic/i.test(h) ? "mg" : /naruto/i.test(h) ? "nm" : null;
-function readCsv(text) {   // « ; », guillemets doublés (format de l'export Cardmarket)
-  const rows = []; let row = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++) { const c = text[i];
-    if (q) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-    else if (c === '"' && cell === "") q = true; else if (c === ";") { row.push(cell); cell = ""; }
-    else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; } else cell += c; }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
-/** lignes de commande de la relève : { key, orderId, game, pid, qty, name, set, price, comment, cond, lang, first } */
-export function lines(rel) {
-  const out = [];
-  // l'export Cardmarket couvre tous les jeux, une section par famille (« Yugioh Cartes », « Tapis de jeu »…) : le jeu vient
-  // de l'en-tête de la section ; un même export relevé plusieurs fois n'est lu qu'une fois
-  for (const text of new Set(Object.values(rel?.jeux || {}).map((t) => t.replace(/^﻿/, "").trim()))) {
-    let ok = false, game = null; const seen = {};
-    for (const r of readCsv(text)) {
-      if (r[1] === "Product ID") { ok = r[12] === "Order ID"; game = sectionGame(r[0]); continue; }
-      if (!ok || r.length < 13 || !(+r[2] > 0)) continue;
-      const [pos, pid, qty, name, loc, set, price, comment, cond, rarity, cn, lang, orderId] = r;   // pos : place de la commande dans l'onglet « Payées »
-      const k = `${orderId}#${pid}`; seen[k] = (seen[k] || 0) + 1;
-      const clean = (x) => String(x || "").replace(/\s*\(V\.\d+[^)]*\)\s*$/, "").trim();
-      out.push({ key: `${k}#${seen[k]}`, orderId, pos: +pos || 0, game, pid: +pid, qty: +qty, name: clean(name) || clean(loc), nameOther: clean(loc), version: (String(name).match(/\((V\.\d+)[^)]*\)/) || [])[1] || "", cn: cn === "-" ? "" : cn, set, price: parseFloat(String(price).replace(",", ".")) || null,
-        comment: (comment || "").trim(), cond: cond === "Sealed" ? null : cond, lang: LANG[lang] || lang, rarity, first: r[14] === "true" });
-    }
-  }
-  return out;
-}
 
 let REL = null, RELt = 0, ERR = "";
 /** dernière relève du programme local (gardée 30 s) ; null si le programme local ne répond pas */
@@ -50,10 +19,42 @@ export async function fetchReleve(force) {
     const r = await fetch(`http://127.0.0.1:${PORT}/api/releve`, { headers: { "X-SkanR": "1" }, cache: "no-store", signal: AbortSignal.timeout(2500) });
     if (!r.ok) throw new Error("refus " + r.status);
     REL = await r.json(); ERR = "";
+    pushReleve(REL);
   } catch (e) { REL = null; ERR = /refus 403/.test(e.message) ? "Le programme local refuse le site (mets à jour BetterCardMarket)." : "Programme local SkanR injoignable : extension SkanR pas installée, ou programme éteint (ouvre une page Cardmarket)."; }
   RELt = Date.now(); return REL;
 }
 export const releveError = () => ERR;
+/* adresse et mode d'envoi des commandes payées (lus par l'extension), servis par le programme local : en mémoire
+   seulement, jamais copiés sur le compte (pushReleve n'envoie que la relève). null si le programme ne répond pas. */
+let ADR = null;
+export async function fetchAdresses() {
+  try {
+    const r = await fetch(`http://127.0.0.1:${PORT}/api/adresses`, { headers: { "X-SkanR": "1" }, cache: "no-store", signal: AbortSignal.timeout(2500) });
+    ADR = r.ok ? (await r.json()).commandes || {} : null;
+  } catch { ADR = null; }
+  return ADR;
+}
+export const adresses = () => ADR || {};
+/** Étiquette d'une commande, imprimée par l'extension (adresse qu'elle a relevée, rouleau déjà choisi) via le programme local. */
+export function askEtiquette(id) {
+  if (!presId || !window.chrome?.runtime?.sendMessage) return Promise.resolve({ ok: false, message: "extension SkanR introuvable" });
+  return new Promise((res) => {
+    try { chrome.runtime.sendMessage(presId, { type: "etiquette-commande", id: String(id) }, (x) => res(chrome.runtime.lastError ? { ok: false, message: "extension indisponible" } : x || { ok: false, message: "pas de réponse" })); }
+    catch { res({ ok: false, message: "extension indisponible" }); }
+  });
+}
+/* copie de la relève sur le compte (table releves, une ligne par compte, remplacée) : la page Commandes de l'appli
+   téléphone la lit. Envoyée seulement quand elle a changé (date de la relève ou erreur) : quelques Ko. */
+async function pushReleve(rel) {
+  if (!S.user || !rel) return;
+  const sig = `${S.user.id}|${rel.at || 0}|${rel.erreur_at || 0}`, KEY = "pc-releve-pushed";
+  if (localStorage.getItem(KEY) === sig) return;
+  try {
+    const { error } = await sb.from("releves").upsert({ user_id: S.user.id, at: rel.at || 0, data: rel, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    localStorage.setItem(KEY, sig);
+  } catch (e) { console.warn("relève non copiée sur le compte (table releves créée ?)", e); }
+}
 
 /* une ligne vendue → l'exemplaire de la collection : même produit Cardmarket, puis langue, état, commentaire */
 function candidates(l) {
