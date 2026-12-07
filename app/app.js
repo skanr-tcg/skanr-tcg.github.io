@@ -2,6 +2,7 @@
 import { createOfflineGames } from "./offline-games.js?v=2";
 import { pickCard } from "./core/cardpick.js?v=2";
 import { rarIcon } from "./core/rarity.js?v=1";
+import { lines as releveLines } from "./core/releve.js?v=1";
 const APP_VERSION = "70";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3203,7 +3204,14 @@ $("listView").addEventListener("click", (e) => {
   const b = e.target.closest("[data-lv]"); if (!b) return;
   settings.listView = b.dataset.lv; store.set("cs-settings", settings); renderList();
 });
-$("listHub").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setListMode(b.dataset.mode); });
+// même animation que l'accueil : les bandes sortent sur le côté, puis la liste s'ouvre
+let hubOut = 0;
+$("listHub").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mode]"); if (!b || hubOut) return;
+  const go = () => { hubOut = 0; $("listHub").classList.remove("leaving"); setListMode(b.dataset.mode); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
+  $("listHub").classList.add("leaving"); hubOut = setTimeout(go, 460);
+});
 $("listBackBtn").addEventListener("click", () => setListHub(true));
 /** From "Ma collection": open the session and scroll to (and unfold) that card. */
 function openCardInSession(s, key) {
@@ -3759,12 +3767,12 @@ function bindSettings() {
 }
 let clearArmed = 0;
 $("clearBtn").addEventListener("click", () => {
-  const idle = `${ico("trash")} Supprimer cette session`;
-  if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $("clearBtn").innerHTML = `${ico("trash")} Confirmer la suppression ?`; setTimeout(() => ($("clearBtn").innerHTML = idle), 4000); return; }
+  const idle = `${ico("trash")} Supprimer`;
+  if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $("clearBtn").innerHTML = `${ico("trash")} Confirmer ?`; setTimeout(() => ($("clearBtn").innerHTML = idle), 4000); return; }
   clearArmed = 0; deleteSession(current); $("clearBtn").innerHTML = idle; toast("Session supprimée");
 });
 /* ----- pages: auth → home → scanner / lists / settings ----- */
-const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card"];
+const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card", "orders"];
 let view = null;
 /** keepList: back to the list as it was (from a product page), not to the 3-button "Liste" page. */
 function showView(v, keepList = false) {
@@ -3779,6 +3787,7 @@ function showView(v, keepList = false) {
   else if (v !== "scan" && visualWarmup) releaseVisualScanner();
   if (v === "scan") warmVisualScanner();
   if (v === "photos") renderPhotos();
+  if (v === "orders") { renderOrders(); loadOrders(); }
   if (v === "scan") autoStartCamera(); // the camera starts by itself when the Scanner opens
   if (v === "scan" && !store.get("cs-offline-asked", false)) { // first visit: which games to keep on the phone
     store.set("cs-offline-asked", true);
@@ -3845,6 +3854,215 @@ function renderInstallTip() {
 }
 $("installBtn").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === "accepted") store.set("cs-install-tip", "done"); renderInstallTip(); });
 $("installX").addEventListener("click", () => { store.set("cs-install-tip", "hidden"); renderInstallTip(); });
+/* ================= Commandes : commandes Cardmarket payées, à préparer =================
+   La relève (export des commandes payées, lu par l'extension BetterCardMarket sur l'ordinateur) est copiée sur le
+   compte par le site (table releves, une ligne par compte). Ici : lue à l'ouverture de la page (une petite requête),
+   jamais pendant un scan. Les cartes prélevées sont cochées sur ce téléphone. */
+const ORD = { rel: null, err: "", loading: false, loaded: 0, view: store.get("cs-ord-view", "loc"), suivis: {}, open: new Set() };
+const ORD_PICK = "cs-picked";
+const ordPicked = () => new Set(store.get(ORD_PICK, []));
+async function loadOrders() {
+  if (!user || !sb) { ORD.err = "compte"; ORD.rel = null; renderOrders(); return; }
+  if (ORD.loading) return;
+  ORD.loading = true; renderOrders();
+  try {
+    const { data, error } = await sb.from("releves").select("at,data").maybeSingle();
+    if (error) throw error;
+    ORD.rel = data?.data || null; ORD.err = data ? "" : "vide";
+    // numéros de suivi déjà scannés (table suivis) : un par commande
+    const s = await sb.from("suivis").select("order_id,tracking,carrier,sent_at");
+    if (!s.error) ORD.suivis = Object.fromEntries((s.data || []).map((r) => [r.order_id, r]));
+  } catch (e) { console.warn(e); ORD.err = "erreur"; }
+  ORD.loading = false; ORD.loaded = Date.now();
+  renderOrders();
+}
+const ordNat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
+const ordBinder = (c) => (String(c || "").match(/^([A-Za-zÀ-ÿ]+\d*)/) || [])[1] || "";
+/** En-tête d'une commande (vue « Par commande ») : toucher pour déplier ; son numéro de suivi, ou le bouton pour le scanner. */
+function ordHead(l, { open = false, n = 0, amt = 0, got = 0 } = {}) {
+  const s = ORD.suivis[l.orderId], pos = esc(String(l.pos || ""));
+  const right = s ? `<button class="ord-track${s.sent_at ? " sent" : ""}" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}" title="${s.sent_at ? "Saisi sur Cardmarket" : "En attente : l'extension le saisira sur Cardmarket"} · toucher pour le changer"><svg class="ico sm"><use href="#i-box"/></svg>${esc(s.tracking)}<small>${esc(CARRIER_NAME[s.carrier] || "")}${s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
+    : `<button class="btn small ord-addtrack" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}"><svg class="ico sm"><use href="#i-scan"/></svg> Ajouter le suivi</button>`;
+  return `<div class="ord-ohead" data-otog="${esc(l.orderId)}" role="button" tabindex="0" aria-expanded="${open}"><svg class="ico sm ord-chev"><use href="#i-chev"/></svg>
+    <span class="ord-otxt"><b class="ord-group">Commande ${pos}</b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${got ? ` · ${got === n ? "prête ✓" : `${got}/${n} prélevée${got > 1 ? "s" : ""}`}` : ""}</small></span>${right}</div>`;
+}
+function ordAgo(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+}
+function renderOrders() {
+  const box = $("ordersBody"), L = ORD.rel ? releveLines(ORD.rel) : [];
+  // badge de l'onglet et sous-titre de l'accueil : commandes à expédier
+  const orders = new Map(); for (const l of L) { if (!orders.has(l.orderId)) orders.set(l.orderId, []); orders.get(l.orderId).push(l); }
+  $("ordersCount").textContent = orders.size; $("ordersCount").classList.toggle("zero", !orders.size);
+  $("homeOrdersSub").textContent = orders.size ? `${orders.size} à expédier` : "À expédier sur Cardmarket";
+  if (view !== "orders") return;
+  const empty = (t, s, btn = "") => `<div class="empty ord-empty"><svg class="ico xl" aria-hidden="true"><use href="#i-box"/></svg><p>${t}</p><p class="muted small">${s}</p>${btn}</div>`;
+  if (ORD.err === "compte") { box.innerHTML = empty("Connecte-toi pour voir tes commandes", "Les commandes viennent de ton compte SkanR.", `<button class="btn primary" type="button" data-ord="auth">Se connecter</button>`); return; }
+  if (ORD.loading && !ORD.rel) { box.innerHTML = `<p class="muted center">Lecture des commandes…</p>`; return; }
+  if (ORD.err === "erreur") { box.innerHTML = empty("Commandes indisponibles", "Pas de réseau, ou la page n'est pas encore prête sur ton compte. Réessaie avec « Relire »."); return; }
+  if (ORD.err === "vide" || !ORD.rel?.at) { box.innerHTML = empty("Pas encore de commandes ici", "Ouvre SkanR sur ton ordinateur (page Ventes) : il envoie tes commandes Cardmarket payées sur ton compte."); return; }
+  // cases cochées : on oublie celles des commandes expédiées depuis
+  const pk = ordPicked(), keys = new Set(L.map((l) => l.key));
+  if ([...pk].some((k) => !keys.has(k))) { for (const k of [...pk]) if (!keys.has(k)) pk.delete(k); store.set(ORD_PICK, [...pk]); }
+  const rel = ORD.rel, arts = L.reduce((s, l) => s + l.qty, 0), tot = L.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
+  const done = L.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0);
+  const blocked = rel.erreur && (rel.erreur_at || 0) > (rel.at || 0) ? `<div class="ord-warn"><b>Dernière relève arrêtée</b><span>${esc(rel.erreur)}</span></div>` : "";
+  const byLoc = (x, y) => (!ordBinder(x.comment)) - (!ordBinder(y.comment)) || ordNat.compare(x.comment || "", y.comment || "");
+  const list = [...L].sort(ORD.view === "order" ? (x, y) => x.pos - y.pos || byLoc(x, y) : byLoc);
+  const group = (l) => ORD.view === "order" ? `Commande ${l.pos || ""}` : ordBinder(l.comment) ? `Classeur ${ordBinder(l.comment)}` : "Sans emplacement";
+  const row = (l) => {
+    const on = pk.has(l.key), name = l.nameOther || l.name;
+    return `<label class="ord-it${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""} aria-label="Carte prélevée">
+      <span class="ord-main"><b>${l.qty > 1 ? `<em class="ord-q">×${l.qty}</em> ` : ""}${esc(name)}</b>
+        <small>${l.cn ? `<span class="code">${esc(l.cn)}</span>` : esc(l.set)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}<span class="ord-lang">${esc(LANG_SHORT[l.lang] || l.lang || "")}</span>${l.first ? `<span class="ord-lang">1re</span>` : ""}${ORD.view === "order" ? "" : `<span class="ord-cde">Cde ${l.pos || "—"}</span>`}</small></span>
+      <span class="ord-side"><b class="ord-loc">${esc(l.comment || "—")}</b><span class="price">${esc(eur(l.price))}</span></span></label>`;
+  };
+  let rows = "";
+  if (ORD.view === "order") {
+    // une commande = un bloc qu'on déplie (toucher son en-tête) : cartes, total, suivi
+    rows = [...orders.entries()].sort((a, b) => (a[1][0].pos || 0) - (b[1][0].pos || 0)).map(([id, ls]) => {
+      const open = ORD.open.has(id), n = ls.reduce((s, l) => s + l.qty, 0), amt = ls.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
+      const got = ls.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0);
+      return `<div class="ord-box${open ? " open" : ""}${got === n ? " ready" : ""}">${ordHead(ls[0], { open, n, amt, got })}${open ? `<div class="ord-lines">${[...ls].sort(byLoc).map(row).join("")}</div>` : ""}</div>`;
+    }).join("");
+  } else {
+    let last = "";
+    rows = list.map((l) => { const g = group(l), head = g === last ? "" : `<h3 class="ord-group">${esc(g)}</h3>`; last = g; return head + row(l); }).join("");
+  }
+  const nTrack = [...orders.keys()].filter((id) => ORD.suivis[id]).length;
+  box.innerHTML = `<p class="muted small ord-when">Relève ${esc(ordAgo(rel.at))}${ORD.loading ? " · lecture…" : ""}</p>${blocked}
+    <div class="ord-kpis"><div><b>${orders.size}</b><small>Commande${orders.size > 1 ? "s" : ""}</small></div><div><b>${arts}</b><small>Article${arts > 1 ? "s" : ""}</small></div><div><b>${esc(eur(tot))}</b><small>Montant</small></div></div>
+    ${L.length ? `<div class="segmented ord-view" role="tablist"><button class="seg${ORD.view === "loc" ? " on" : ""}" type="button" data-ov="loc">Par emplacement</button><button class="seg${ORD.view === "order" ? " on" : ""}" type="button" data-ov="order">Par commande</button></div>
+    <p class="muted small ord-tracks">Suivis : <b>${nTrack}</b> / ${orders.size}${ORD.view === "order" ? "" : " · ajoute-les dans « Par commande »"}</p>
+    <div class="ord-prog"><span><b>${done}</b> / ${arts} carte${arts > 1 ? "s" : ""} prélevée${done > 1 ? "s" : ""}</span><i><i style="width:${arts ? (done / arts) * 100 : 0}%"></i></i>${done ? `<button class="link-btn" type="button" data-ord="reset">Tout décocher</button>` : ""}</div>
+    <div class="ord-list">${rows}</div>` : `<div class="empty ord-empty"><p>Aucune commande payée en attente</p><p class="muted small">Tout est expédié.</p></div>`}`;
+}
+$("ordersBody").addEventListener("change", (e) => {
+  const row = e.target.closest(".ord-it"); if (!row) return;
+  const pk = ordPicked(); e.target.checked ? pk.add(row.dataset.key) : pk.delete(row.dataset.key);
+  store.set(ORD_PICK, [...pk]); renderOrders();
+});
+$("ordersBody").addEventListener("click", (e) => {
+  const v = e.target.closest("[data-ov]"); if (v) { ORD.view = v.dataset.ov; store.set("cs-ord-view", ORD.view); renderOrders(); return; }
+  const t = e.target.closest("[data-track]"); if (t) { openTrack(t.dataset.track, t.dataset.pos); return; }
+  const o = e.target.closest("[data-otog]"); if (o) { const id = o.dataset.otog; ORD.open.has(id) ? ORD.open.delete(id) : ORD.open.add(id); renderOrders(); return; }
+  const a = e.target.closest("[data-ord]")?.dataset.ord;
+  if (a === "auth") showView("auth");
+  if (a === "reset") { store.set(ORD_PICK, []); renderOrders(); }
+});
+$("ordersReload").addEventListener("click", () => loadOrders());
+/* ================= Numéro de suivi : scan de l'étiquette (page Commandes) =================
+   Caméra et lecteur ouverts seulement pendant ce scan. Code-barres d'abord (si le téléphone sait le lire), sinon le
+   texte de l'étiquette avec le lecteur de codes de l'appli ; s'il n'était pas déjà chargé (scan de cartes), il est
+   libéré à la fermeture. Un numéro n'est retenu que s'il passe le chiffre de contrôle (format international) ou s'il
+   est lu deux fois de suite à l'identique ; on le vérifie et on le valide avant qu'il parte sur le compte. */
+const TRACK = { order: null, pos: "", stream: null, loop: 0, last: "", det: null, hadEngine: false };
+const CARRIER_NAME = { colissimo: "Colissimo", laposte: "La Poste", mondialrelay: "Mondial Relay", autre: "Autre" };
+/** Format international (UPU S10, ex. LA123456785FR) : chiffre de contrôle. */
+function s10ok(s) {
+  const m = s.match(/^[A-Z]{2}(\d{8})(\d)[A-Z]{2}$/); if (!m) return false;
+  const w = [8, 6, 4, 2, 3, 5, 9, 7]; let t = 0; for (let i = 0; i < 8; i++) t += +m[1][i] * w[i];
+  let c = 11 - (t % 11); if (c === 10) c = 0; if (c === 11) c = 5;
+  return c === +m[2];
+}
+/** Numéros de suivi dans une ligne lue : [{ num, carrier, sure }]. mr = l'étiquette parle de Mondial Relay. */
+function trackFind(line, mr = false) {
+  const t = String(line).toUpperCase().replace(/[^A-Z0-9]/g, ""), out = [];
+  for (const m of t.matchAll(/[A-Z]{2}\d{9}[A-Z]{2}/g)) if (s10ok(m[0])) out.push({ num: m[0], carrier: m[0][0] === "C" ? "colissimo" : "laposte", sure: true });
+  // La Poste / Colissimo en France : 13 caractères, un chiffre puis une lettre (6A…, 8R… Colissimo ; 1L… Lettre suivie)
+  for (const m of t.matchAll(/(?<![0-9])\d[A-Z]\d{11}(?![0-9])/g)) out.push({ num: m[0], carrier: m[0][0] === "1" ? "laposte" : "colissimo", sure: false });
+  if (mr) for (const m of t.matchAll(/(?<![0-9])\d{8}(?![0-9])/g)) out.push({ num: m[0], carrier: "mondialrelay", sure: false });
+  return out;
+}
+/** Rectangle du viseur, en pixels de la vidéo (affichée en plein écran, object-fit: cover). */
+function trackRect(v) {
+  const g = $("trackGuide").getBoundingClientRect(), r = v.getBoundingClientRect();
+  const sc = Math.max(r.width / v.videoWidth, r.height / v.videoHeight), dx = r.left + (r.width - v.videoWidth * sc) / 2, dy = r.top + (r.height - v.videoHeight * sc) / 2;
+  const x = Math.max(0, (g.left - dx) / sc), y = Math.max(0, (g.top - dy) / sc);
+  return { x, y, w: Math.min(v.videoWidth - x, g.width / sc), h: Math.min(v.videoHeight - y, g.height / sc) };
+}
+async function openTrack(orderId, pos) {
+  TRACK.order = orderId; TRACK.pos = pos || ""; TRACK.last = "";
+  $("trackTitle").textContent = `Suivi · commande ${TRACK.pos || orderId}`;
+  $("trackRes").hidden = true; $("trackCam").hidden = false; $("trackInfo").textContent = "Ouverture de la caméra…";
+  TRACK.hadEngine = !!engineP;   // déjà chargé pour le scan de cartes : on le garde à la fermeture
+  try {
+    TRACK.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    const v = $("trackVideo"); v.srcObject = TRACK.stream; await v.play(); await waitForVideo(v);
+  } catch (e) {
+    console.warn(e); closeTrack();
+    toast(e && e.name === "NotAllowedError" ? "Accès à la caméra refusé (Réglages › Safari › Caméra)" : "La caméra ne répond pas : saisis le numéro à la main");
+    return;
+  }
+  if ("BarcodeDetector" in window) {
+    try { const f = await BarcodeDetector.getSupportedFormats(); const want = ["code_128", "data_matrix", "qr_code"].filter((x) => f.includes(x)); if (want.length) TRACK.det = new BarcodeDetector({ formats: want }); } catch {}
+  }
+  $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette";
+  const tok = ++TRACK.loop;
+  getEngine().then(() => trackTick(tok)).catch((e) => { console.warn(e); $("trackInfo").textContent = "Lecteur indisponible : saisis le numéro à la main"; });
+}
+async function trackTick(tok) {
+  if (tok !== TRACK.loop || $("trackCam").hidden || !$("trackRes").hidden) return;
+  const v = $("trackVideo");
+  if (v.videoWidth) {
+    try {
+      let found = [];
+      if (TRACK.det) for (const c of await TRACK.det.detect(v)) found.push(...trackFind(c.rawValue, true).map((x) => ({ ...x, sure: true })));
+      if (!found.length) {
+        const r = trackRect(v), c = grab(v, r.x, r.y, r.w, r.h, 1280);
+        const boxes = (await detectText(c, 960)).filter((b) => b.w > b.h * 2.5).sort((a, b) => b.h - a.h).slice(0, 8);
+        const texts = []; for (const b of boxes) { if (tok !== TRACK.loop) return; texts.push(await recognize(c, b)); }
+        const mr = texts.some((s) => /MONDIAL|RELAY/i.test(s));
+        for (const s of texts) found.push(...trackFind(s, mr));
+      }
+      const best = found.find((f) => f.sure) || found[0];
+      if (best && tok === TRACK.loop) {
+        if (best.sure || best.num === TRACK.last) { trackShow(best); return; }
+        TRACK.last = best.num; $("trackInfo").textContent = "Numéro trouvé, garde l'étiquette immobile…";
+      }
+    } catch (e) { console.warn(e); }
+  }
+  setTimeout(() => trackTick(tok), 150);
+}
+function trackShow(f) {
+  TRACK.loop++;   // la lecture s'arrête
+  $("trackInfo").textContent = f ? "Numéro lu" : "Saisie à la main";
+  $("trackNum").value = f?.num || "";
+  const car = f?.carrier || "colissimo";
+  $("trackCarrier").querySelectorAll("[data-carrier]").forEach((b) => b.classList.toggle("on", b.dataset.carrier === car));
+  $("trackHint").textContent = f ? "Vérifie le numéro : l'acheteur le verra sur Cardmarket." : "Tape le numéro tel qu'il est sur l'étiquette.";
+  $("trackRes").hidden = false;
+  if (!f) $("trackNum").focus();
+}
+function closeTrack() {
+  TRACK.loop++; TRACK.det = null;
+  TRACK.stream?.getTracks().forEach((t) => t.stop()); TRACK.stream = null;
+  $("trackVideo").srcObject = null; $("trackCam").hidden = true;
+  if (!TRACK.hadEngine) releaseOcrEngine();
+}
+/** Libère le lecteur de codes chargé seulement pour le scan du suivi (le scan de cartes le rechargera s'il en a besoin). */
+async function releaseOcrEngine() {
+  const own = ownEngineP; engineP = null; ownEngineP = null;
+  try { const e = await own; await e?.det?.release?.(); await e?.rec?.release?.(); } catch {}
+}
+async function saveTrack() {
+  const num = $("trackNum").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (num.length < 8) { toast("Numéro trop court"); return; }
+  const carrier = $("trackCarrier").querySelector(".on")?.dataset.carrier || "autre";
+  if (!user || !sb) { toast("Connecte-toi pour enregistrer le suivi"); return; }
+  try {
+    const { error } = await sb.from("suivis").upsert({ user_id: user.id, order_id: TRACK.order, tracking: num, carrier, updated_at: new Date().toISOString(), sent_at: null });
+    if (error) throw error;
+    ORD.suivis[TRACK.order] = { order_id: TRACK.order, tracking: num, carrier, sent_at: null };
+    closeTrack(); renderOrders(); toast(`Suivi ajouté : ${num}`);
+  } catch (e) { console.warn(e); toast("Suivi non enregistré (réseau ?)"); }
+}
+$("trackClose").addEventListener("click", closeTrack);
+$("trackManual").addEventListener("click", () => trackShow(null));
+$("trackAgain").addEventListener("click", () => { $("trackRes").hidden = true; TRACK.last = ""; $("trackInfo").textContent = "Vise le numéro ou le code-barres de l'étiquette"; const tok = ++TRACK.loop; trackTick(tok); });
+$("trackOk").addEventListener("click", saveTrack);
+$("trackCarrier").addEventListener("click", (e) => { const b = e.target.closest("[data-carrier]"); if (!b) return; $("trackCarrier").querySelectorAll("[data-carrier]").forEach((x) => x.classList.toggle("on", x === b)); });
 /** Listes › choix : même en-tête que l'accueil (logo, bonjour, synchro, total), copié sans les identifiants. */
 function copyHubHead() {
   const head = document.createElement("div");
@@ -3870,7 +4088,8 @@ function renderHome() {
   renderRanger(); accLoad();
   fitText();
   updateHomeSync();
-  copyHubHead();   // le choix de Listes montre le même en-tête, à jour
+  copyHubHead();
+  if (user && !ORD.loaded && !ORD.loading) loadOrders();   // une fois : badge de l'onglet Commandes   // le choix de Listes montre le même en-tête, à jour
 }
 function updateHomeSync(state) {
   const pill = $("homeSync");
@@ -4762,6 +4981,8 @@ bindSettings(); renderList(); renderSessionBar(); renderLast(); renderAccount();
 if (!sb) route();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 window.__cs = { // debug helpers
+  demoOrders(rel, suivis = {}) { ORD.rel = rel; ORD.err = ""; ORD.loaded = Date.now(); ORD.suivis = suivis; renderOrders(); },
+  trackFind, s10ok,   // aperçu : commandes d'exemple
   binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, matchMagicLines, mgArtKeys, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, commit, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },
   async testStream(s) { stream = s; video.srcObject = s; await video.play(); await getEngine(); scanning = wantScan = true; reads = []; changed = true; loop(); },
 };
