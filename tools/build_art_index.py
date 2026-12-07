@@ -57,6 +57,8 @@ def fetch(key, url, a, art, alt=None):
     try:
         if full and os.path.exists(full):
             img = Image.open(full).convert("RGB")
+        elif not url.startswith("http"):     # picture kept in the repository (One Piece DON!!: app/op-don)
+            img = Image.open(url).convert("RGB")
         else:
             req = urllib.request.Request(url, headers={"User-Agent": "card-scanner-index/1.0 (one-time download, self-hosted)"})
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -116,6 +118,9 @@ def main():
     rot = np.frombuffer(base64.b64decode(meta["rot"]), np.float32).reshape(dim, dim) if meta.get("rot") and keys else None
     data = json.load(open(a.data, encoding="utf-8"))
     url = g.get("url") or (lambda base, k: base + k + g["query"])
+    # "@don/<id>.webp": One Piece DON!! pictures kept in the repository (tools/import_op_don.py), not on the image site
+    web, root = url, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
+    url = lambda base, k: os.path.join(root, "op-don", k[5:]) if k.startswith("@don/") else web(base, k)
     pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
     ac = g.get("alt")
     alt = {c[2]: data["img"] + c[ac] + g["query"] for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}
@@ -133,7 +138,7 @@ def main():
     if new:
         import onnxruntime as ort
         sess = ort.InferenceSession(os.path.join(a.models, "card-embed-ygo.onnx"), providers=["CPUExecutionProvider"])
-        todo = [k for k in new if os.path.exists(os.path.join(a.art, fname(k)))]
+        todo = [k for k in new if os.path.exists(os.path.join(a.art, fname(k))) or k.startswith("@")]
         todo += [k for k in new if k not in set(todo)][: a.max]           # downloads: --max per run
         added = []
         for s in range(0, len(todo), 64):

@@ -235,6 +235,42 @@ def main():
         if lst:
             prints[code] = lst
 
+    # DON!! cards: no code printed, recognised by their artwork alone. Only those with a picture in app/op-don/
+    # (tools/import_op_don.py: one picture per Cardmarket product), grouped by expansion under "DON-<set code>"
+    # (DON-OP01): the app offers the close pictures of one key to choose from ("V.1" / "V.2" share the name).
+    don_dir = os.path.join(HERE, "..", "app", "op-don")
+    don_pics = {int(f.split(".")[0]) for f in os.listdir(don_dir) if f.endswith(".webp")} if os.path.isdir(don_dir) else set()
+    don_n, don_promo = 0, {}
+    for p in sorted(singles, key=lambda p: p["idProduct"]):
+        # no "asian expansion" check: the pictures were chosen by language already, and the promo expansions
+        # ("One Piece Products") mix the English DON!! with Japanese sealed products
+        if p["idProduct"] not in don_pics or not re.match(r"\s*DON!!", p["name"], re.I):
+            continue
+        x = p["idExpansion"]
+        top = exp_prefix[x].most_common(1)
+        # a set's own code (OP01, EB03); the promo expansions, that hold cards of every set: DON-P
+        prefix = top[0][0] if top and top[0][1] >= 0.5 * sum(exp_prefix[x].values()) else "P"
+        name = re.sub(r"^\s*DON!!", "DON!!", re.sub(r"\s*\(V\.\d+\)", "", p["name"]), flags=re.I).strip()
+        ck = (name, f"@don/{p['idProduct']}.webp")
+        if ck not in card_idx:
+            card_idx[ck] = len(cards); cards.append([name, "", ck[1]])
+        # promos: one key per DON!! name (its "V.1" / "V.2" together), numbered in Cardmarket order, so a new
+        # DON!! gets the next number and the others keep theirs: DON-P001, DON-P002…
+        if prefix == "P":
+            key = don_promo.setdefault(name.lower(), f"DON-P{len(don_promo) + 1:03d}")
+        else:
+            key = f"DON-{prefix}"
+        prints.setdefault(key, []).append(
+            [card_idx[ck], add_set(exp_title(x)), "DON!! Gold" if re.search(r"gold", p["name"], re.I) else "DON!!", p["idProduct"], 1])
+        don_n += 1
+    for code in [k for k in prints if k.startswith("DON-")]:
+        seen_lab = collections.Counter(e[2] for e in prints[code])
+        nth = collections.Counter()
+        for e in prints[code]:
+            if seen_lab[e[2]] > 1:
+                nth[e[2]] += 1
+                e[2] = f"{e[2]} n°{nth[e[2]]}"
+
     prices = {}
     for lst in prints.values():
         for e in lst:
@@ -254,7 +290,7 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     total = sum(len(l) for l in prints.values())
-    print(f"onepiece: codes {len(prints)} | prints {total} | cards {len(cards)} | linked {linked} | without product {unlinked} | "
+    print(f"onepiece: codes {len(prints)} | prints {total} | cards {len(cards)} | DON!! {don_n} | linked {linked} | without product {unlinked} | "
           f"prices {len(prices)} | asian expansions skipped {len(asian)} | {os.path.getsize(a.out)//1024} KB")
 
 

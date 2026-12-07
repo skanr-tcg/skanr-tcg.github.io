@@ -5,7 +5,7 @@
 export const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh", file: "cards.json", lang: "French" },
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u, hd) => `${u}?w=${hd ? 744 : 360}&fm=webp&accountingTag=RB` },   // 744 px = taille d'origine
-  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u },
+  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u.replace(/^.*@don\//, "/op-don/") },   // DON!! : app/op-don
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u, offCardmarket: true },   // pas (encore) vendu sur Cardmarket
   mg: { name: "Magic", cm: "Magic", file: "magic.json", lang: "French", img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },

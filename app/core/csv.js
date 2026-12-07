@@ -79,6 +79,15 @@ export function buildCardmarketCsv(list, rule = DEFAULT_RULE) {
   return { csv: "﻿" + lines.join("\r\n") + "\r\n", lines: groups.size, missing, noPrice };
 }
 
+/** Code de la base d'un produit Cardmarket (« DON-OP01 »), ou "" ; table faite une fois par base chargée. */
+const cmKeys = new WeakMap();
+function keyOfCm(game, cmId) {
+  const D = dataFor(game); if (!D) return "";
+  let m = cmKeys.get(D);
+  if (!m) { m = new Map(); for (const [k, rows] of Object.entries(D.prints)) for (const r of rows) for (const id of Array.isArray(r[3]) ? r[3] : [r[3]]) if (id && !m.has(id)) m.set(id, k); cmKeys.set(D, m); }
+  return m.get(cmId) || "";
+}
+
 /** Lit un CSV Cardmarket / SkanR / PowerTools : lignes prêtes pour la collection (sans id ni source), et les lignes illisibles. */
 export function readCardmarketCsv(text, game = "ygo") {
   const rows = parseCsv(text), head = (rows.shift() || []).map((h) => h.trim());
@@ -89,7 +98,9 @@ export function readCardmarketCsv(text, game = "ygo") {
     const setCode = String(r.setCode || "").toUpperCase().replace(/-[A-Z]$/, ""), cn = String(r.cn || "").trim(), cmId = parseInt(r.cardmarketId, 10) || 0;
     const qty = parseInt(r.quantity, 10) || 0;
     if (!qty || (!setCode && !cmId)) { bad.push({ line: n + 2, why: !qty ? "quantité vide" : "ni code de set ni identifiant", raw: cells.join(" · ").slice(0, 80) }); return; }
-    const key = setCode && cn ? `${setCode}-${cn}` : `CM${cmId}`;
+    // code + numéro ; sinon (One Piece DON!! : pas de numéro) le code de la base d'après l'identifiant Cardmarket
+    let key = setCode && cn ? `${setCode}-${cn}` : `CM${cmId}`;
+    if (cmId && !dataFor(game)?.prints?.[key]) key = keyOfCm(game, cmId) || key;
     const cands = candidatesFor(key, game);
     const c = (cmId && cands.find((x) => (Array.isArray(x.cm) ? x.cm.includes(cmId) : x.cm === cmId))) || cands.find((x) => x.rarity === r.rarity) || (cands.length === 1 ? cands[0] : null);
     const D = dataFor(game), lang = LANGS.includes(r.language) ? r.language : "French";
@@ -110,11 +121,12 @@ export function readCardmarketCsv(text, game = "ygo") {
 /** Le jeu d'un CSV, deviné d'après ses codes de set (le plus de cartes reconnues). */
 export function guessGame(text, loaded) {
   const rows = parseCsv(text).slice(1, 200), head = parseCsv(text)[0] || [];
-  const iS = head.indexOf("setCode"), iC = head.indexOf("cn");
-  if (iS < 0 || iC < 0) return "ygo";
+  const iS = head.indexOf("setCode"), iC = head.indexOf("cn"), iId = head.indexOf("cardmarketId");
+  if ((iS < 0 || iC < 0) && iId < 0) return "ygo";
   let best = "ygo", n = -1;
   for (const g of loaded) { const D = dataFor(g); if (!D) continue;
-    const k = rows.filter((r) => D.prints[`${String(r[iS]).toUpperCase().replace(/-[A-Z]$/, "")}-${r[iC]}`]).length;
+    const k = rows.filter((r) => (iS >= 0 && iC >= 0 && D.prints[`${String(r[iS]).toUpperCase().replace(/-[A-Z]$/, "")}-${r[iC]}`])
+      || (iId >= 0 && keyOfCm(g, parseInt(r[iId], 10) || 0))).length;
     if (k > n) { n = k; best = g; } }
   return best;
 }

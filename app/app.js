@@ -134,7 +134,8 @@ let DATA = null, PREFIXES = null;
 const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh" },
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=360&fm=webp&accountingTag=RB` },
-  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", img: (u) => u },
+  // DON!! (no code, artwork only): pictures kept on the site, app/op-don (tools/import_op_don.py)
+  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", img: (u) => u.replace(/^.*@don\//, "/op-don/") },
   // Pokémon: big database (4 MB), loaded only when the game is used
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lazy: true, img: (u) => `${u}/low.jpg` },
   // NARUTO Mythos: recognised by its artwork only (no code reading yet), no Cardmarket prices yet
