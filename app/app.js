@@ -2559,30 +2559,6 @@ const cmLink = (it) => {
 };
 
 /* ================= rendering ================= */
-// Short rarity labels and the colour family of their badge.
-const RAR = {
-  "Common": ["C", "r-c"], "Rare": ["R", "r-r"], "Super Rare": ["SR", "r-sr"], "Ultra Rare": ["UR", "r-ur"],
-  "Secret Rare": ["ScR", "r-scr"], "Prismatic Secret Rare": ["PScR", "r-scr"], "Ultimate Rare": ["UtR", "r-ur"],
-  "Quarter Century Secret Rare": ["QCSR", "r-scr"], "Starlight Rare": ["StR", "r-scr"], "Platinum Secret Rare": ["PlScR", "r-scr"],
-  "Collector's Rare": ["CR", "r-scr"], "Collectors Rare": ["CR", "r-scr"], "Ghost Rare": ["GR", "r-r"], "Gold Rare": ["GUR", "r-gold"],
-  "Premium Gold Rare": ["PGR", "r-gold"], "Gold Secret Rare": ["GScR", "r-gold"], "Platinum Rare": ["PlR", "r-r"],
-  "Starfoil Rare": ["SFR", "r-sr"], "Mosaic Rare": ["MSR", "r-sr"], "Shatterfoil Rare": ["SHR", "r-sr"], "Ultra Parallel Rare": ["UPR", "r-ur"],
-  "Short Print": ["SP", "r-c"], "Super Short Print": ["SSP", "r-c"],
-  // Riftbound
-  "Uncommon": ["U", "r-c"], "Epic": ["E", "r-ur"], "Showcase": ["SH", "r-gold"],
-};
-/** Pokémon rarities (TCGdex names): short label and badge colour. */
-const PKR = {
-  "Commune": ["C", "r-c"], "Peu commune": ["UC", "r-c"], "Rare": ["R", "r-r"], "Holo Rare": ["RH", "r-sr"], "Rare Holo": ["RH", "r-sr"],
-  "Holo Rare V": ["V", "r-sr"], "Holo Rare VMAX": ["VMAX", "r-ur"], "Holo Rare VSTAR": ["VSTAR", "r-ur"], "Rare Holo LV.X": ["LV.X", "r-ur"],
-  "Double rare": ["RR", "r-ur"], "Ultra Rare": ["UR", "r-ur"], "Illustration rare": ["IR", "r-scr"], "Special illustration rare": ["SIR", "r-scr"],
-  "Hyper rare": ["HR", "r-gold"], "Secret Rare": ["SR", "r-scr"], "Shiny rare": ["SH", "r-sr"], "Shiny rare V": ["SHV", "r-sr"], "Shiny rare VMAX": ["SHVM", "r-ur"],
-  "Shiny Ultra Rare": ["SUR", "r-gold"], "ACE SPEC Rare": ["ACE", "r-gold"], "Rare PRIME": ["PRIME", "r-ur"], "Pikachu Rare": ["PIKA", "r-gold"],
-  "LEGEND": ["LEG", "r-gold"], "Classic Collection": ["CC", "r-gold"], "Radiant Rare": ["RAD", "r-ur"], "Amazing Rare": ["AR", "r-scr"],
-  "Mega Attack Rare": ["MAR", "r-ur"], "Mega Hyper Rare": ["MHR", "r-gold"], "Promo": ["PR", "r-c"], "Carte": ["—", "r-c"],
-  // Magic (tools/build_magic.py)
-  "Mythique": ["M", "r-gold"], "Spéciale": ["S", "r-scr"], "Bonus": ["B", "r-scr"],
-};
 function rarBadge(r, g) {
   if (!r) return `<span class="rar r-q" title="Rareté à choisir">?</span>`;
   // même badge que le site sur ordinateur (core/rarity.js) : sigle et couleurs Cardmarket
@@ -2706,7 +2682,6 @@ let listMode = "session", selecting = false; const selected = new Set();
 const PAGE = 150; let showMax = PAGE; // long lists are drawn 150 lines at a time
 const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]/g, "");
 const unitPrice = (it) => { const p = itemPrice(it); return p ? (p.lo + p.hi) / 2 : -1; };
-const rarClass = (r) => (RAR[r] || [null, "r-c"])[1];
 
 /* ----- my Cardmarket stock (imported CSV, kept on this device) ----- */
 let STOCK = store.get("cs-stock", null);
@@ -2824,7 +2799,7 @@ function visibleItems(list) {
     if (filter === "photo") return !!it.photos?.length;
     if (filter.startsWith("game:")) return gameOf(it) === filter.slice(5);
     if (filter === "notstock") return !stockOf(it);
-    if (filter.startsWith("rar:")) return it.rarity && rarClass(it.rarity) === filter.slice(4);
+    if (filter.startsWith("rarity:")) { const [, g, ...r] = filter.split(":"); return gameOf(it) === g && !!it.rarity && !it.sealed && rarKey(it.rarity) === r.join(":"); }
     if (filter.startsWith("lang:")) return it.lang === filter.slice(5);
     return true;
   });
@@ -2838,6 +2813,21 @@ function visibleItems(list) {
   if (by) out = [...out].sort(by);
   return out;
 }
+/* « Afficher » : les raretés présentes dans la liste affichée, un groupe par jeu, les plus nombreuses d'abord */
+const rarKey = (r) => /^(Version|Autre version) ·/.test(r) ? "Promo" : r.replace(/ n°\d+$/, "");   // One Piece : « SR n°1 », « SR n°2 »… = même rareté ; versions promo regroupées
+function renderRarityFilter(src) {
+  const sel = $("listFilter"), by = new Map();
+  for (const x of src) if (x.rarity && !x.sealed) { const g = gameOf(x), m = by.get(g) || new Map(), k = rarKey(x.rarity); m.set(k, (m.get(k) || 0) + x.qty); by.set(g, m); }
+  sel.querySelectorAll("optgroup.rar-og").forEach((o) => o.remove());
+  const before = sel.querySelector('optgroup[label="Langue"]');
+  for (const [g, m] of by) {
+    const og = document.createElement("optgroup"); og.className = "rar-og"; og.label = by.size > 1 ? `Rareté · ${GAMES[g].name}` : "Rareté";
+    for (const [r, n] of [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))) og.append(new Option(`${r} (${n})`, `rarity:${g}:${r}`));
+    sel.insertBefore(og, before);
+  }
+  if (![...sel.options].some((o) => o.value === filter)) filter = "all";
+  sel.value = filter;
+}
 function renderList() {
   const curTotal0 = items.reduce((n, x) => n + x.qty, 0);
   $("tabCount").textContent = curTotal0; $("tabCount").classList.toggle("zero", !curTotal0);
@@ -2847,6 +2837,7 @@ function renderList() {
   const coll = listMode === "collection";
   renderListGames();
   const src = listSource();
+  renderRarityFilter(src);
   const total = src.reduce((n, x) => n + x.qty, 0);
   let value = 0, priced = 0;
   for (const x of src) { const p = itemPrice(x); if (p && p.lo === p.hi) { value += p.lo * x.qty; priced += x.qty; } }
