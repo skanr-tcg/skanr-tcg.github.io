@@ -142,3 +142,7 @@ main{bottom:calc(-1 * var(--vp-gap,0px))}
 /* haut de l'écran : sur iOS 26 la zone sûre du haut peut valoir 0 alors que la barre d'état (floutée) recouvre la page ;
    on prend alors la hauteur manquante mesurée par fixIosViewport */
 :root{--safe-top:max(env(safe-area-inset-top,0px),var(--vp-gap,0px));--safe-t:var(--safe-top)}
+
+/* badges de rareté partagés avec le site (core/rarity.js) : .rar ne sert plus que d'emplacement */
+.rar.rarw{min-width:0!important;height:auto!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;display:inline-flex;align-items:center}
+.thumb .rar.rarw .rari{box-shadow:0 0 0 2px var(--surface)}

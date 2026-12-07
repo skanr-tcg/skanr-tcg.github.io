@@ -1,6 +1,7 @@
 /* Card Scanner — reconnaissance du code de set sur le téléphone (PaddleOCR + ONNX Runtime), sans serveur. */
 import { createOfflineGames } from "./offline-games.js?v=2";
 import { pickCard } from "./core/cardpick.js?v=2";
+import { rarIcon } from "./core/rarity.js?v=1";
 const APP_VERSION = "70";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2459,7 +2460,7 @@ function askVersion(id) {
   box.innerHTML = `<div class="pick-card" role="dialog" aria-label="Choisir la version">
     <p class="pick-title">Plusieurs versions : laquelle ?</p>
     <p class="pick-name">${esc(it.nameFR)} · <span class="code">${esc(it.code)}</span>${same && prices[0] !== "—" ? `<br>Cote : ${esc(prices[0])} selon la version` : ""}</p>
-    <div class="pick-list">${it.cands.map((c, i) => `<button type="button" class="pick-opt" data-i="${i}">${candImg(it, c)}${rarBadge(c.rarity)}<span class="pick-rar">${esc(c.rarity)}</span>${same ? "" : `<span class="pick-price">${esc(prices[i])}</span>`}</button>`).join("")}</div>
+    <div class="pick-list">${it.cands.map((c, i) => `<button type="button" class="pick-opt" data-i="${i}">${candImg(it, c)}${rarBadge(c.rarity, gameOf(it))}<span class="pick-rar">${esc(c.rarity)}</span>${same ? "" : `<span class="pick-price">${esc(prices[i])}</span>`}</button>`).join("")}</div>
     <button type="button" class="pick-later" data-later="1">Choisir plus tard</button></div>`;
   box.hidden = false;
 }
@@ -2582,18 +2583,10 @@ const PKR = {
   // Magic (tools/build_magic.py)
   "Mythique": ["M", "r-gold"], "Spéciale": ["S", "r-scr"], "Bonus": ["B", "r-scr"],
 };
-function rarBadge(r) {
+function rarBadge(r, g) {
   if (!r) return `<span class="rar r-q" title="Rareté à choisir">?</span>`;
-  // One Piece: "SEC", "L Parallèle", "SEC Manga"… → base rarity, plus a mark for special versions
-  const OPR = { L: "r-ur", C: "r-c", UC: "r-c", R: "r-r", SR: "r-sr", SEC: "r-scr", PR: "r-c", TR: "r-gold", SP: "r-gold" }, w0 = r.split(" ")[0];
-  if (/^(Version|Autre version) ·/.test(r)) return `<span class="rar r-c" title="${esc(r)}">PR</span>`; // One Piece promo versions
-  if (OPR[w0] && !RAR[r]) {
-    const v = r === w0 ? "" : /Manga/.test(r) ? "M" : / SP/.test(r) ? "SP" : /Réimpression/.test(r) ? "R" : "★";
-    return `<span class="rar ${OPR[w0]}" title="${esc(r)}">${esc(w0 + v)}</span>`;
-  }
-  if (!RAR[r] && PKR[r]) return `<span class="rar ${PKR[r][1]}" title="${esc(r)}">${esc(PKR[r][0])}</span>`; // Pokémon (Yu-Gi-Oh names first: "Rare", "Ultra Rare"…)
-  const [s, cls] = RAR[r] || [r.split(/\s+/).map((w) => w[0]).join("").slice(0, 4), "r-c"];
-  return `<span class="rar ${cls}" title="${esc(r)}">${esc(s)}</span>`;
+  // même badge que le site sur ordinateur (core/rarity.js) : sigle et couleurs Cardmarket
+  return `<span class="rar rarw">${rarIcon(r, g)}</span>`;
 }
 const num = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** The card's own selling price (from an imported listing or typed in), else null. */
@@ -2658,12 +2651,12 @@ const thumb = (it, big = false) => {
     return ph ? `<span class="thumb ${big ? "lg" : ""} has-photo"><img src="${blobUrl(ph)}" alt="">${sealedBadge(it)}</span>`
       : `<span class="thumb ${big ? "lg" : ""} sealed-th">${sealedLogo(it)}${sealedBadge(it)}</span>`;
   }
-  if (!ph && gameOf(it) !== "ygo") { const u = rbImg(it), a = u && rbImg(it, true); return `<span class="thumb ${big ? "lg" : ""}">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} ${IMG_FALLBACK}>` : ""}${rarBadge(it.rarity)}</span>`; }
+  if (!ph && gameOf(it) !== "ygo") { const u = rbImg(it), a = u && rbImg(it, true); return `<span class="thumb ${big ? "lg" : ""}">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""} ${IMG_FALLBACK}>` : ""}${rarBadge(it.rarity, gameOf(it))}</span>`; }
   // print chosen by default (artwork recognised, code unread): to check
   const edq = it.edGuess || versionTodo(it) ? `<span class="rar r-q ed-q" title="Édition à vérifier">Éd ?</span>` : "";
-  if (ph) return `<span class="thumb ${big ? "lg" : ""} has-photo"><img src="${blobUrl(ph)}" alt="">${rarBadge(it.rarity)}${edq}<span class="cam-badge">${ico("camera")}${it.photos.length > 1 ? it.photos.length : ""}</span></span>`;
+  if (ph) return `<span class="thumb ${big ? "lg" : ""} has-photo"><img src="${blobUrl(ph)}" alt="">${rarBadge(it.rarity, gameOf(it))}${edq}<span class="cam-badge">${ico("camera")}${it.photos.length > 1 ? it.photos.length : ""}</span></span>`;
   const id = cardImgId(it);
-  return `<span class="thumb ${big ? "lg" : ""}">${id ? `<img src="img/${id}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${rarBadge(it.rarity)}${edq}</span>`;
+  return `<span class="thumb ${big ? "lg" : ""}">${id ? `<img src="img/${id}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${rarBadge(it.rarity, gameOf(it))}${edq}</span>`;
 };
 
 function renderLast() {
@@ -3938,7 +3931,7 @@ function suggestPrints(i) {
   const prints = (cardPrints.get(i) || []).slice().sort((a, b) => a.set.localeCompare(b.set, "fr"));
   showSuggest(`<p class="sug-head"><button type="button" class="link-btn" data-back="1">← Retour</button><strong>${esc(fr || en)}</strong> · choisis la version</p>
     ${prints.map((p) => `<button type="button" class="sug" data-key="${esc(p.key)}" data-rar="${esc(p.rarity)}" data-cardidx="${i}">
-      ${rarBadge(p.rarity)}<span class="row-text"><span class="name code">${esc(p.key.replace("-", `-${REGION_OF[settings.lang] || "FR"}`))}</span><span class="meta">${esc(p.set)}</span></span></button>`).join("")}`);
+      ${rarBadge(p.rarity, game)}<span class="row-text"><span class="name code">${esc(p.key.replace("-", `-${REGION_OF[settings.lang] || "FR"}`))}</span><span class="meta">${esc(p.set)}</span></span></button>`).join("")}`);
 }
 let sugT;
 $("manualCode").addEventListener("input", (e) => { clearTimeout(sugT); sugT = setTimeout(() => suggestCards(e.target.value), 150); });
@@ -4056,7 +4049,7 @@ function singleVersions(hits, head) {
   singleShow(head + (singleHits.length ? singleHits.map((h, i) => {
     const p = cmPrice(h.cm), nm = D.cards[h.card];
     return `<button type="button" class="sug" data-single="${i}"><span class="thumb sm">${singleImg(singleGame, h.card)}</span>
-      <span class="row-text"><span class="name">${esc(nm[1] || nm[0])}</span><span class="meta"><span class="code">${esc(singleCode(singleGame, h.key))}</span> · ${esc(h.set)}</span><span class="meta">${rarBadge(h.rarity)} ${esc(h.rarity)}</span></span>
+      <span class="row-text"><span class="name">${esc(nm[1] || nm[0])}</span><span class="meta"><span class="code">${esc(singleCode(singleGame, h.key))}</span> · ${esc(h.set)}</span><span class="meta">${rarBadge(h.rarity, singleGame)} ${esc(h.rarity)}</span></span>
       ${p ? `<span class="sug-price">${esc(pricePlain(p))}</span>` : ""}</button>`;
   }).join("") + (hits.length > singleHits.length ? `<p class="muted small sug-empty">${hits.length - singleHits.length} autres versions : précise avec le code d'extension.</p>` : "")
     : `<p class="muted small sug-empty">Aucune version trouvée.</p>`));
