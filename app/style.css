@@ -1040,3 +1040,9 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .ord-otxt .ord-mode{color:var(--muted);font-weight:650}
 .ord-otxt .ord-mode.suivi{color:var(--ok,#4fd18b)}
 .ord-nontrack{flex:none;font-size:11.5px;color:var(--muted);font-weight:600}
+/* Listes › choix : bandes un peu plus haut que le milieu de l'espace libre (1 part d'espace au-dessus, 1,6 en dessous) */
+#listHub > .hub-band.b-lists{margin-top:0}
+#listHub > .hub-band.b-set{margin-bottom:0}
+#listHub > .hub-gap{display:block;flex:1 1 0;min-height:8px}
+#listHub::after{content:"";display:block;flex:1.6 1 0}
+#view-list #listHub{min-height:calc(100dvh - var(--safe-top,0px) - 20px - var(--tabs-h) - var(--safe-bot,0px) - 16px)}

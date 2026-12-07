@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=106">
+<link rel="stylesheet" href="style.css?v=108">
 <link rel="stylesheet" href="theme-skanr.css?v=11">
 </head>
 <body>
@@ -257,8 +257,9 @@
   <!-- ===== Liste ===== -->
   <section id="view-list" class="view" hidden>
     <div class="list-hub" id="listHub">
+      <div class="hub-copy" id="hubHead" aria-hidden="true"></div><!-- toujours en haut : en-tête de l'accueil, recopié à l'affichage -->
       <div class="install-tip ranger-tip" id="hubRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="hubRangerBtn">Ranger</button></div>
-      <div class="hub-copy" id="hubHead" aria-hidden="true"></div><!-- en-tête de l'accueil, recopié à l'affichage -->
+      <i class="hub-gap" aria-hidden="true"></i>
       <!-- même style que l'accueil : bandes à bord en dents de requin -->
       <button class="band hub-band b-lists" data-mode="session" type="button">
         <svg class="ico"><use href="#i-stack"/></svg>
