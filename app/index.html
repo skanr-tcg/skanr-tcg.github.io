@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css?v=89">
-<link rel="stylesheet" href="theme-skanr.css?v=10">
+<link rel="stylesheet" href="theme-skanr.css?v=11">
 </head>
 <body>
 
@@ -99,6 +99,7 @@
     <p class="hub-stats"><b id="homeCards">0</b> cartes · <b class="val" id="homeValue">—</b> <span id="homeValueL">de cote estimée</span></p>
     <div class="install-tip" id="installTip" hidden><div><b>Installe SkanR sur ton téléphone</b><span id="installTxt"></span></div>
       <button class="btn small" type="button" id="installBtn" hidden>Installer</button><button class="install-x" type="button" id="installX" aria-label="Masquer ce conseil">✕</button></div>
+    <div class="install-tip ranger-tip" id="homeRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="homeRangerBtn">Ranger</button></div>
 
     <button class="band b-scan" type="button" data-go="scan">
       <svg class="ico"><use href="#i-scan"/></svg>
@@ -233,6 +234,7 @@
   <!-- ===== Liste ===== -->
   <section id="view-list" class="view" hidden>
     <div class="list-hub" id="listHub">
+      <div class="install-tip ranger-tip" id="hubRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="hubRangerBtn">Ranger</button></div>
       <button class="tile hub-tile" data-mode="session" type="button">
         <span class="tile-ico"><svg class="ico"><use href="#i-stack"/></svg></span>
         <span class="tile-txt"><strong>Sessions</strong><span id="hubSessionSub">Session en cours</span></span>
@@ -420,11 +422,11 @@
     <section class="panel">
       <h2 class="panel-title">Mon stock Cardmarket</h2>
       <p class="muted small" id="stockInfo">Importe l'export de ton stock pour voir, sur chaque carte scannée, combien tu en as déjà en vente.</p>
-      <div class="acc-btns">
+      <div class="acc-btns" id="stockBtns">
         <label class="btn primary" id="stockLabel">Importer mon export (CSV)<input type="file" id="stockFile" accept=".csv,text/csv" hidden></label>
         <button class="btn ghost-btn" type="button" id="stockClear" hidden>Retirer</button>
       </div>
-      <p class="muted small">Sur Cardmarket ou PowerTools : exporte ton stock en CSV, puis choisis le fichier ici. Il reste sur cet appareil.</p>
+      <p class="muted small" id="stockHelp">Sur Cardmarket ou PowerTools : exporte ton stock en CSV, puis choisis le fichier ici. Il reste sur cet appareil.</p>
     </section>
 
     <section class="panel">
@@ -560,6 +562,6 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=129"></script>
+<script type="module" src="app.js?v=130"></script>
 </body>
 </html>

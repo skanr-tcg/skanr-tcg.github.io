@@ -2,6 +2,7 @@
    rangement des sessions de scan de l'appli (copiées, jamais modifiées). */
 import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, LANG_SHORT } from "../core/games.js";
 import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
+import * as CI from "../core/collection.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
 import { openShare, rowOf } from "./partage.js";
@@ -244,22 +245,13 @@ const pageButtons = (pages) => { if (pages <= 1) return ""; const P = F.page, se
   for (const p of [...set].sort((a, b) => a - b)) { if (p - last > 1) h += '<span class="faint">…</span>'; h += `<button data-page="${p}" class="${p === P ? "on" : ""}">${p}</button>`; last = p; } return h; };
 
 /* ---- bandeau : ranger les sessions de scan de l'appli ---- */
-export const doneSessions = () => new Set(S.items.map((i) => i.source).filter((s) => s.startsWith("session:")).map((s) => s.slice(8)));
+export const doneSessions = () => CI.doneSessions(S.items);   // règle commune avec l'appli (core/collection.js)
 function banner() {
   const left = S.sessions.filter((s) => !doneSessions().has(s.id));
   $("banner").hidden = !left.length;
   $("bTitle").textContent = S.items.length ? `${left.length} session${left.length > 1 ? "s" : ""} de scan pas encore rangée${left.length > 1 ? "s" : ""}` : "Ta collection est vide : range tes sessions de scan";
 }
-export const fromSession = (it, sid) => ({
-  id: it.id, game: GAMES[it.game] ? it.game : "ygo", card_key: it.key || it.code || "?", code: it.code || "",
-  cm_id: typeof it.cm === "number" && it.cm ? it.cm : null,
-  name: (it.lang === "French" ? it.nameFR || it.nameEN : it.nameEN || it.nameFR) || "", set_name: it.set || "", rarity: it.rarity || "",
-  lang: it.lang || "French", condition: CONDS.includes(it.condition) ? it.condition : null,
-  first_ed: !!it.firstEd, signed: !!it.signed, foil: !!it.foil, qty: Math.max(0, +it.qty || 1),
-  price: parseFloat(String(it.price || "").replace(",", ".")) || null, comment: it.comment || "", status: "collection",
-  source: "session:" + sid, extra: { card: it.card ?? null, nameEN: it.nameEN || "", nameFR: it.nameFR || "", cm: Array.isArray(it.cm) ? it.cm : undefined, sealed: it.sealed || undefined },
-  created_at: new Date(it.createdAt || Date.now()).toISOString(),
-});
+export const fromSession = CI.fromSession;
 export function openSessions() {
   const d = doneSessions();
   $("sessPick").innerHTML = S.sessions.map((s) => `<label><input type="checkbox" value="${esc(s.id)}"${d.has(s.id) ? " disabled" : " checked"}><span><b>${esc(s.name || "Session sans nom")}</b><br><small>${new Date(s.updated_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</small></span>${d.has(s.id) ? '<span class="done">déjà rangée ✓</span>' : ""}</label>`).join("");
@@ -272,12 +264,7 @@ export async function storeSessions(ids, btn = $("sessGo")) {
   const label = btn.textContent; btn.disabled = true; btn.textContent = "Rangement…";
   let n = 0;
   try {
-    for (let i = 0; i < ids.length; i += 10) {
-      const { data, error } = await sb.from("scan_sessions").select("id,items").in("id", ids.slice(i, i + 10));
-      if (error) throw error;
-      const rows = data.flatMap((s) => (s.items || []).filter((it) => it && it.id && (it.key || it.code)).map((it) => fromSession(it, s.id)));
-      await insertRows(rows); n += rows.length;
-    }
+    n = await CI.storeSessions(sb, ids, insertRows);
     $("mSess").classList.remove("show"); toast(`${n} carte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""} dans ta collection`); await loadAll();
   } catch (e) { toast("Rangement interrompu : " + esc(e.message || e)); }
   btn.disabled = false; btn.textContent = label;

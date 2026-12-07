@@ -53,6 +53,9 @@ if (!Array.isArray(sessions) || !sessions.length) sessions = [newSession(store.g
 let current = sessions.find((s) => s.id === store.get("cs-current", "")) || sessions[0];
 let items = current.items;
 let dataReady = false; // true once the sessions saved in IndexedDB are loaded
+/* Collection du compte (table collection_items, la même que sur le site) : lue seulement une fois connecté,
+   hors du Scanner (jamais pendant un scan). mod : core/collection.js, chargé à la demande. */
+const ACC = { uid: null, rows: null, at: null, sessions: null, stock: null, mod: null, loading: null, fetched: 0, ver: 0, pending: new Map(), busy: false };
 async function loadSessions() {
   try {
     const saved = await idb.get("sessions");
@@ -2702,9 +2705,11 @@ function learnCmIds(rows, col) {
   return n;
 }
 const stockKey = (setCode, cn, rarity) => `${String(setCode).toUpperCase().replace(/-[A-Z]$/, "")}-${cn}|${rarity}`;
+/** Stock Cardmarket utilisé : avec un compte, celui de la collection (lignes « en vente · Cardmarket ») ; sinon le CSV importé. */
+const curStock = () => (accOn() ? ACC.stock : user ? null : STOCK);
 function stockOf(it) {
-  if (!STOCK) return null;
-  const e = (typeof it.cm === "number" && it.cm && STOCK.byId[it.cm]) || (it.rarity && STOCK.byKey[stockKey(it.prefix, it.cn, it.rarity)]);
+  const ST = curStock(); if (!ST) return null;
+  const e = (typeof it.cm === "number" && it.cm && ST.byId[it.cm]) || (it.rarity && ST.byKey[stockKey(it.prefix, it.cn, it.rarity)]);
   return e ? { n: e.n, lang: e.lang[it.lang] || 0 } : null;
 }
 function parseCsv(text) {
@@ -2740,6 +2745,14 @@ function importStock(text) {
   if (ci.set >= 0 && ci.cn >= 0 && ci.rar >= 0) learnCmIds(rows, ci);
 }
 function renderStockInfo() {
+  const acc = !!user;
+  $("stockBtns").hidden = acc; $("stockHelp").hidden = acc;
+  if (acc) {
+    const S = accOn() && ACC.stock;
+    $("stockInfo").textContent = "Ton stock vient de ta collection SkanR : les cartes « en vente · Cardmarket », tenues à jour par l'extension BetterCardMarket et par « Mettre à jour mon stock » sur le site. "
+      + (S ? `${S.cards.toLocaleString("fr-FR")} carte${S.cards > 1 ? "s" : ""} en stock (${S.lines.toLocaleString("fr-FR")} ligne${S.lines > 1 ? "s" : ""}).` : "Lecture de ta collection…");
+    return;
+  }
   $("stockClear").hidden = !STOCK;
   $("stockLabel").firstChild.textContent = STOCK ? "Importer un export plus récent" : "Importer mon export (CSV)";
   $("stockInfo").textContent = STOCK
@@ -2754,11 +2767,161 @@ $("stockFile").addEventListener("change", async (e) => {
 $("stockClear").addEventListener("click", () => { STOCK = null; try { localStorage.removeItem("cs-stock"); } catch {} renderStockInfo(); renderList(); renderLast(); toast("Stock retiré"); });
 const stockTag = (it) => { const s = stockOf(it); return s ? `<span class="tag stock" title="Déjà dans ton stock Cardmarket">stock ${s.n}</span>` : ""; };
 
+/* ----- collection du compte : la même que sur le site (collection_items, core/collection.js) -----
+   Une fois connecté, « Ma collection » montre ces lignes (une ligne = un exemplaire ou un lot), les modifications
+   y sont enregistrées (comme le site : changements groupés, envoyés une demi-seconde après le dernier), et le stock
+   Cardmarket en vient (lignes « en vente · Cardmarket »). Sans compte : la somme des sessions de ce téléphone. */
+const accOn = () => !!(user && ACC.rows && ACC.uid === user.id);
+const accMod = () => ACC.mod || (ACC.mod = import("./core/collection.js?v=1").then((m) => (ACC.ci = m)).catch((e) => { ACC.mod = null; throw e; }));
+/** Lit la collection : copie locale (IndexedDB) puis changements depuis la dernière lecture. Jamais sur le Scanner. */
+function accLoad(force = false) {
+  if (!sb || !user || !navigator.onLine && ACC.rows) return Promise.resolve();
+  if (ACC.loading) return ACC.loading;
+  if (!force && (view === "scan" || (ACC.uid === user.id && Date.now() - ACC.fetched < 60000))) return Promise.resolve();
+  const uidNow = user.id;
+  ACC.loading = (async () => {
+    const CI = await accMod();
+    if (ACC.uid !== uidNow) {   // autre compte, ou première lecture : la copie locale s'affiche tout de suite
+      const c = await idb.get("ci:" + uidNow).catch(() => null);
+      Object.assign(ACC, { uid: uidNow, rows: c?.items || null, at: c?.at || null, sessions: null, pending: new Map() });
+      if (ACC.rows) accChanged();
+    }
+    const [rows, ses] = await Promise.all([CI.loadItems(sb, ACC.rows, ACC.rows && ACC.at),
+      sb.from("scan_sessions").select("id,name,created_at,updated_at").eq("deleted", false).order("updated_at", { ascending: false })]);
+    if (ACC.uid !== uidNow || user?.id !== uidNow) return;
+    for (const r of rows) { const p = ACC.pending.get(r.id); if (p) Object.assign(r, p); }   // modifications pas encore envoyées
+    ACC.rows = rows; ACC.at = CI.newest(rows) || ACC.at || new Date().toISOString(); ACC.fetched = Date.now();
+    if (!ses.error) ACC.sessions = ses.data || [];
+    accSave(0); accChanged();
+  })().catch((e) => console.warn("collection du compte indisponible", e)).finally(() => { ACC.loading = null; });
+  return ACC.loading;
+}
+function accReset() { Object.assign(ACC, { uid: null, rows: null, at: null, sessions: null, stock: null, fetched: 0, pending: new Map() }); ACC.ver++; }
+let accSaveT;
+function accSave(ms = 2000) { clearTimeout(accSaveT); accSaveT = setTimeout(() => { if (ACC.rows && ACC.uid) idb.set("ci:" + ACC.uid, { items: ACC.rows, at: ACC.at }).catch(() => {}); }, ms); }
+/** Stock Cardmarket du compte : lignes « en vente · Cardmarket », par produit et par code + rareté ; ids : produits exacts. */
+function accStockOf(rows) {
+  const byId = {}, byKey = {}, ids = {}; let cards = 0, lines = 0;
+  const add = (map, k, qty, lang) => { const e = map[k] || (map[k] = { n: 0, lang: {} }); e.n += qty; e.lang[lang] = (e.lang[lang] || 0) + qty; };
+  for (const r of rows) {
+    if (r.status !== "cm" || !(r.qty > 0)) continue;
+    lines++; cards += r.qty;
+    const a = r.extra?.cm, id = r.cm_id || (Array.isArray(a) && a.length === 1 ? a[0] : 0);
+    if (id) add(byId, id, r.qty, r.lang);
+    const key = r.card_key || "", i = key.indexOf("-");
+    if (r.rarity && i > 0) { const k = stockKey(key.slice(0, i), key.slice(i + 1), r.rarity); add(byKey, k, r.qty, r.lang); if (id) ids[k] = id; }
+  }
+  return { lines, cards, byId, byKey, ids };
+}
+function accChanged() {
+  ACC.ver++; ACC.stock = accStockOf(ACC.rows || []);
+  for (const g of new Set((ACC.rows || []).map((r) => r.game))) if (GAMES[g]?.lazy) ensureGame(g);
+  renderStockInfo(); renderRanger(); renderLast();
+  if (view === "home") renderHome();
+  if (view === "list") { if ($("view-list").classList.contains("hub")) setListHub(true); else renderList(); }
+  if (view === "card" && cardPg?.ci) renderCardPage();
+}
+/** Ligne de la collection → carte au format de l'appli (même lecture que le site : version du jour, cote). */
+const ACC_MAP = new WeakMap();
+function accItem(r) {
+  const g = GAMES[r.game] ? r.game : "ygo", D = dataFor(g), sig = r.updated_at + (D ? "+" : "-");
+  const c0 = ACC_MAP.get(r); if (c0 && c0.sig === sig) return c0.it;
+  const x = r.extra || {}, key = r.card_key || "", i = key.indexOf("-");
+  let cm = r.cm_id || x.cm || 0;
+  if (!cm && D && !x.sealed) {   // version de ce code dans la base du jour : même rareté, sinon même carte (comme pc/store.js › version)
+    const cs = candidatesFor(key, g), v = cs.find((c) => c.rarity === r.rarity) || cs.find((c) => c.card === x.card) || cs[0];
+    if (v) cm = v.cm;
+  }
+  const it = { id: "ci:" + r.id, game: g, key, code: r.code || key, prefix: i > 0 ? key.slice(0, i) : key, cn: i > 0 ? key.slice(i + 1) : "",
+    card: x.card ?? null, nameEN: x.nameEN || r.name || "", nameFR: x.nameFR || r.name || x.nameEN || "", set: r.set_name || "", rarity: r.rarity || "", cm,
+    lang: r.lang || "French", condition: r.condition || "", firstEd: !!r.first_ed, foil: !!r.foil, signed: !!r.signed, qty: r.qty,
+    price: r.price == null ? "" : String(r.price), comment: r.comment || "", createdAt: Date.parse(r.created_at) || 0, sealed: x.sealed || undefined, status: r.status, cands: [] };
+  ACC_MAP.set(r, { sig, it }); return it;
+}
+let accList = null;
+/** Cartes de « Ma collection » (vendues exclues, comme les totaux du site). */
+function accItems() {
+  const sig = ACC.ver + ":" + Object.keys(EXTRA).length + ":" + !!DATA;
+  if (accList?.sig !== sig) accList = { sig, list: ACC.rows.filter((r) => r.status !== "vendu").map(accItem) };
+  return accList.list;
+}
+/** Nombre de cartes et cote de la collection (cote du jour × quantité, vendues exclues) : les totaux du site. */
+function accTotals(list = accItems()) {
+  let n = 0, v = 0, priced = 0;
+  for (const it of list) { n += it.qty; const p = cmPrice(it.cm); if (p) { v += p.lo * it.qty; priced += it.qty; } }
+  return { n, v, priced };
+}
+const accRowOf = (id) => ACC.rows?.find((r) => r.id === id);
+/** Modifie une ligne (comme pc/store.js › patch) : changements groupés, envoyés une demi-seconde après le dernier. */
+let accFlushT;
+function accPatch(r, ch) {
+  const now = new Date().toISOString();
+  Object.assign(r, ch, { updated_at: now });
+  ACC.pending.set(r.id, { ...(ACC.pending.get(r.id) || {}), ...ch, updated_at: now });
+  clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 500);
+  accSave(); accChanged();
+}
+async function accFlush() {
+  const todo = [...ACC.pending]; if (!todo.length) return;
+  const byCh = new Map();
+  for (const [id, ch] of todo) { const k = JSON.stringify(ch); if (!byCh.has(k)) byCh.set(k, { ch, ids: [] }); byCh.get(k).ids.push(id); }
+  try {
+    const CI = await accMod();
+    for (const [k, { ch, ids }] of byCh) { await CI.updateRows(sb, ch, ids); for (const id of ids) if (JSON.stringify(ACC.pending.get(id)) === k) ACC.pending.delete(id); }
+  } catch (e) { console.warn(e); toast("Modification non enregistrée sur ton compte : nouvel essai dans un instant."); clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 8000); }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && ACC.pending.size) { clearTimeout(accFlushT); accFlush(); } });
+async function accDelete(ids) {
+  const set = new Set(ids);
+  ACC.rows = ACC.rows.filter((r) => !set.has(r.id)); for (const id of ids) ACC.pending.delete(id);
+  accSave(); accChanged();
+  try { await (await accMod()).softDelete(sb, ids); } catch (e) { toast("Suppression non enregistrée : " + (e.message || e)); ACC.fetched = 0; accLoad(true); }
+}
+
+/* ----- sessions à ranger : même règle que le site (core/collection.js) ----- */
+let rangerMemo = null;
+function rangerLeft() {
+  if (!accOn() || !ACC.sessions || !ACC.ci) return [];
+  if (rangerMemo?.ver !== ACC.ver) rangerMemo = { ver: ACC.ver, left: ACC.ci.sessionsLeft(ACC.sessions, ACC.rows) };
+  return rangerMemo.left;
+}
+function renderRanger() {
+  const left = rangerLeft(), n = left.length;
+  for (const id of ["homeRanger", "hubRanger"]) {
+    const el = $(id); if (!el) continue;
+    el.hidden = !n; if (!n) continue;
+    el.querySelector("b").textContent = `${n} session${n > 1 ? "s" : ""} pas encore rangée${n > 1 ? "s" : ""} dans ta collection`;
+    el.querySelector("span").textContent = left.slice(0, 2).map((s) => `« ${s.name || "Session sans nom"} »`).join(", ") + (n > 2 ? "…" : "") + " : copie leurs cartes dans la collection de ton compte, comme sur le site.";
+    const b = el.querySelector("button"); b.disabled = ACC.busy; b.textContent = ACC.busy ? "Rangement…" : "Ranger";
+  }
+}
+/** Copie les cartes des sessions pas encore rangées dans la collection (même règle que « Ranger » du site).
+    Si la session en cours en fait partie, une nouvelle session est commencée pour les prochains scans. */
+async function rangerSessions() {
+  if (!accOn() || ACC.busy) return;
+  ACC.busy = true; renderRanger();
+  try {
+    while (syncing) await sleep(200);   // les dernières cartes scannées d'abord sur le compte
+    clearTimeout(syncTimer); await sync();
+    await accLoad(true);
+    const CI = await accMod(), left = CI.sessionsLeft(ACC.sessions || [], ACC.rows || []);
+    if (!left.length) { toast("Tout est déjà rangé"); return; }
+    const ids = left.map((s) => s.id), n = await CI.storeSessions(sb, ids, (rows) => CI.insertRows(sb, rows, { uid }));
+    const fresh = ids.includes(current.id) && items.length > 0;
+    if (fresh) { const s = newSession(); sessions.unshift(s); switchSession(s); renderSessionBar(); }
+    ACC.fetched = 0; await accLoad(true);
+    toast(`${n} carte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""} dans ta collection${fresh ? " · nouvelle session pour tes prochains scans" : ""}`, 4000);
+  } catch (e) { toast("Rangement interrompu : " + (e.message || e)); }
+  finally { ACC.busy = false; renderRanger(); }
+}
+for (const id of ["homeRangerBtn", "hubRangerBtn"]) $(id).addEventListener("click", (e) => { e.stopPropagation(); rangerSessions(); });
+
 /* ----- "Ma collection": every session merged, one line per card version and language ----- */
 // A card with its own price (imported from a Cardmarket CSV, or typed in) stays on its own line, with that price;
 // scanned copies (no price of their own) are grouped apart and show the Cardmarket price.
 const colKey = (it) => [gameOf(it), typeof it.cm === "number" && it.cm ? it.cm : it.key, it.rarity, it.lang, it.firstEd, !!it.foil, ownPrice(it) ?? ""].join("|");
 function collection() {
+  if (accOn()) return accItems();
   const map = new Map();
   for (const s of sessions) for (const it of s.items) {
     const k = colKey(it);
@@ -2839,9 +3002,11 @@ function renderList() {
   const src = listSource();
   renderRarityFilter(src);
   const total = src.reduce((n, x) => n + x.qty, 0);
+  const acc = coll && accOn();
   let value = 0, priced = 0;
-  for (const x of src) { const p = itemPrice(x); if (p && p.lo === p.hi) { value += p.lo * x.qty; priced += x.qty; } }
-  const ownN = src.reduce((n, x) => n + (ownPrice(x) != null ? x.qty : 0), 0);
+  if (acc) ({ v: value, priced } = accTotals(src));   // collection du compte : la cote, comme les totaux du site
+  else for (const x of src) { const p = itemPrice(x); if (p && p.lo === p.hi) { value += p.lo * x.qty; priced += x.qty; } }
+  const ownN = acc ? 0 : src.reduce((n, x) => n + (ownPrice(x) != null ? x.qty : 0), 0);
   const todo = src.filter((x) => !x.rarity).length;
   const curTotal = items.reduce((n, x) => n + x.qty, 0);
   $("tabCount").textContent = curTotal; $("tabCount").classList.toggle("zero", !curTotal);
@@ -2855,7 +3020,7 @@ function renderList() {
     $("sessionDates").textContent = `Commencée le ${fmt(current.createdAt, { weekday: "long", day: "numeric", month: "long" })} à ${fmt(current.createdAt, { hour: "2-digit", minute: "2-digit" })}`
       + (lastScan ? ` · dernier ajout le ${fmt(lastScan, { day: "numeric", month: "short" })} à ${fmt(lastScan, { hour: "2-digit", minute: "2-digit" })}` : "");
   }
-  $("wipeBtn").hidden = !src.length;
+  $("wipeBtn").hidden = !src.length || acc;   // la collection du compte se vide sur le site, pas d'ici
   $("wipeBtn").querySelector("span").textContent = wipeArmed ? (coll ? "Confirmer : tout supprimer ?" : "Confirmer : vider la session ?") : (coll ? `Tout supprimer (${total} carte${total > 1 ? "s" : ""}, toutes sessions)` : "Vider cette session");
   $("statCards").textContent = total;
   $("statValue").textContent = priced ? eur(value).replace(/\s?€/, " €") : "—";
@@ -2993,6 +3158,7 @@ function setListHub(on) {
     $("hubSessionSub").textContent = `« ${current.name} » · ${n} carte${n > 1 ? "s" : ""}`;
     $("hubCollSub").textContent = `${coll} carte${coll > 1 ? "s" : ""} au total`;
     $("hubHistSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
+    renderRanger(); accLoad();
     $("view-list").scrollTop = 0;
   }
 }
@@ -3020,6 +3186,7 @@ function openCardInSession(s, key) {
 /* ----- product page (from "Ma collection"): one card on its own page, same edits as in a session ----- */
 let cardPg = null, collScroll = 0;
 function openCardPage(colId) {
+  if (colId.startsWith("ci:")) { collScroll = $("view-list").scrollTop; cardPg = { ci: colId.slice(3) }; showView("card"); renderCardPage(); return; }
   const key = colId.slice(4);
   const s = sessions.find((x) => x === current && x.items.some((y) => colKey(y) === key)) || sessions.find((x) => x.items.some((y) => colKey(y) === key));
   if (!s) return;
@@ -3033,6 +3200,7 @@ function closeCardPage() {
   const sc = $("view-list"); sc.scrollTop = collScroll; requestAnimationFrame(() => (sc.scrollTop = collScroll));
 }
 function renderCardPage() {
+  if (cardPg?.ci) { renderAccCard(); return; }
   const { s, it } = cardCtx();
   if (!it) { closeCardPage(); return; }
   cardPg.key = colKey(it);
@@ -3064,6 +3232,7 @@ function cardEdit(fn) {
 }
 $("cardPage").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]"); if (!b || !cardPg) return;
+  if (cardPg.ci) { accCardClick(b); return; }
   const a = b.dataset.act, { s, it } = cardCtx(); if (!it) return;
   if (a === "csess") { const o = sessions.find((x) => x.id === b.dataset.sid), c = o?.items.find((y) => colKey(y) === cardPg.key); if (c) { cardPg.sid = o.id; cardPg.id = c.id; renderCardPage(); } return; }
   if (a === "photo") { openViewer(photoCache.findIndex((p) => p.id === b.dataset.photo)); return; }
@@ -3079,6 +3248,7 @@ $("cardPage").addEventListener("click", (e) => {
 });
 $("cardPage").addEventListener("change", (e) => {
   const f = e.target.dataset.f; if (!f || !cardPg) return;
+  if (cardPg.ci) { accCardChange(f, e.target.value); return; }
   cardEdit((it) => {
     if (f === "rarity") {
       setRarity(it, e.target.value);
@@ -3089,6 +3259,51 @@ $("cardPage").addEventListener("change", (e) => {
   });
 });
 $("cardBackBtn").addEventListener("click", closeCardPage);
+/* fiche d'une ligne de la collection du compte : mêmes réglages que dans une session, plus le statut de vente */
+const ST_NAMES = { collection: "Collection", avendre: "À vendre", cm: "En vente · Cardmarket", ebay: "En vente · eBay", vinted: "En vente · Vinted", vendu: "Vendue" };
+function renderAccCard() {
+  const r = accRowOf(cardPg.ci); if (!r) { closeCardPage(); return; }
+  const it = accItem(r);
+  it.cands = isSealed(it) || !dataFor(gameOf(it)) ? [] : candidatesFor(it.key, gameOf(it));
+  const status = `<label class="full">Statut<select data-f="status">${Object.entries(ST_NAMES).map(([k, l]) => `<option value="${k}" ${k === r.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+  $("cardPage").innerHTML = `
+    <div class="card-hero">
+      ${thumb(it, true)}
+      <div class="card-hero-txt">
+        <h1 class="card-name">${esc(it.nameFR)}</h1>
+        <span class="meta">${metaHtml(it)}</span>
+        ${it.nameEN && it.nameEN !== it.nameFR ? `<span class="muted small">${esc(it.nameEN)}</span>` : ""}
+        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}</span>
+      </div>
+      ${priceHtml(it)}
+    </div>
+    <p class="muted small card-count">${r.qty} exemplaire${r.qty > 1 ? "s" : ""} sur cette ligne de ta collection · les modifications s'enregistrent sur ton compte, comme sur le site</p>
+    <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${editPanel(it).replace('<div class="edit">', '<div class="edit">' + status)}</div>`;
+}
+function accCardClick(b) {
+  const r = accRowOf(cardPg.ci), a = b.dataset.act; if (!r) return;
+  if (a === "plus") accPatch(r, { qty: r.qty + 1 });
+  else if (a === "minus") { if (r.qty > 1) accPatch(r, { qty: r.qty - 1 }); }
+  else if (a === "ed") accPatch(r, { first_ed: !r.first_ed });
+  else if (a === "foil") accPatch(r, { foil: !r.foil });
+  else if (a === "del") { toast(`${accItem(r).nameFR} retirée de ta collection`); accDelete([r.id]); closeCardPage(); }
+  else if (a === "ownphoto") toast("Les photos se prennent dans une session de scan.");
+}
+function accCardChange(f, v) {
+  const r = accRowOf(cardPg.ci); if (!r) return;
+  v = String(v ?? "").trim();
+  if (f === "rarity") {
+    const g = gameOf(accItem(r)), D = dataFor(g), c = candidatesFor(r.card_key, g).find((x) => x.rarity === v); if (!c || !D) return;
+    const nameEN = D.cards[c.card][0], nameFR = D.cards[c.card][1] || nameEN;
+    accPatch(r, { rarity: c.rarity, set_name: c.set || r.set_name, cm_id: typeof c.cm === "number" && c.cm ? c.cm : null, name: (r.lang === "French" ? nameFR : nameEN) || r.name,
+      extra: { ...(r.extra || {}), card: c.card, nameEN, nameFR, cm: Array.isArray(c.cm) ? c.cm : undefined } });
+  } else if (f === "ver") { if (v) accPatch(r, { cm_id: Number(v) }); }
+  else if (f === "condition") accPatch(r, { condition: COND.includes(v) ? v : null });
+  else if (f === "lang") { if (LANGS.includes(v)) accPatch(r, { lang: v }); }
+  else if (f === "price") accPatch(r, { price: parseFloat(v.replace(",", ".")) > 0 ? Math.round(parseFloat(v.replace(",", ".")) * 100) / 100 : null });
+  else if (f === "comment") accPatch(r, { comment: v });
+  else if (f === "status") { if (ST_NAMES[v]) accPatch(r, { status: v }); }
+}
 
 /* ----- grouped actions ----- */
 $("selectBtn").addEventListener("click", () => { selecting = !selecting; selected.clear(); openId = null; renderList(); });
@@ -3215,6 +3430,7 @@ $("bulkBar").addEventListener("click", (e) => {
   if (act === "del") {
     if (Date.now() - bulkDelArmed > 4000) { bulkDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => (b.querySelector("span").textContent = "Supprimer"), 4000); return; }
     bulkDelArmed = 0; b.querySelector("span").textContent = "Supprimer";
+    if (listMode === "collection" && accOn()) { accDelete([...selected].filter((id) => id.startsWith("ci:")).map((id) => id.slice(3))); closeBulk(); selected.clear(); toast(`${n} ligne${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""} de ta collection`); return; }
     if (listMode === "collection") removeFromAllSessions((it) => selected.has("col:" + colKey(it)));
     else items = items.filter((x) => !selected.has(x.id));
     endBulk(`${n} ligne${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""}`);
@@ -3402,7 +3618,7 @@ function cmIdOf(it) {
   }
   // learned from an imported Cardmarket export (same set code, number and rarity), and one of the products
   // the database lists for this print
-  const learned = CMIDS[stockKey(it.prefix, it.cn, it.rarity)];
+  const sk = stockKey(it.prefix, it.cn, it.rarity), learned = (accOn() && ACC.stock?.ids[sk]) || CMIDS[sk];
   if (learned && (!row || !Array.isArray(row[3]) || row[3].includes(learned) || row[4] > row[3].length)) { it.cm = learned; return learned; }
   return "";
 }
@@ -3526,7 +3742,7 @@ function showView(v, keepList = false) {
     store.set("cs-offline-asked", true);
     offline.open("Choisis les jeux à garder sur ton téléphone : ils se scanneront même sans réseau. Tu pourras changer ça avec le bouton de téléchargement du scanner ou dans les Réglages.");
   }
-  if (v === "settings") offline.summary().then((t) => { $("offlineInfo").textContent = t; });
+  if (v === "settings") { offline.summary().then((t) => { $("offlineInfo").textContent = t; }); accLoad(); }
   if (v === "home") renderHome();
   if (v === "list") { if (keepList) setListHub(false); else setListHub(true); growTitle(); }
   fitText();
@@ -3595,11 +3811,14 @@ function renderHome() {
   const { n } = sessionStats(current);
   $("homeScanSub").textContent = n ? `Continuer « ${current.name} » · ${n} carte${n > 1 ? "s" : ""}` : `Session « ${current.name} »`;
   $("homeListSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
-  let cards = 0, val = 0, own = 0; for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; for (const x of s.items) if (ownPrice(x) != null) own += x.qty; }
+  let cards = 0, val = 0, own = 0;
+  if (accOn()) ({ n: cards, v: val } = accTotals());   // collection du compte : mêmes totaux que le site (cote du jour)
+  else for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; for (const x of s.items) if (ownPrice(x) != null) own += x.qty; }
   $("homeCards").textContent = cards;
   $("homeValue").textContent = val ? eur(val) : "—";
   // même règle que l'écran Ma collection : surtout tes prix → « valeur (tes prix) », sinon la cote
   $("homeValueL").textContent = own && own >= cards * 0.5 ? "de valeur (tes prix)" : "de cote estimée";
+  renderRanger(); accLoad();
   fitText();
   updateHomeSync();
 }
@@ -4401,7 +4620,9 @@ setTimeout(route, 2500); // never stay on the splash (no network, auth library m
 if (sb) {
   sb.auth.onAuthStateChange((ev, session) => {
     const was = user?.id; user = session?.user || null; renderAccount();
-    if (user && user.id !== was) scheduleSync(200);
+    if (user && user.id !== was) { scheduleSync(200); setTimeout(() => accLoad(), 1500); }
+    if (!user && was) { accReset(); renderList(); }
+    renderStockInfo(); renderRanger();
     if (ev === "INITIAL_SESSION") route();
     if (user && view === "auth" && ev !== "SIGNED_OUT") showView("home"); // session confirmed after a slow start
     if (ev === "SIGNED_OUT" && view && view !== "auth") showView("auth");

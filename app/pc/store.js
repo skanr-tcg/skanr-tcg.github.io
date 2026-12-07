@@ -1,6 +1,7 @@
 /* SkanR sur ordinateur — compte et données (Supabase), partagés par toutes les pages du site.
    Tables : collection_items et locations (supabase/schema-site.sql) ; scan_sessions de l'appli en lecture seule. */
 import { pickCard } from "../core/cardpick.js";
+import * as CI from "../core/collection.js";   // lectures / écritures de collection_items, communes avec l'appli
 import { GAMES, loadGame, dataFor, candidatesFor, cmPrice, cardImage, cardImageAlt } from "../core/games.js";
 
 const SUPA_URL = "https://rolyrskjpqlbsiirskko.supabase.co";
@@ -49,19 +50,6 @@ const setSync = (t) => { const e = $("syncTxt"); if (e) e.textContent = t; };
 let idb;
 const db = () => idb || (idb = new Promise((res, rej) => { const r = indexedDB.open("skanr-pc", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
 const kv = async (mode, k, v) => { try { const d = await db(); return await new Promise((res, rej) => { const t = d.transaction("kv", mode), st = t.objectStore("kv"), q = v === undefined ? st.get(k) : st.put(v, k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return null; } };
-const PAGE = 1000;
-async function fetchAll(where) {   // toutes les lignes de collection_items qui passent le filtre, par paquets de 1000 lus en parallèle
-  const q = (cols, opt) => where(sb.from("collection_items").select(cols, opt));
-  const { count, error } = await q("id", { count: "exact", head: true });
-  if (error) throw error;
-  const n = Math.ceil((count || 0) / PAGE), out = [];
-  for (let i = 0; i < n; i += 4) {
-    const part = await Promise.all(Array.from({ length: Math.min(4, n - i) }, (_, j) => q("*").order("id").range((i + j) * PAGE, (i + j) * PAGE + PAGE - 1)));
-    for (const r of part) { if (r.error) throw r.error; out.push(...r.data); }
-  }
-  return out;
-}
-const newest = (l) => l.reduce((m, i) => (i.updated_at > m ? i.updated_at : m), "");
 let loadingP = null;
 /** vrai pendant un chargement (les lignes affichées peuvent encore être celles de la copie locale) */
 export const isLoading = () => !!loadingP;
@@ -80,16 +68,8 @@ async function doLoad(full) {
       await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
       changed();
     }
-    if (cached?.at) {
-      const since = new Date(new Date(cached.at).getTime() - 5 * 60 * 1000).toISOString();   // marge : horloges des appareils
-      const delta = await fetchAll((q) => q.gte("updated_at", since));
-      const m = new Map(S.items.map((i) => [i.id, i]));
-      for (const r of delta) { if (r.deleted) m.delete(r.id); else m.set(r.id, r); }
-      S.items = [...m.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
-    } else {
-      S.items = (await fetchAll((q) => q.eq("deleted", false))).sort((a, b) => b.created_at.localeCompare(a.created_at));
-    }
-    kv("readwrite", key, { items: S.items, at: newest(S.items) || cached?.at || new Date().toISOString() });
+    S.items = await CI.loadItems(sb, cached?.at ? S.items : null, cached?.at);
+    kv("readwrite", key, { items: S.items, at: CI.newest(S.items) || cached?.at || new Date().toISOString() });
   } catch (e) { toast("Collection indisponible : " + esc(e.message || e)); }
   const [{ data: locs }, { data: ss }] = await side;
   S.locations = locs || []; S.sessions = ss || [];
@@ -120,22 +100,9 @@ async function flush() {
   setSync("Enregistré · synchronisé");
 }
 /** Ajoute des lignes (id créé ici si absent). ignoreDuplicates : une ligne déjà là n'est pas écrasée. */
-export async function insertRows(rows, { ignoreDuplicates = true } = {}) {
-  const now = new Date().toISOString();
-  rows = rows.map((r) => ({ id: r.id || uid(), status: "collection", deleted: false, created_at: now, updated_at: now, ...r }));
-  for (let k = 0; k < rows.length; k += 500) {
-    const { error } = await sb.from("collection_items").upsert(rows.slice(k, k + 500), { onConflict: "id", ignoreDuplicates });
-    if (error) throw error;
-  }
-  return rows;
-}
+export const insertRows = (rows, { ignoreDuplicates = true } = {}) => CI.insertRows(sb, rows, { ignoreDuplicates, uid });
 /** Suppression douce (comme l'appli : la ligne reste, marquée supprimée, pour se propager et pouvoir être annulée). */
-export async function softDelete(ids, on = true) {
-  for (let i = 0; i < ids.length; i += 200) {
-    const { error } = await sb.from("collection_items").update({ deleted: on, updated_at: new Date().toISOString() }).in("id", ids.slice(i, i + 200));
-    if (error) throw error;
-  }
-}
+export const softDelete = (ids, on = true) => CI.softDelete(sb, ids, on);
 export async function saveLocation(loc) {
   const now = new Date().toISOString(), row = { id: loc.id || uid(), name: loc.name, kind: loc.kind || "boite", comment: loc.comment || "", position: loc.position ?? S.locations.length, updated_at: now, deleted: !!loc.deleted };
   const { error } = await sb.from("locations").upsert(row);
