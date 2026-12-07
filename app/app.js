@@ -12,6 +12,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REGION = { FR: "French", F: "French", EN: "English", E: "English", DE: "German", G: "German", D: "German", IT: "Italian", I: "Italian", SP: "Spanish", S: "Spanish", ES: "Spanish", PT: "Portuguese", P: "Portuguese" };
 const LANGS = ["French", "English", "German", "Italian", "Spanish", "Portuguese"];
 const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT" };
+/* drapeaux dessinés (comme le site : les drapeaux emoji ne s'affichent pas partout) */
+const flagBands = (c, v) => c.map((col, i) => v ? `<rect x="${i}" width="1" height="2" fill="${col}"/>` : `<rect y="${i * 2 / 3}" width="3" height=".67" fill="${col}"/>`).join("");
+const FLAGS = { French: ["Français", flagBands(["#0055a4", "#fff", "#ef4135"], true)],
+  English: ["Anglais", '<rect width="3" height="2" fill="#012169"/><path d="M0 0l3 2M3 0L0 2" stroke="#fff" stroke-width=".45"/><path d="M0 0l3 2M3 0L0 2" stroke="#c8102e" stroke-width=".18"/><path d="M1.5 0v2M0 1h3" stroke="#fff" stroke-width=".7"/><path d="M1.5 0v2M0 1h3" stroke="#c8102e" stroke-width=".4"/>'],
+  German: ["Allemand", flagBands(["#000", "#dd0000", "#ffce00"])], Italian: ["Italien", flagBands(["#008c45", "#fff", "#cd212a"], true)],
+  Spanish: ["Espagnol", '<rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/>'],
+  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'] };
+const flagSvg = (l) => FLAGS[l] ? `<svg class="flag" viewBox="0 0 3 2" preserveAspectRatio="none" role="img" aria-label="${FLAGS[l][0]}">${FLAGS[l][1]}</svg>` : `<span class="tag">${LANG_SHORT[l] || ""}</span>`;
 const COND = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
 const eur = (n) => n == null ? "" : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
@@ -198,6 +206,15 @@ const SEALED_TYPES = {
   box: ["Coffret", "COFF", "coffret collection box"], other: ["Produit", "—", ""],
 };
 const isSealed = (it) => !!it?.sealed;
+/** Nom affiché d'une carte : celui de sa langue (français pour une carte française, anglais sinon), comme sur le site.
+    Nom français absent de la fiche (carte venue d'un export Cardmarket…) : repris de la base du jeu. */
+function cardName(it, fr = it.lang === "French") {
+  let frn = it.nameFR && it.nameFR !== it.nameEN ? it.nameFR : "";
+  if (fr && !frn && !isSealed(it)) { const D = dataFor(gameOf(it)), k = D ? pickCard(D, it) : null; frn = (k != null && D.cards[k]?.[1]) || ""; }
+  return (fr ? frn || it.nameEN : it.nameEN || frn) || it.nameFR || it.nameEN || "";
+}
+/** l'autre nom (anglais pour une carte française, et l'inverse), s'il est différent */
+const otherName = (it) => { const a = cardName(it), b = cardName(it, it.lang !== "French"); return b && b !== a ? b : ""; };
 const sealedFold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
 function ensureSealed(g) {
   if (!SEALED_GAMES.includes(g)) return null;
@@ -1233,7 +1250,7 @@ function commitVisualGuess(card, scanner, scanSession) {
   last = { sig: signature(guideInVideo()), key: match.key, code: match.code, itemId: lastAdded?.id, edPending: 0, edFrom: 0.75 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false; passMem = null;
   celebrate(it);
-  setStatus(`Ajoutée : <span class="code">${esc(match.code)}</span> ${esc(it.nameFR)} · édition à vérifier${addedPrice(it)}`);
+  setStatus(`Ajoutée : <span class="code">${esc(match.code)}</span> ${esc(cardName(it))} · édition à vérifier${addedPrice(it)}`);
   return true;
 }
 /* Riftbound, One Piece and Pokémon by their artwork alone (the code matters less there, and reading it costs ~2× the time per frame):
@@ -1345,7 +1362,7 @@ async function scanVisualArt() {
     last = { sig: signature(guideInVideo()), key, code: key, itemId: lastAdded?.id, edPending: 0 };
     changed = false; changedHits = 0; reads = []; sawEmpty = false;
     celebrate(it);
-    setStatus(`Ajoutée : <span class="code">${esc(key)}</span> ${esc(it.nameFR)}${guess ? " · édition à vérifier" : ""}${addedPrice(it)}`);
+    setStatus(`Ajoutée : <span class="code">${esc(key)}</span> ${esc(cardName(it))}${guess ? " · édition à vérifier" : ""}${addedPrice(it)}`);
     return true;
   } catch (error) {
     console.warn("Scanner par l'image indisponible", error);
@@ -1495,7 +1512,7 @@ async function scanVisualCard() {
     last = { sig: signature(guideInVideo()), key: match.key, code: match.code, itemId: lastAdded?.id, edPending: ed.ed ? 0 : 3, edFrom: 0.75 };
     changed = false; changedHits = 0; reads = []; sawEmpty = false; passMem = null;
     celebrate(it);
-    setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(match.code)}</span> ${esc(it.nameFR)}${ed.ed ? " · 1re édition" : ""}${addedPrice(it)}`);
+    setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(match.code)}</span> ${esc(cardName(it))}${ed.ed ? " · 1re édition" : ""}${addedPrice(it)}`);
     return true;
   } catch (error) {
     console.warn("Scanner visuel indisponible", error);
@@ -1611,7 +1628,7 @@ async function scanFrame() {
     last = { sig, key: m.key, code: m.code, itemId: lastAdded?.id, edPending: ed.ed ? 0 : 3, edFrom: (fromY - r.y) / r.h };
     changed = false; changedHits = 0; reads = []; sawEmpty = false; passMem = null;
     celebrate(it);
-    setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${ed.ed ? " · 1re édition" : ""}${addedPrice(it)}`);
+    setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${ed.ed ? " · 1re édition" : ""}${addedPrice(it)}`);
   } else setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`);
 }
 /* ----- Riftbound: the code is at the bottom left ("VEN · 136a/166 · EN"); a Battlefield card held
@@ -1659,7 +1676,7 @@ async function scanRiftbound(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${addedPrice(it)}`);
+  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 /* ----- One Piece: code at the bottom right ("OP12-118"), language written vertically on the right edge ("… JAPAN FR") ----- */
 async function scanOnePiece(r, sig) {
@@ -1698,7 +1715,7 @@ async function scanOnePiece(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${addedPrice(it)}`);
+  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 /* ----- Pokémon: number at the bottom (left on recent cards, right on the oldest); name at the top when needed ----- */
 async function scanPokemon(r, sig) {
@@ -1743,7 +1760,7 @@ async function scanPokemon(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${addedPrice(it)}`);
+  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 async function scanMagic(r, sig) {
   if (!EXTRA.mg) { ensureGame("mg"); setStatus("La base Magic charge…"); await sleep(500); return; }
@@ -1774,7 +1791,7 @@ async function scanMagic(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(it.nameFR)}${addedPrice(it)}`);
+  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 /** "BANDAI MADE IN JAPAN FR" printed bottom-up along the right edge: turn that strip and read the last word. */
 async function readOnePieceLang(r) {
@@ -2046,8 +2063,8 @@ function celebrate(it) {
   const fly = document.createElement("div");
   fly.className = gem ? "fly gem" : "fly";
   fly.innerHTML = gem
-    ? `<span class="gem-title">${ico("gem")} Pépite !</span><span>${esc(it.nameFR)}</span><span class="gem-price">${gem.lo === gem.hi ? esc(eur(gem.lo)) : `jusqu'à ${esc(eur(gem.hi))}`}</span>${cmLow(it.cm) != null ? `<span class="fly-prices"><b>De</b> ${esc(eur(cmLow(it.cm)))} · <b>1 jour</b> ${esc(gem.lo === gem.hi ? eur(gem.lo) : `${num(gem.lo)}–${num(gem.hi)} €`)}</span>` : ""}`
-    : `<span class="code">${esc(it.code)}</span><span>${esc(it.nameFR)}</span>${flyPrices(it)}`;
+    ? `<span class="gem-title">${ico("gem")} Pépite !</span><span>${esc(cardName(it))}</span><span class="gem-price">${gem.lo === gem.hi ? esc(eur(gem.lo)) : `jusqu'à ${esc(eur(gem.hi))}`}</span>${cmLow(it.cm) != null ? `<span class="fly-prices"><b>De</b> ${esc(eur(cmLow(it.cm)))} · <b>1 jour</b> ${esc(gem.lo === gem.hi ? eur(gem.lo) : `${num(gem.lo)}–${num(gem.hi)} €`)}</span>` : ""}`
+    : `<span class="code">${esc(it.code)}</span><span>${esc(cardName(it))}</span>${flyPrices(it)}`;
   const st = stockOf(it);
   if (st) fly.innerHTML += `<span class="fly-stock">Déjà ${st.n} en stock</span>`;
   $("stage").append(fly);
@@ -2325,7 +2342,7 @@ function binderRender(progress) {
     if (!it) return `<div class="b-row bad" data-i="${i}">${img}<div class="b-info"><strong>Code non lu</strong><input type="text" class="b-code" placeholder="Saisis le code, ex. LON-FR035" autocapitalize="characters" autocomplete="off"></div></div>`;
     const rars = [...new Map(it.cands.map((c, j) => [c.rarity, j])).entries()];
     const sel = it.cands.length > 1 ? `<select class="b-rar" aria-label="Rareté"><option value="">Rareté ?</option>${rars.map(([r, j]) => `<option value="${j}"${it.rarity === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>` : `<span class="muted small">${esc(it.rarity || "")}</span>`;
-    return `<div class="b-row${x.unsure ? " bad" : ""}" data-i="${i}"><input type="checkbox" class="b-on" ${x.on ? "checked" : ""} aria-label="Ajouter"> ${img}<div class="b-info"><strong>${esc(it.nameFR)}</strong><span class="code small">${esc(it.code)}${x.unsure ? " · à vérifier" : ""}</span>${sel}<label class="small"><input type="checkbox" class="b-ed" ${it.firstEd ? "checked" : ""}> 1re édition</label></div></div>`;
+    return `<div class="b-row${x.unsure ? " bad" : ""}" data-i="${i}"><input type="checkbox" class="b-on" ${x.on ? "checked" : ""} aria-label="Ajouter"> ${img}<div class="b-info"><strong>${esc(cardName(it))}</strong><span class="code small">${esc(it.code)}${x.unsure ? " · à vérifier" : ""}</span>${sel}<label class="small"><input type="checkbox" class="b-ed" ${it.firstEd ? "checked" : ""}> 1re édition</label></div></div>`;
   }).join("");
   const n = binder.rows.filter((x) => x.item && x.on).length;
   add.hidden = progress != null; add.disabled = !n; add.textContent = n ? `Ajouter ${n} carte${n > 1 ? "s" : ""}` : "Rien à ajouter";
@@ -2499,7 +2516,7 @@ function askVersion(id) {
   const prices = it.cands.map((c) => pricePlain(cmPrice(c.cm))), same = prices.every((p) => p === prices[0]);
   box.innerHTML = `<div class="pick-card" role="dialog" aria-label="Choisir la version">
     <p class="pick-title">Plusieurs versions : laquelle ?</p>
-    <p class="pick-name">${esc(it.nameFR)} · <span class="code">${esc(it.code)}</span>${same && prices[0] !== "—" ? `<br>Cote : ${esc(prices[0])} selon la version` : ""}</p>
+    <p class="pick-name">${esc(cardName(it))} · <span class="code">${esc(it.code)}</span>${same && prices[0] !== "—" ? `<br>Cote : ${esc(prices[0])} selon la version` : ""}</p>
     <div class="pick-list">${it.cands.map((c, i) => `<button type="button" class="pick-opt" data-i="${i}">${candImg(it, c)}${rarBadge(c.rarity, gameOf(it))}<span class="pick-rar">${esc(c.rarity)}</span>${same ? "" : `<span class="pick-price">${esc(prices[i])}</span>`}</button>`).join("")}</div>
     <button type="button" class="pick-later" data-later="1">Choisir plus tard</button></div>`;
   box.hidden = false;
@@ -2580,7 +2597,7 @@ const marketLinks = (it) => `<a class="brand-btn" href="${cmLink(it)}" target="_
 const LANG_WORD = { French: "Français", English: "English", German: "Deutsch", Italian: "Italiano", Spanish: "Español", Portuguese: "Português" };
 /** Vinted: name + printed code ("Galant Granite MP20-FR167", "Kumacy OP14-102"); Riftbound: name only. */
 const vintedLink = (it) => {
-  const g = gameOf(it), name = String(it.nameFR || it.nameEN || "").replace(/^"+|"+$/g, "");
+  const g = gameOf(it), name = String(cardName(it)).replace(/^"+|"+$/g, "");
   const q = isSealed(it) ? ebayQuery({ ...it, lang: "French" }) : [name, g !== "rb" && g !== "mg" ? it.code : ""].filter(Boolean).join(" ");
   return `https://www.vinted.fr/catalog?search_text=${encodeURIComponent(q)}`;
 };
@@ -2704,7 +2721,7 @@ function renderLast() {
       ${thumb(it, true)}
       <div class="last-main">
         <span class="eyebrow">${isSealed(it) ? "Dernier ajout" : "Dernière carte"}${it.qty > 1 ? ` · ×${it.qty}` : ""}</span>
-        <span class="name">${esc(it.nameFR)}${it.qty > 1 ? ` <em class="last-qty">×${it.qty}</em>` : ""}</span>
+        <span class="name">${esc(cardName(it))}${it.qty > 1 ? ` <em class="last-qty">×${it.qty}</em>` : ""}</span>
         <span class="meta lt-meta">${isSealed(it) ? metaHtml(it) : `<span class="code">${esc(it.code)}</span><span class="last-set"> · ${esc(it.set)}</span>${it.rarity ? rarBadge(it.rarity, gameOf(it)) : ""}`}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}<span class="lt-lang">${LANG_SHORT[it.lang] || ""}</span></span>
         ${(() => { const s = stockOf(it); return s ? `<span class="stock-pill">${ico("stack")} Déjà ${s.n} en stock${s.lang && s.lang !== s.n ? ` (${s.lang} ${LANG_SHORT[it.lang] || ""})` : ""}</span>` : ""; })()}
       </div>
@@ -2853,6 +2870,7 @@ function accLoad(force = false) {
     for (const r of rows) { const p = ACC.pending.get(r.id); if (p) Object.assign(r, p); }   // modifications pas encore envoyées
     ACC.rows = rows; ACC.at = CI.newest(rows) || ACC.at || new Date().toISOString(); ACC.fetched = Date.now();
     if (!ses.error) ACC.sessions = ses.data || [];
+    sb.from("locations").select("id,name").eq("deleted", false).then(({ data }) => { if (data) { ACC.locs = new Map(data.map((l) => [l.id, l.name])); if (view === "list" && listMode === "sale") renderList(); } });
     accSave(0); accChanged();
   })().catch((e) => console.warn("collection du compte indisponible", e)).finally(() => { ACC.loading = null; });
   return ACC.loading;
@@ -3111,12 +3129,12 @@ function renderList() {
         ${selecting ? `<span class="pick" aria-hidden="true">${sel ? ico("check") : ""}</span>` : ""}
         ${thumb(it)}
         <span class="row-text">
-          <span class="name">${esc(it.nameFR)}</span>
-          <span class="meta">${metaHtml(it)}</span>
+          <span class="name">${esc(cardName(it))}</span>
+          <span class="meta">${listMode === "sale" && !isSealed(it) ? `<span class="code">${esc(it.code)}</span>` : metaHtml(it)}</span>${listMode === "sale" ? saleNote(it) : ""}
         </span>
         <span class="row-side">
           ${priceHtml(it)}
-          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}<span class="tag">${LANG_SHORT[it.lang] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}${listMode === "sale" ? saleTag(it) : ""}</span>
+          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}${listMode === "sale" ? `${flagSvg(it.lang)}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}${saleTag(it)}` : `<span class="tag">${LANG_SHORT[it.lang] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}`}</span>
         </span>
       </button>
       ${open && !coll ? editPanel(it) : ""}
@@ -3295,9 +3313,9 @@ function renderCardPage() {
     <div class="card-hero">
       ${thumb(it, true)}
       <div class="card-hero-txt">
-        <h1 class="card-name">${esc(it.nameFR)}</h1>
+        <h1 class="card-name">${esc(cardName(it))}</h1>
         <span class="meta">${metaHtml(it)}</span>
-        ${it.nameEN && it.nameEN !== it.nameFR ? `<span class="muted small">${esc(it.nameEN)}</span>` : ""}
+        ${otherName(it) ? `<span class="muted small">${esc(otherName(it))}</span>` : ""}
         <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}</span>
       </div>
       ${priceHtml(it)}
@@ -3356,9 +3374,9 @@ function renderAccCard() {
     <div class="card-hero">
       ${thumb(it, true)}
       <div class="card-hero-txt">
-        <h1 class="card-name">${esc(it.nameFR)}</h1>
+        <h1 class="card-name">${esc(cardName(it))}</h1>
         <span class="meta">${metaHtml(it)}</span>
-        ${it.nameEN && it.nameEN !== it.nameFR ? `<span class="muted small">${esc(it.nameEN)}</span>` : ""}
+        ${otherName(it) ? `<span class="muted small">${esc(otherName(it))}</span>` : ""}
         <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}</span>
       </div>
       ${priceHtml(it)}
@@ -3628,7 +3646,7 @@ function renderInsights(src = items, coll = false) {
     <h3 class="ins-title">Les ${top.length} cartes les plus chères</h3>
     <ol class="top">${top.map(({ it, p }, i) => `
       <li><span class="rank">${i + 1}</span>${thumb(it)}
-        <span class="row-text"><span class="name">${esc(it.nameFR)}</span><span class="meta"><span class="code">${esc(it.code)}</span>${it.qty > 1 ? ` · ×${it.qty}` : ""}</span></span>
+        <span class="row-text"><span class="name">${esc(cardName(it))}</span><span class="meta"><span class="code">${esc(it.code)}</span>${it.qty > 1 ? ` · ×${it.qty}` : ""}</span></span>
         <span class="price">${esc(eur(p.lo))}</span></li>`).join("")}
     </ol>
     <h3 class="ins-title">Valeur par extension</h3>
@@ -3965,6 +3983,11 @@ function openSaleList(pf) {
 }
 const EXPORT_HTML = $("exportBtn").innerHTML;
 function salePublished(it) { return !!(it.ebay?.listing || it.vtAt); }
+/** Emplacement (ligne liée de la collection) et commentaire, sous le code dans la liste de vente. */
+function saleNote(it) {
+  const r = it.ci && accOn() && accRowOf(it.ci), loc = r?.location_id && ACC.locs?.get(r.location_id), c = it.comment || r?.comment || "";
+  return loc || c ? `<span class="sale-note">${loc ? `<b>${ico("box")}${esc(loc)}</b>` : ""}${c ? `<i>${esc(c)}</i>` : ""}</span>` : "";
+}
 function saleTag(it) { const v = saleSold(it); return !v && it.soldN ? `<span class="tag sold">${it.soldN} vendue${it.soldN > 1 ? "s" : ""}</span>${it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : ""}` : v ? `<span class="tag sold">vendue${v.sold_price != null ? " " + eur(+v.sold_price) : ""}</span>` : it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
 /** Haut de la liste d'une plateforme : plateformes, titre, stats, « Publier ». */
 function renderSaleChrome() {
@@ -4048,7 +4071,7 @@ function openSaleCard(id) {
   cardPg = { sale: salePfOf(current), sid: current.id, id };
   showView("card"); renderCardPage();
 }
-const saleName = (it) => (it.lang === "French" ? it.nameFR : it.nameEN) || it.nameFR || it.nameEN || "";   // carte française : nom français
+const saleName = (it) => cardName(it);   // carte française : nom français
 const LANG_WORD_FR = { French: "Français", English: "Anglais", German: "Allemand", Italian: "Italien", Spanish: "Espagnol", Portuguese: "Portugais", Japanese: "Japonais" };
 const COND_TXT = { MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor" };
 function autoEbTitle(it) {
@@ -4077,7 +4100,7 @@ function renderSaleCard() {
     <div class="card-hero">
       ${thumb(it, true)}
       <div class="card-hero-txt">
-        <h1 class="card-name">${esc(it.nameFR)}</h1>
+        <h1 class="card-name">${esc(cardName(it))}</h1>
         <span class="meta">${metaHtml(it)}</span>
         <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${ps.length ? `<span class="tag ph">photo du scan</span>` : ""}${saleTag(it)}</span>
         <span class="muted small sale-of">${pfLogo(pf, pf === "eb" ? 11 : 16)} Annonce ${SALE_PF[pf]}</span>
@@ -4968,7 +4991,7 @@ function renderDrawer() {
   const { n, v } = sessionStats(current);
   $("drName").textContent = current.name; $("drCount").textContent = n; $("drVal").textContent = v ? eur(v) : "";
   $("drList").innerHTML = items.length ? items.slice(0, 40).map((x) => `<div class="dr-it ${lastAdded?.id === x.id ? "sel" : ""}" data-id="${esc(x.id)}">
-      <button class="dr-pick" type="button" aria-label="Voir la fiche">${thumb(x)}<span class="dr-txt"><b>${esc(x.nameFR)}</b><small>${metaHtml(x)}</small></span></button>
+      <button class="dr-pick" type="button" aria-label="Voir la fiche">${thumb(x)}<span class="dr-txt"><b>${esc(cardName(x))}</b><small>${metaHtml(x)}</small></span></button>
       <span class="dr-qty"><button type="button" data-q="-1" aria-label="Un de moins">${ico("minus")}</button><b>${x.qty}</b><button type="button" data-q="1" aria-label="Un de plus">${ico("plus")}</button></span>
       ${priceHtml(x)}</div>`).join("") + (items.length > 40 ? `<p class="muted small dr-more">… et ${items.length - 40} autres lignes dans Listes</p>` : "")
     : `<p class="muted small dr-more">Session vide : scanne une carte.</p>`;
