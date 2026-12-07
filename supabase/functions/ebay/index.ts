@@ -25,14 +25,15 @@
 
 const env = (k: string) => (globalThis as any).Deno?.env.get(k) ?? "";
 const isProd = () => env("EBAY_ENV") === "production";
-const host = (h: "auth" | "api" | "apiz") => `https://${h}.${isProd() ? "" : "sandbox."}ebay.com`;
+const host = (h: "auth" | "api" | "apiz" | "apim") => `https://${h}.${isProd() ? "" : "sandbox."}ebay.com`;
 const envName = () => (isProd() ? "production" : "sandbox");
 
 const SCOPE = "https://api.ebay.com/oauth/api_scope";
 const SCOPES = [SCOPE, `${SCOPE}/sell.inventory`, `${SCOPE}/sell.account`, `${SCOPE}/sell.fulfillment`, `${SCOPE}/commerce.identity.readonly`];
 /* API que le site peut appeler (le reste est refusé) ; « apiz » = autre domaine chez eBay */
-const ALLOWED = [/^\/sell\/(inventory|account|fulfillment|metadata)\/v\d/, /^\/commerce\/(taxonomy|catalog)\/v\d/, /^\/commerce\/identity\/v\d/];
+const ALLOWED = [/^\/sell\/(inventory|account|fulfillment|metadata)\/v\d/, /^\/commerce\/(taxonomy|catalog)\/v\d/, /^\/commerce\/identity\/v\d/, /^\/commerce\/media\/v1/];
 const APIZ = /^\/commerce\/identity\//;
+const APIM = /^\/commerce\/media\//;   // hébergement des photos chez eBay (EPS), domaine apim
 const ORIGINS = ["https://skanr-tcg.github.io", "http://localhost:8766", "http://localhost:8777", "http://127.0.0.1:8766"];
 
 /* ---------- réponses ---------- */
@@ -180,7 +181,7 @@ async function api(req: Request) {
   const tok = await accessToken(uid);
   if (!tok) return json(req, { error: "Compte eBay non relié.", reconnect: true }, 401);
   const qs = query ? "?" + new URLSearchParams(query) : "";
-  const r = await fetch(`${host(APIZ.test(path) ? "apiz" : "api")}${path}${qs}`, { method: m,
+  const r = await fetch(`${host(APIZ.test(path) ? "apiz" : APIM.test(path) ? "apim" : "api")}${path}${qs}`, { method: m,
     headers: { authorization: `Bearer ${tok}`, accept: "application/json", "content-type": "application/json",
       "content-language": lang, "accept-language": lang, "x-ebay-c-marketplace-id": marketplace },
     body: body === undefined || m === "GET" ? undefined : JSON.stringify(body) });

@@ -123,15 +123,37 @@ function inventoryItem(it, photos = []) {
     <li>Extension : ${html(it.set_name || "")} (${html(it.code || it.card_key)})</li>${it.rarity ? `<li>Rareté : ${html(it.rarity)}</li>` : ""}
     <li>Langue : ${html(lang)}</li><li>État : ${html(cond)} (barème Cardmarket)</li>${it.first_ed ? "<li>1re édition</li>" : ""}</ul>
     <p>${photos.length ? "Photos : la carte envoyée (exemplaire réel), puis l'illustration officielle." : "Photo d'illustration : la carte envoyée est celle décrite ci-dessus."} Envoi soigné sous pochette et protection rigide.</p>`;
-  const imageUrls = [...photos, imgHd(it)].filter((u) => /^https:\/\//.test(u || "")).slice(0, 24);
+  const imageUrls = [...photos, imgHd(it)].filter((u) => /^https:\/\//.test(u || "") && u.length <= 500).slice(0, 24);
   return { body: { availability: { shipToLocationAvailability: { quantity: it.qty } }, condition: "USED_VERY_GOOD",
       conditionDescriptors: [{ name: "40001", values: [COND[it.condition]] }],
       product: { title: titleOf(it), description, aspects, imageUrls } }, description };
 }
 
+/** photos de l'exemplaire hébergées chez eBay (EPS, liens courts i.ebayimg.com) : un lien signé du stockage du site fait
+    ~450 caractères, au-delà de ce qu'eBay accepte (500 par photo, 3975 en tout). eBay copie l'image depuis un lien signé
+    valable une heure ; le lien EPS obtenu est gardé (par photo) jusqu'à sa date d'expiration. */
+const EPS_KEY = "skanr-ebay-eps";
+async function ebayPhotoUrls(list) {
+  if (!list?.length) return [];
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem(EPS_KEY) || "{}"); } catch { /* cache abîmé */ }
+  const out = [], soon = Date.now() + 2 * 86400e3;
+  for (const p of list) {
+    const c = cache[p.path];
+    if (c?.u && c.e > soon) { out.push(c.u); continue; }
+    const [src] = await listingPhotoUrls([p], 1 / 24);
+    if (!src) throw new Error("photo introuvable dans le stockage du site");
+    const r = await ebayApi("POST", "/commerce/media/v1_beta/image/create_image_from_url", { body: { imageUrl: src } })
+      .catch((e) => { throw new Error("photo refusée par eBay : " + e.message); });
+    const u = r?.imageUrl; if (!/^https:\/\//.test(u || "")) throw new Error("eBay n'a pas rendu de lien pour la photo");
+    cache[p.path] = { u, e: Date.parse(r.expirationDate) || Date.now() + 30 * 86400e3 }; out.push(u);
+  }
+  try { localStorage.setItem(EPS_KEY, JSON.stringify(cache)); } catch { /* stockage plein */ }
+  return out;
+}
+
 /** publie (ou met à jour) l'annonce d'une carte ; rend { sku, offer, listing } */
 export async function publishItem(it, st, photos) {   // photos : celles choisies (fenêtre d'annonce), sinon celles de l'exemplaire
-  const urls = await listingPhotoUrls(photos ?? photosOf(it.id)).catch(() => []);
+  const urls = await ebayPhotoUrls(photos ?? photosOf(it.id));
   const sku = skuOf(it), { body, description } = inventoryItem(it, urls);
   await ebayApi("PUT", `${INV}/inventory_item/${sku}`, { body });
   const offer = { availableQuantity: it.qty, categoryId: CAT, listingDescription: description, merchantLocationKey: LOC,
