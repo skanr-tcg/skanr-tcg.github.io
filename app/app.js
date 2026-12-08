@@ -3,6 +3,7 @@ import { createOfflineGames } from "./offline-games.js?v=2";
 import { pickCard } from "./core/cardpick.js?v=2";
 import { rarIcon } from "./core/rarity.js?v=1";
 import { lines as releveLines } from "./core/releve.js?v=1";
+import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=2";
 const APP_VERSION = "70";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -260,7 +261,7 @@ function makeSealed(g, i) {
   return {
     id: uid(), createdAt: Date.now(), game: g, sealed: type, key: "S" + id, cm: id, code: g === "op" && x ? x[2] : "", prefix: "", cn: "",
     nameEN: en, nameFR: fr || en, set: x ? x[1] || x[0] : SEALED_TYPES[type]?.[0] || "", logo: g === "pk" && x ? x[2] : "",
-    rarity: "Scellé", lang: settings.lang, firstEd: false, condition: settings.cond, comment: settings.comment, qty: 1, price: "", cands: [],
+    rarity: "Scellé", lang: settings.lang, firstEd: false, condition: settings.cond, comment: scanComment(), qty: 1, price: "", cands: [],
   };
 }
 function suggestSealed(q, g = game, box = $("sealedSuggest")) {
@@ -368,7 +369,7 @@ function makeItem(m, extra = {}) {
     // Riftbound cards are printed in English unless the code line says otherwise
     // language chosen with the FR / EN button of the scan page (games whose code does not print it)
     lang: LANG_BTN_GAMES.includes(g) ? (scanLangOf(g) === "English" ? "English" : "French") : REGION[m.region] || GAMES[g].lang || settings.lang, firstEd: false, condition: settings.cond,
-    comment: g === "ygo" && scanUS ? withUS(settings.comment) : settings.comment,
+    comment: g === "ygo" && scanUS ? withUS(scanComment()) : scanComment(),
     qty: 1, price: "", cands, ...(g !== "ygo" ? { game: g } : {}), ...(FOIL_GAMES.includes(g) && scanFoil ? { foil: true } : {}), ...extra,
   };
   applyCandidate(it, pick || cands[0]);
@@ -2079,7 +2080,7 @@ function celebrate(it) {
   const fly = document.createElement("div");
   fly.className = gem ? "fly gem" : "fly";
   fly.innerHTML = gem
-    ? `<span class="gem-title">${ico("gem")} Pépite !</span><span>${esc(cardName(it))}</span><span class="gem-price">${gem.lo === gem.hi ? esc(eur(gem.lo)) : `jusqu'à ${esc(eur(gem.hi))}`}</span>${cmLow(it.cm) != null ? `<span class="fly-prices"><b>De</b> ${esc(eur(cmLow(it.cm)))} · <b>1 jour</b> ${esc(gem.lo === gem.hi ? eur(gem.lo) : `${num(gem.lo)}–${num(gem.hi)} €`)}</span>` : ""}`
+    ? `<span class="gem-title">${ico("gem")} ${esc(settings.gemMsg || "Pépite !")}</span><span>${esc(cardName(it))}</span><span class="gem-price">${gem.lo === gem.hi ? esc(eur(gem.lo)) : `jusqu'à ${esc(eur(gem.hi))}`}</span>${cmLow(it.cm) != null ? `<span class="fly-prices"><b>De</b> ${esc(eur(cmLow(it.cm)))} · <b>1 jour</b> ${esc(gem.lo === gem.hi ? eur(gem.lo) : `${num(gem.lo)}–${num(gem.hi)} €`)}</span>` : ""}`
     : `<span class="code">${esc(it.code)}</span><span>${esc(cardName(it))}</span>${flyPrices(it)}`;
   const st = stockOf(it);
   if (st) fly.innerHTML += `<span class="fly-stock">Déjà ${st.n} en stock</span>`;
@@ -2090,9 +2091,35 @@ function celebrate(it) {
   bump($("tabCount")); bump($("sessionCount"));
   gem ? chime() : beep();
 }
-/** Three rising notes for a pépite. */
-function chime() {
-  if (!settings.sound || !audioCtx) return;
+/** Son de la pépite, choisi dans Réglages : carillon (trois notes montantes), pièces, fanfare, ou un son à soi
+    (enregistré au micro ou importé, gardé dans IndexedDB sous « gem-sound »). */
+let gemBuf = null, gemBufFor = null;
+async function gemBuffer() {
+  if (!audioCtx) return null;
+  const blob = await idb.get("gem-sound").catch(() => null); if (!blob) return null;
+  if (gemBufFor === blob.size + ":" + blob.type && gemBuf) return gemBuf;
+  try { gemBuf = await audioCtx.decodeAudioData(await blob.arrayBuffer()); gemBufFor = blob.size + ":" + blob.type; } catch (e) { console.warn(e); gemBuf = null; }
+  return gemBuf;
+}
+function tones(list, type) {
+  list.forEach(([f, at, len, vol = 0.3]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + at;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + len + 0.01);
+  });
+}
+async function chime(force = false) {
+  if ((!settings.sound && !force) || !audioCtx) return;
+  const kind = settings.gemSound || "chime";
+  try {
+    if (kind === "custom") {
+      const buf = await gemBuffer();
+      if (buf) { const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(audioCtx.destination); src.start(); return; }
+    }
+    if (kind === "coins") { tones([[988, 0, 0.08, 0.25], [1319, 0.08, 0.4, 0.25], [988, 0.3, 0.08, 0.2], [1319, 0.38, 0.45, 0.2]], "square"); return; }
+    if (kind === "fanfare") { tones([[523, 0, 0.14], [659, 0.12, 0.14], [784, 0.24, 0.14], [1047, 0.36, 0.6, 0.35]], "sawtooth"); return; }
+  } catch {}
   try {
     [988, 1319, 1976].forEach((f, i) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.09;
@@ -2514,7 +2541,7 @@ function commit(it, source) {
   const twin = items.find((x) => mergeKey(x) === mergeKey(it));
   if (twin) { twin.qty += 1; mergePhotos(twin, it); lastAdded = { id: twin.id, merged: true }; }
   else { items.unshift(it); lastAdded = { id: it.id, merged: false }; }
-  saveItems(); renderLast();
+  saveItems(); renderLast(); rackTick(1);
   if (source === "manual") toast(`${(twin || it).nameFR} ajoutée`);
   // while scanning, the rarity is chosen with the "Quelle rareté ?" buttons of the last-card panel (a
   // pop-up on top of them covered the scan buttons); manual adds still get the pop-up
@@ -2559,7 +2586,110 @@ function undoLast() {
   $("pick").hidden = true;
   const it = items.find((x) => x.id === lastAdded.id);
   if (it) { if (lastAdded.merged && it.qty > 1) it.qty -= 1; else items = items.filter((x) => x.id !== it.id); }
-  lastAdded = null; saveItems(); renderLast(); toast("Dernier ajout annulé");
+  lastAdded = null; saveItems(); renderLast(); rackTick(-1); toast("Dernier ajout annulé");
+}
+/* ================= Mode Rack : le commentaire des cartes scannées change tout seul au bout de N cartes =================
+   Ex. R1T2A → R1T3A toutes les 50 cartes. Le commentaire est découpé en morceaux (lettres / chiffres) ; on choisit celui qui
+   avance (un nombre +1, une lettre A → B), un maximum facultatif, et la retenue sur le morceau d'avant (T10 → R2T1).
+   Réglages gardés sur le téléphone (settings.rack). Les cartes gardent le commentaire du rack où elles ont été scannées. */
+const RACK0 = { on: false, start: "R1T1A", cur: "", seg: -1, every: 50, max: 0, carry: true, count: 0 };
+function rack() { const r = settings.rack || (settings.rack = {}); for (const k in RACK0) if (!(k in r)) r[k] = RACK0[k]; return r; }
+const rackParts = (t) => String(t || "").match(/\d+|[A-Za-z]+|[^A-Za-z\d]+/g) || [];
+/** morceau qui avance par défaut : le dernier nombre */
+function rackSeg(t, seg) {
+  const p = rackParts(t), ok = (i) => i >= 0 && i < p.length && /^[A-Za-z\d]+$/.test(p[i]);
+  if (ok(seg)) return seg;
+  for (let i = p.length - 1; i >= 0; i--) if (/^\d+$/.test(p[i])) return i;
+  for (let i = p.length - 1; i >= 0; i--) if (ok(i)) return i;
+  return -1;
+}
+/** emplacement suivant (dir +1) ou précédent (dir -1) : le morceau choisi avance (avec son maximum) ; s'il fait le tour et que la
+    retenue est cochée, le nombre précédent avance d'un (R1T10 → R2T1). Zéros gardés seulement s'il y en avait (008 → 009). */
+function rackStep(t, dir = 1) {
+  const r = rack(), p = rackParts(t), i = rackSeg(t, r.seg); if (i < 0) return t;
+  const isNum = (x) => /^\d+$/.test(x), max = Math.max(0, +r.max || 0);
+  const num = (x, n) => (x.length > 1 && x[0] === "0" ? String(n).padStart(x.length, "0") : String(n));
+  let wrap = false;
+  const x = p[i];
+  if (isNum(x)) {
+    let n = +x + dir;
+    if (dir > 0 && max && n > max) { n = 1; wrap = true; }
+    if (n < 1) { if (max) { n = max; wrap = true; } else n = 1; }
+    p[i] = num(x, n);
+  } else {
+    const up = x === x.toUpperCase(), lim = max ? 64 + Math.min(max, 26) : 90;
+    let cc = x.toUpperCase().charCodeAt(x.length - 1) + dir;
+    if (cc > lim) { cc = 65; wrap = true; } if (cc < 65) { cc = lim; wrap = true; }
+    const nx = x.slice(0, -1) + String.fromCharCode(cc); p[i] = up ? nx : nx.toLowerCase();
+  }
+  if (wrap && r.carry) {   // retenue sur le nombre d'avant (sans maximum)
+    for (let j = i - 1; j >= 0; j--) if (isNum(p[j])) { p[j] = num(p[j], Math.max(1, +p[j] + dir)); break; }
+  }
+  return p.join("");
+}
+const rackOn = () => !!rack().on;
+function scanComment() { const r = rack(); return rackOn() && r.cur ? r.cur : settings.comment; }
+function rackSave() { store.set("cs-settings", settings); renderRack(); }
+function rackTick(d) {
+  if (!rackOn()) return;
+  const r = rack(); r.count = Math.max(0, r.count + d);
+  if (d > 0 && r.every > 0 && r.count >= r.every) {
+    const from = r.cur; r.cur = rackStep(r.cur, 1); r.count = 0;
+    toast(`Rack ${from} plein : les cartes vont maintenant en ${r.cur}`, 4000);
+    try { navigator.vibrate?.([80, 60, 80]); } catch {}
+    chime(true);
+  }
+  rackSave();
+}
+function renderRack() {
+  const pill = $("rackPill"); if (!pill) return;
+  const r = rack(), on = rackOn();
+  pill.hidden = !on; $("rackBtn")?.classList.toggle("on", on); $("rackBtn")?.setAttribute("aria-pressed", String(on));
+  if (on) pill.innerHTML = `<b>Rack ${esc(r.cur)}</b><span>${r.count} / ${r.every}</span><i style="--p:${Math.min(100, r.every ? (r.count / r.every) * 100 : 0)}%"></i>`;
+}
+$("rackBtn").addEventListener("click", () => openRack());
+$("rackPill").addEventListener("click", () => openRack());
+function openRack() {
+  $("rackDlg")?.remove();
+  const r = rack(); if (!r.cur) r.cur = r.start;
+  const ov = document.createElement("div"); ov.className = "sale-ask"; ov.id = "rackDlg";
+  const draw = () => {
+    const parts = rackParts(r.start), seg = rackSeg(r.start, r.seg), nx = [r.start]; for (let k = 0; k < 3; k++) nx.push(rackStep(nx[nx.length - 1], 1));
+    ov.innerHTML = `<div class="sale-dlg rack-dlg" role="dialog" aria-modal="true" aria-labelledby="rackT">
+      <div class="sale-hd"><h2 id="rackT">Mode Rack</h2></div>
+      <p class="muted small">Les cartes scannées reçoivent le commentaire du rack en cours ; au bout du nombre choisi, l'appli passe toute seule au rack suivant.</p>
+      <label class="field">Premier rack (commentaire)<input id="rkStart" type="text" value="${esc(r.start)}" maxlength="30" autocomplete="off" placeholder="Ex. R1T2A"></label>
+      <div class="field">Ce qui avance<div class="chips rk-parts">${parts.map((x, i) => /^[A-Za-z\d]+$/.test(x) ? `<button class="chip${i === seg ? " on" : ""}" type="button" data-rk-seg="${i}">${esc(x)}</button>` : `<span class="rk-sep">${esc(x)}</span>`).join("")}</div></div>
+      <div class="rk-row"><label class="field">Toutes les<input id="rkEvery" type="number" inputmode="numeric" min="1" value="${r.every}"></label><span class="rk-unit">cartes</span></div>
+      <div class="rk-row"><label class="field">Maximum<input id="rkMax" type="number" inputmode="numeric" min="0" value="${r.max || ""}" placeholder="aucun"></label>
+        <label class="switch rk-carry"><span>Puis retenue sur le morceau d'avant</span><input type="checkbox" id="rkCarry"${r.carry ? " checked" : ""}><i></i></label></div>
+      <p class="rk-prev">${nx.map((x, k) => `<b${k ? "" : ' class="on"'}>${esc(x)}</b>`).join(" → ")} …</p>
+      ${r.on ? `<p class="muted small">En cours : <b>${esc(r.cur)}</b> · ${r.count} / ${r.every} cartes</p>
+      <div class="sale-acts rk-acts"><button class="fin-btn" type="button" data-rk="prev">‹ Précédent</button><button class="fin-btn" type="button" data-rk="next">Suivant ›</button><button class="fin-btn" type="button" data-rk="zero">Compteur à 0</button></div>` : ""}
+      <div class="sale-acts"><button class="fin-btn pri" type="button" data-rk="${r.on ? "apply" : "start"}">${r.on ? "Appliquer" : "Démarrer le rack"}</button>${r.on ? `<button class="fin-btn" type="button" data-rk="stop">Arrêter</button>` : `<button class="fin-btn" type="button" data-rk="close">Fermer</button>`}</div></div>`;
+  };
+  const read = () => {
+    const st = $("rkStart").value.trim() || r.start;
+    if (st !== r.start) { r.start = st; r.seg = -1; }
+    r.every = Math.max(1, +$("rkEvery").value || 50); r.max = Math.max(0, +$("rkMax").value || 0); r.carry = $("rkCarry").checked;
+  };
+  ov.addEventListener("input", (e) => { if (e.target.id === "rkStart") { const pos = e.target.selectionStart; read(); draw(); const i = $("rkStart"); i.focus(); i.setSelectionRange(pos, pos); } });
+  ov.addEventListener("change", (e) => { if (e.target.id !== "rkStart") { read(); draw(); } });
+  ov.addEventListener("click", (e) => {
+    if (e.target === ov) { ov.remove(); return; }
+    const sg = e.target.closest("[data-rk-seg]"); if (sg) { read(); r.seg = +sg.dataset.rkSeg; draw(); return; }
+    const a = e.target.closest("[data-rk]")?.dataset.rk; if (!a) return;
+    read();
+    if (a === "close") { rackSave(); ov.remove(); return; }
+    if (a === "start") { r.on = true; r.cur = r.start; r.count = 0; rackSave(); ov.remove(); toast(`Rack ${r.cur} : les cartes scannées auront ce commentaire`); return; }
+    if (a === "apply") { rackSave(); ov.remove(); return; }
+    if (a === "stop") { r.on = false; rackSave(); ov.remove(); toast("Mode Rack arrêté : retour au commentaire par défaut"); return; }
+    if (a === "next") { r.cur = rackStep(r.cur, 1); r.count = 0; }
+    if (a === "prev") { r.cur = rackStep(r.cur, -1); r.count = 0; }
+    if (a === "zero") r.count = 0;
+    rackSave(); draw();
+  });
+  draw(); document.body.appendChild(ov);
 }
 function setRarity(it, rarity) {
   const c = (it.cands || []).find((x) => x.rarity === rarity); if (!c) return;
@@ -2769,7 +2899,7 @@ $("last").addEventListener("click", (e) => {
   else if (b.dataset.ver) it.cm = Number(b.dataset.ver);
   else if (b.dataset.act === "ed") it.firstEd = !it.firstEd;
   else if (b.dataset.act === "foil") it.foil = !it.foil;
-  else if (b.dataset.act === "plus") { it.qty += 1; lastAdded.merged = true; }
+  else if (b.dataset.act === "plus") { it.qty += 1; lastAdded.merged = true; rackTick(1); }
   else if (b.dataset.act === "undo") return undoLast();
   saveItems(); renderLast();
 });
@@ -2886,7 +3016,7 @@ function accLoad(force = false) {
     for (const r of rows) { const p = ACC.pending.get(r.id); if (p) Object.assign(r, p); }   // modifications pas encore envoyées
     ACC.rows = rows; ACC.at = CI.newest(rows) || ACC.at || new Date().toISOString(); ACC.fetched = Date.now();
     if (!ses.error) ACC.sessions = ses.data || [];
-    sb.from("locations").select("id,name").eq("deleted", false).then(({ data }) => { if (data) { ACC.locs = new Map(data.map((l) => [l.id, l.name])); if (view === "list" && listMode === "sale") renderList(); } });
+    sb.from("locations").select("id,name,kind,comment,position").eq("deleted", false).then(({ data }) => { if (data) { setLocRows(data); if (view === "list" && listMode === "sale") renderList(); if (view === "settings") renderLocSettings(); } });
     accSave(0); accChanged();
   })().catch((e) => console.warn("collection du compte indisponible", e)).finally(() => { ACC.loading = null; });
   return ACC.loading;
@@ -2912,8 +3042,10 @@ function accChanged() {
   ACC.ver++; ACC.stock = accStockOf(ACC.rows || []);
   for (const g of new Set((ACC.rows || []).map((r) => r.game))) if (GAMES[g]?.lazy) ensureGame(g);
   renderStockInfo(); renderRanger(); renderLast();
+  LOCST = null; if (view === "settings") renderLocSettings();
   if (view === "home") renderHome();
-  if (view === "list") { if ($("view-list").classList.contains("hub")) setListHub(true); else renderList(); }
+  if (view === "list") { const vl = $("view-list");
+    if (vl.classList.contains("tidy")) renderTidy(); else if (vl.classList.contains("tidy-hub")) renderTidySubs(); else if (vl.classList.contains("hub")) setListHub(true); else renderList(); }
   if (view === "card" && cardPg?.ci) renderCardPage();
 }
 /** Ligne de la collection → carte au format de l'appli (même lecture que le site : version du jour, cote). */
@@ -3252,16 +3384,12 @@ function setListMode(m) {
 }
 /** "Liste" page: 3 big buttons (Sessions / Ma Collection / Historique) before the list itself. */
 function setListHub(on) {
-  $("view-list").classList.toggle("hub", on); $("view-list").classList.remove("sale-hub");
+  $("view-list").classList.toggle("hub", on); $("view-list").classList.remove("sale-hub", "tidy-hub", "tidy");
   if (on) {
     if (listMode === "sale") listMode = "session";
     useRegular();
     selecting = false; selected.clear(); renderBulkBar();
-    const n = items.reduce((t, x) => t + x.qty, 0), coll = collection().reduce((t, x) => t + x.qty, 0);
-    $("hubSessionSub").textContent = `« ${current.name} » · ${n} carte${n > 1 ? "s" : ""}`;
-    $("hubCollSub").textContent = `${coll} carte${coll > 1 ? "s" : ""} au total`;
-    $("hubHistSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
-    renderSaleHubSubs();
+    renderListHub(); renderSaleHubSubs(); renderTidySubs();
     renderHome();   // calcule l'en-tête de l'accueil (total, cote) et le recopie ici
     renderRanger(); accLoad();
     $("view-list").scrollTop = 0;
@@ -3274,14 +3402,178 @@ $("listView").addEventListener("click", (e) => {
 // même animation que l'accueil : les bandes sortent sur le côté, puis la liste s'ouvre
 let hubOut = 0;
 $("listHub").addEventListener("click", (e) => {
-  if (e.target.closest("[data-sale-back]")) { setListHub(true); return; }
-  const b = e.target.closest("[data-mode],[data-sale-hub],[data-sale-pf]"); if (!b || hubOut) return;
+  if (e.target.closest("[data-sale-back],[data-tidy-back]")) { setListHub(true); return; }
+  const b = e.target.closest("[data-mode],[data-sale-hub],[data-sale-pf],[data-tidy-hub],[data-tidy]"); if (!b || hubOut) return;
   const go = () => { hubOut = 0; $("listHub").classList.remove("leaving");
-    if (b.dataset.salePf) openSaleList(b.dataset.salePf); else if (b.hasAttribute("data-sale-hub")) openSaleHub(); else setListMode(b.dataset.mode); };
+    if (b.dataset.salePf) openSaleList(b.dataset.salePf); else if (b.hasAttribute("data-sale-hub")) openSaleHub();
+    else if (b.hasAttribute("data-tidy-hub")) openTidyHub(); else if (b.dataset.tidy) openTidy(b.dataset.tidy); else setListMode(b.dataset.mode); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
   $("listHub").classList.add("leaving"); hubOut = setTimeout(go, 460);
 });
 $("listBackBtn").addEventListener("click", () => (listMode === "sale" ? openSaleHub() : setListHub(true)));
+
+/* ----- Listes › « À ranger » : deux sous-menus (retour d'annotation du 8 déc.)
+   À classer : cartes scannées dans les sessions, ni dans la collection du compte ni dans une liste de vente ;
+     d'ici, chaque carte part dans la collection ou dans la liste de vente d'une plateforme.
+   À ranger : cartes de la collection sans emplacement (classeur, boîte) ; d'ici, on leur donne un emplacement. */
+const TIDY = { kind: "classer", list: [], max: 60, demo: false, done: new Set() };   // demo : aperçu sans compte (__cs.demoTidy), rien n'est envoyé
+const tidyAcc = () => TIDY.demo || accOn();
+const tidyHas = () => tidyAcc() && ACC.rows && ACC.ci;
+function toClassify() {
+  if (!tidyHas()) return [];
+  const have = new Set(ACC.rows.map((r) => r.id)), done = ACC.ci.doneSessions(ACC.rows), out = [];
+  for (const s of sessions) {
+    if (done.has(s.id)) continue;   // session déjà rangée en entier
+    for (const it of s.items) if (it.id && (it.key || it.code) && !it.classed && !TIDY.done.has(it.id) && !have.has(it.id) && !(it.ci && have.has(it.ci))) out.push({ it, s });
+  }
+  return out;
+}
+function toShelve() { return tidyHas() ? ACC.rows.filter((r) => r.status !== "vendu" && !r.deleted && r.qty > 0 && !r.location_id && locOf(r.comment)?.type !== "defined") : []; }
+const nCards = (n) => `${n} carte${n > 1 ? "s" : ""}`;
+/* ----- Listes › choix : Ma collection, Mise en vente, À ranger, sessions récentes, recherche partout ----- */
+function renderListHub() {
+  const coll = collection(), n = coll.reduce((t, x) => t + x.qty, 0);
+  let v = 0; if (accOn()) v = accTotals().v; else for (const s of sessions) v += sessionStats(s).v;
+  $("hubCollN").innerHTML = `${n}<small>${v ? esc(eur(v)) : ""}</small>`;
+  const done = tidyHas() ? ACC.ci.doneSessions(ACC.rows) : null, left = new Map();
+  if (done) for (const { it, s } of toClassify()) left.set(s.id, (left.get(s.id) || 0) + it.qty);
+  const fmt = (t) => new Date(t || Date.now()).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const list = [...sessions].sort((a, b) => (b === current) - (a === current) || (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)).slice(0, 4);
+  $("hubSes").innerHTML = list.map((s) => {
+    const st = sessionStats(s), cur = s === current, k = left.get(s.id) || 0;
+    const state = cur ? "En cours" : fmt(s.updatedAt || s.createdAt);
+    const extra = done ? (k ? ` · ${k} à classer` : done.has(s.id) ? " · rangée" : "") : "";
+    return `<button class="hub-se${cur ? " on" : ""}" type="button" data-sid="${esc(s.id)}"><i class="dot"></i><span><b>${esc(s.name || "Session sans nom")}</b><small>${state} · ${st.n} carte${st.n > 1 ? "s" : ""}${extra}</small></span><em>${st.v ? esc(eur(st.v)) : ""}</em></button>`;
+  }).join("") || `<p class="hub-empty">Pas encore de session : touche Scanner pour commencer.</p>`;
+}
+$("hubSes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sid]"); if (!b) return;
+  const s = sessions.find((x) => x.id === b.dataset.sid); if (!s) return;
+  switchSession(s); setListMode("session");
+});
+$("hubNewSes").addEventListener("click", () => { if (items.length) startNewSession(); setListMode("session"); });
+// recherche dans toutes les listes : collection, sessions, listes de vente ; un résultat ouvre sa liste, filtrée
+let hubSearchT, hubHits = [];
+const normTxt = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+function hubSearch(q) {
+  const box = $("hubResults"), qn = normTxt(q.trim());
+  $("hubBlocks").hidden = !!qn; box.hidden = !qn;
+  if (!qn) return;
+  const hit = (it) => normTxt(`${it.nameFR} ${it.nameEN} ${it.code} ${it.key}`).includes(qn);
+  hubHits = [];
+  for (const it of collection()) if (hit(it)) hubHits.push({ it, where: "Ma collection", open: { mode: "collection" } });
+  for (const s of sessions) for (const it of s.items) if (hit(it)) hubHits.push({ it, where: s === current ? `${s.name} (en cours)` : s.name, open: { sid: s.id } });
+  for (const pf of Object.keys(SALE_PF)) for (const it of saleSession(pf, false)?.items || []) if (hit(it)) hubHits.push({ it, where: `Vente · ${SALE_PF[pf]}`, open: { pf } });
+  box.innerHTML = hubHits.length ? hubHits.slice(0, 30).map((h, i) => `<button class="hub-hit" type="button" data-hit="${i}">${thumb(h.it)}<span><b>${esc(cardName(h.it))}</b><small><span class="code">${esc(h.it.code || "")}</span> · ${esc(h.where)}${h.it.qty > 1 ? ` · ×${h.it.qty}` : ""}</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>`).join("")
+    + (hubHits.length > 30 ? `<p class="hub-empty">${hubHits.length - 30} autres résultats : précise ta recherche.</p>` : "")
+    : `<p class="hub-empty">Aucune carte ne correspond à « ${esc(q.trim())} ».</p>`;
+}
+$("hubSearch").addEventListener("input", (e) => { clearTimeout(hubSearchT); hubSearchT = setTimeout(() => hubSearch(e.target.value), 150); });
+$("hubResults").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-hit]"); if (!b) return;
+  const h = hubHits[+b.dataset.hit], q = $("hubSearch").value.trim(); if (!h) return;
+  if (h.open.pf) openSaleList(h.open.pf);
+  else if (h.open.sid) { const s = sessions.find((x) => x.id === h.open.sid); if (s) switchSession(s); setListMode("session"); }
+  else setListMode("collection");
+  query = q; $("listSearch").value = q; showMax = PAGE; renderList();
+  $("hubSearch").value = ""; hubSearch("");
+});
+function renderTidySubs() {
+  if (!tidyAcc()) { $("hubTidyN").textContent = ""; $("hubTidySub").textContent = "Avec ton compte : à classer, sans emplacement"; return; }
+  const c = toClassify().reduce((t, x) => t + x.it.qty, 0), r = toShelve().reduce((t, x) => t + x.qty, 0);
+  $("hubTidyN").textContent = c + r;
+  $("hubTidySub").textContent = `${c} à classer · ${r} sans emplacement`;
+  $("tidySubClasser").textContent = c ? `${nCards(c)} ni en collection ni en vente` : "Rien à classer";
+  $("tidySubRanger").textContent = r ? `${nCards(r)} sans emplacement` : "Tout a un emplacement";
+}
+function openTidyHub() {
+  if (view !== "list") showView("list");
+  setListHub(true); $("view-list").classList.add("tidy-hub"); $("view-list").scrollTop = 0;
+  renderTidySubs(); accLoad();
+}
+function openTidy(kind) {
+  setListHub(false); TIDY.kind = kind; TIDY.max = 60;
+  $("view-list").classList.add("tidy"); $("view-list").scrollTop = 0;
+  renderTidy(); accLoad();
+}
+const tidyLocOpts = (sel = "") => [...(ACC.locs || new Map())].sort((a, b) => a[1].localeCompare(b[1], "fr")).map(([id, n]) => `<option value="${esc(id)}"${id === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
+function tidyMeta(it) {
+  return `<span class="code">${esc(it.code || it.key || "")}</span>${it.condition ? `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>` : ""}${flagSvg(it.lang)}${it.qty > 1 ? `<b>×${it.qty}</b>` : ""}`;
+}
+function renderTidy() {
+  const box = $("tidyPane"), cls = TIDY.kind === "classer";
+  const head = `<div class="list-back"><button class="btn small icon-only" data-tk="back" type="button" aria-label="Retour" title="Retour">${ico("back")}</button><span class="list-back-title">${cls ? "À classer" : "À ranger"}</span></div>`;
+  if (!tidyAcc()) { box.innerHTML = head + `<p class="tidy-empty">${cls ? "Sans compte, toutes tes cartes scannées sont déjà dans ta collection (sur ce téléphone)." : "Les emplacements (classeurs, boîtes) sont sur ton compte."} Connecte-toi dans Réglages › Compte pour ${cls ? "classer tes cartes" : "les ranger"}.</p>`; return; }
+  if (!ACC.rows || !ACC.ci) { box.innerHTML = head + `<p class="tidy-empty">Chargement de ta collection…</p>`; return; }
+  if (cls) {
+    const L = TIDY.list = toClassify(), n = L.reduce((t, x) => t + x.it.qty, 0);
+    box.innerHTML = head + (L.length ? `<p class="tidy-intro">${nCards(n)} scannée${n > 1 ? "s" : ""} qui ne ${n > 1 ? "sont" : "est"} ni dans ta collection ni dans une liste de vente.</p>
+      <div class="tidy-bulk"><span>Tout mettre :</span><button class="chip" data-tk="all" data-to="coll" type="button">${ico("box")} Collection</button>${Object.keys(SALE_PF).map((pf) => `<button class="chip pf" data-tk="all" data-to="${pf}" type="button" aria-label="Tout en vente sur ${SALE_PF[pf]}">${pfLogo(pf, 14)}</button>`).join("")}</div>
+      <div class="tidy-list">${L.slice(0, TIDY.max).map(({ it, s }, i) => `<div class="tidy-row">${thumb(it)}<div class="tidy-main"><b>${esc(cardName(it))}</b><span class="tidy-meta">${tidyMeta(it)}</span><small>${esc(s.name || "Session")}</small></div>
+        <div class="tidy-acts"><button class="chip" data-tk="one" data-i="${i}" data-to="coll" type="button" title="Dans ma collection">${ico("box")}</button>${Object.keys(SALE_PF).map((pf) => `<button class="chip pf" data-tk="one" data-i="${i}" data-to="${pf}" type="button" title="En vente sur ${SALE_PF[pf]}">${pfLogo(pf, 13)}</button>`).join("")}</div></div>`).join("")}</div>
+      ${L.length > TIDY.max ? `<button class="btn small tidy-more" data-tk="more" type="button">Afficher plus (${L.length - TIDY.max})</button>` : ""}`
+      : `<p class="tidy-empty">Tout est classé : chaque carte scannée est dans ta collection ou dans une liste de vente.</p>`);
+    return;
+  }
+  const L = TIDY.list = toShelve(), n = L.reduce((t, x) => t + x.qty, 0), opts = tidyLocOpts();
+  const add = `<form class="tidy-newloc" data-tk="newloc"><input name="loc" placeholder="Nouvel emplacement (ex. Classeur 3)" aria-label="Nouvel emplacement" maxlength="40"><button class="btn small" type="submit">${ico("plus")} Créer</button></form>`;
+  box.innerHTML = head + (L.length ? `<p class="tidy-intro">${nCards(n)} de ta collection sans emplacement : choisis où tu les ranges.</p>
+    ${opts ? `<div class="tidy-bulk"><span>Tout ranger dans</span><select data-tk="allsel" aria-label="Emplacement pour tout"><option value="">Choisir…</option>${opts}</select><button class="chip" data-tk="allgo" type="button">${ico("check")} OK</button></div>` : `<p class="tidy-intro">Tu n'as pas encore d'emplacement : crée-en un.</p>`}
+    ${add}
+    <div class="tidy-list">${L.slice(0, TIDY.max).map((r, i) => { const it = accItem(r); return `<div class="tidy-row">${thumb(it)}<div class="tidy-main"><b>${esc(cardName(it))}</b><span class="tidy-meta">${tidyMeta(it)}</span>${r.comment ? `<small>${esc(r.comment)}</small>` : ""}</div>
+      <div class="tidy-acts">${opts ? `<select data-tk="loc" data-i="${i}" aria-label="Emplacement"><option value="">Ranger dans…</option>${opts}</select>` : ""}</div></div>`; }).join("")}</div>
+    ${L.length > TIDY.max ? `<button class="btn small tidy-more" data-tk="more" type="button">Afficher plus (${L.length - TIDY.max})</button>` : ""}`
+    : `<p class="tidy-empty">Tout est rangé : chaque carte de ta collection a un emplacement.</p>${add}`);
+}
+async function classToColl(list) {
+  const CI = await accMod();
+  const rows = list.map(({ it, s }) => ({ ...CI.fromSession(it, s.id), source: "classer:" + s.id }));
+  if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(`Démo : ${nCards(rows.length)} dans ta collection`); return; }
+  for (const { it } of list) it.classed = "coll";
+  persist(); renderTidy();
+  try { await CI.insertRows(sb, rows, { uid }); toast(`${nCards(rows.reduce((t, r) => t + r.qty, 0))} dans ta collection`); }
+  catch (e) { for (const { it } of list) delete it.classed; persist(); toast("Non enregistré : " + (e.message || e)); }
+  ACC.fetched = 0; await accLoad(true); renderTidy();
+}
+function classToSale(list, pf) {
+  if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(`Démo : dans la liste ${SALE_PF[pf]}`); return; }
+  const ss = saleSession(pf);
+  for (const { it } of list) {
+    const copy = { ...it, id: uid(), createdAt: Date.now() }; delete copy.ci; delete copy.classed;
+    ss.items.unshift(copy); it.classed = pf;
+  }
+  saveSession(ss); renderTidy();
+  toast(`${nCards(list.reduce((t, x) => t + x.it.qty, 0))} dans la liste ${SALE_PF[pf]}`);
+}
+function shelve(rows, loc) {
+  const now = new Date().toISOString();
+  for (const r of rows) { Object.assign(r, { location_id: loc, updated_at: now }); ACC.pending.set(r.id, { ...(ACC.pending.get(r.id) || {}), location_id: loc, updated_at: now }); }
+  if (!TIDY.demo) { clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 500); accSave(); } else ACC.pending.clear();
+  accChanged();
+  toast(`${nCards(rows.reduce((t, r) => t + r.qty, 0))} rangée${rows.length > 1 ? "s" : ""} · ${ACC.locs?.get(loc) || ""}`);
+}
+$("tidyPane").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-tk]"); if (!b) return;
+  const k = b.dataset.tk, to = b.dataset.to;
+  if (k === "back") { openTidyHub(); return; }
+  if (k === "more") { TIDY.max += 60; renderTidy(); return; }
+  if (k === "allgo") { const v = $("tidyPane").querySelector('[data-tk="allsel"]').value; if (v) shelve([...TIDY.list], v); else toast("Choisis d'abord un emplacement"); return; }
+  const list = k === "all" ? [...TIDY.list] : k === "one" ? [TIDY.list[+b.dataset.i]].filter(Boolean) : [];
+  if (!list.length) return;
+  if (to === "coll") classToColl(list); else if (SALE_PF[to]) classToSale(list, to);
+});
+$("tidyPane").addEventListener("change", (e) => {
+  const sel = e.target.closest('select[data-tk="loc"]'); if (!sel || !sel.value) return;
+  const r = TIDY.list[+sel.dataset.i]; if (r) shelve([r], sel.value);
+});
+$("tidyPane").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.closest('[data-tk="newloc"]'), name = f?.loc.value.trim(); if (!name) return;
+  const row = { id: uid(), name, kind: /classeur/i.test(name) ? "classeur" : "boite", comment: "", position: ACC.locs?.size || 0, updated_at: new Date().toISOString(), deleted: false };
+  const { error } = TIDY.demo ? {} : await sb.from("locations").upsert(row);
+  if (error) { toast("Emplacement non créé : " + error.message); return; }
+  setLocRows([...(ACC.locRows || []), row]); renderTidy(); toast(`Emplacement « ${name} » créé`);
+});
 /** From "Ma collection": open the session and scroll to (and unfold) that card. */
 function openCardInSession(s, key) {
   listMode = "session"; switchSession(s); setListMode("session");
@@ -3338,6 +3630,7 @@ function renderCardPage() {
     </div>
     <p class="muted small card-count">${total} exemplaire${total > 1 ? "s" : ""} dans ta collection${copies.length > 1 ? `, réparti${total > 1 ? "s" : ""} dans ${copies.length} sessions` : ""}</p>
     ${copies.length > 1 ? `<div class="chips card-sess">${copies.map((o) => `<button class="chip ${o.s === s ? "on" : ""}" data-act="csess" data-sid="${o.s.id}">${esc(o.s.name)} · ×${o.it.qty}</button>`).join("")}</div>` : ""}
+    ${stockSpots(it, it.ci)}
     <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${editPanel(it)}</div>
     <button class="btn sess-link" data-act="opensession" type="button">${ico("stack")}<span>Session « ${esc(s.name)} »</span>${ico("chev")}</button>`;
 }
@@ -3351,6 +3644,7 @@ function cardEdit(fn) {
 }
 $("cardPage").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]"); if (!b || !cardPg) return;
+  if (b.dataset.act === "spot") { cardPg = { ci: b.dataset.ci }; renderCardPage(); $("view-card").scrollTop = 0; return; }
   if (cardPg.ci) { accCardClick(b); return; }
   const a = b.dataset.act, { s, it } = cardCtx(); if (!it) return;
   if (cardPg.sale && saleCardClick(a, b, s, it)) return;
@@ -3381,6 +3675,164 @@ $("cardPage").addEventListener("change", (e) => {
 $("cardBackBtn").addEventListener("click", closeCardPage);
 /* fiche d'une ligne de la collection du compte : mêmes réglages que dans une session, plus le statut de vente */
 const ST_NAMES = { collection: "Collection", avendre: "À vendre", cm: "En vente · Cardmarket", ebay: "En vente · eBay", vinted: "En vente · Vinted", vendu: "Vendue" };
+/* ----- Emplacements dans les commentaires (core/locations.js, même règle que le site) -----
+   Les commentaires restent libres ; « A-12 » est lu comme un emplacement défini si A est le code d'un emplacement du compte,
+   comme un emplacement possible si le code revient avec plusieurs pages, sinon c'est une note. */
+function setLocRows(rows) {
+  ACC.locRows = (rows || []).filter((l) => !l.deleted).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  ACC.locs = new Map(ACC.locRows.map((l) => [l.id, l.name]));
+  ACC.locIdx = locIndex(ACC.locRows); LOCST = null;
+}
+let LOCST = null;
+const locChoices = () => cleanChoices(TIDY.demo ? TIDY.locChoices : user?.user_metadata?.loc_choices);
+function locCtx() {
+  const choices = locChoices(), fk = JSON.stringify(choices.fmt);
+  if (!LOCST || LOCST.ver !== ACC.ver || LOCST.rows !== ACC.rows || LOCST.fk !== fk) LOCST = { ver: ACC.ver, rows: ACC.rows, fk, stats: commentStats(ACC.rows || [], choices.fmt) };
+  return { index: ACC.locIdx || new Map(), stats: LOCST.stats, choices };
+}
+const locOf = (comment) => (ACC.rows ? readLocation(comment, locCtx()) : null);
+async function saveLocChoices(ch) {
+  ch = cleanChoices(ch); LOCST = null;
+  if (TIDY.demo) { TIDY.locChoices = ch; renderLocSettings(); return; }
+  if (!user || !sb) return;
+  user = { ...user, user_metadata: { ...(user.user_metadata || {}), loc_choices: ch } };
+  renderLocSettings(); accChanged();
+  const { error } = await sb.auth.updateUser({ data: { loc_choices: ch } });
+  if (error) toast("Choix non enregistré : " + error.message);
+}
+async function saveLocRow(row) {
+  const now = new Date().toISOString(), r = { id: row.id || uid(), name: row.name, kind: row.kind || "boite", comment: row.comment || "", position: row.position ?? (ACC.locRows?.length || 0), updated_at: now, deleted: false };
+  if (!TIDY.demo) { const { error } = await sb.from("locations").upsert(r); if (error) { toast("Emplacement non enregistré : " + error.message); return null; } }
+  setLocRows([...(ACC.locRows || []).filter((l) => l.id !== r.id), r]); accChanged(); renderLocSettings();
+  return r;
+}
+let LOCALL = false, LOCOWN = false;
+function locNextSave() {
+  const code = $("locNextCode")?.value || "", page = $("locNextPage")?.value || "", slot = $("locNextSlot")?.value || "";
+  settings.comment = code ? formatLoc(code, page, slot, locChoices().fmt) : "";
+  store.set("cs-settings", settings); $("setComment").value = settings.comment;
+  renderLocSettings();
+}
+function renderLocSettings() {
+  const box = $("locBody"); if (!box) return;
+  if (!(accOn() || TIDY.demo) || !ACC.rows) { box.innerHTML = `<p class="muted small">${user ? "Chargement de ta collection…" : "Connecte-toi pour voir et gérer tes emplacements (ils sont sur ton compte, comme sur le site)."}</p>`; return; }
+  const { index, stats, choices } = locCtx(), pot = potentialList(stats, index, choices);
+  const nIn = (l) => { const code = String(l.comment || "").trim().toUpperCase(); let n = 0; for (const r of ACC.rows) if (r.status !== "vendu" && (r.location_id === l.id || (code && parseComment(r.comment, choices.fmt)?.key === code))) n += r.qty; return n; };
+  const KIND = { classeur: "Classeur", boite: "Boîte", deck: "Deck", autre: "Autre" };
+  const test = box.querySelector("#locTest")?.value || "";
+  const fmt = choices.fmt, fid = fmtId(fmt), sepTxt = { "-": "tiret", " ": "espace", ".": "point", "/": "barre", "_": "tiret bas", "": "collé" };
+  const ex = (f) => formatLoc("A", 12, 3, f);
+  const codes = (ACC.locRows || []).filter((l) => String(l.comment || "").trim());
+  const cur = parseComment(settings.comment || "", fmt), curLoc = cur && index.get(cur.key);
+  box.innerHTML = `
+    <p class="loc-h">Ton format <span>comment tu écris un emplacement</span></p>
+    <div class="chips loc-fmts">${FORMATS.map((f) => `<button class="chip${fid === f.id ? " on" : ""}" type="button" data-fmt="${f.id}">${esc(f.ex)}</button>`).join("")}<button class="chip${fid === "custom" ? " on" : ""}" type="button" data-fmt="custom">Le mien…</button></div>
+    <div class="loc-fmt-own"${fid === "custom" || LOCOWN ? "" : " hidden"}><label class="field">Écris un exemple de ton format<input id="locOwn" type="text" placeholder="Ex. B 7, CM3.040.2, K12" autocomplete="off" value="${fid === "custom" ? esc(ex(fmt)) : ""}"></label><div class="loc-res" id="locOwnRes"></div></div>
+    <p class="muted small loc-fmt-txt">Exemple : <b>${esc(ex(fmt))}</b> = code <b>A</b>, page <b>12</b>${fmt.slot ? ", case <b>3</b>" : ""} (séparateur : ${sepTxt[fmt.sep] || fmt.sep}). ${fmt.sep === "" ? "Le code est alors fait de lettres seulement." : "Le code peut contenir des chiffres (CM1, BX2)."}</p>
+    <p class="loc-h">Prochains ajouts <span>commentaire mis sur les cartes scannées</span></p>
+    ${codes.length ? `<div class="loc-next"><select id="locNextCode" aria-label="Emplacement des prochains ajouts"><option value="">Aucun</option>${codes.map((l) => `<option value="${esc(l.comment)}"${curLoc === l ? " selected" : ""}>${esc(l.comment)} · ${esc(l.name)}</option>`).join("")}</select>
+      <input id="locNextPage" type="number" inputmode="numeric" min="0" placeholder="Page" value="${cur?.page ?? ""}"${curLoc ? "" : " disabled"}>${fmt.slot ? `<input id="locNextSlot" type="number" inputmode="numeric" min="0" placeholder="Case" value="${cur?.slot ?? ""}"${curLoc ? "" : " disabled"}>` : ""}</div>
+      <p class="muted small" id="locNextTxt">${settings.comment ? `Les cartes scannées auront le commentaire <b>« ${esc(settings.comment)} »</b> (modifiable carte par carte).` : "Les cartes scannées n'auront pas de commentaire."}</p>`
+      : `<p class="muted small">Ajoute un code à un emplacement (ci-dessous) pour y ranger directement les prochaines cartes.</p>`}
+    <label class="field">Teste un commentaire<input id="locTest" type="text" placeholder="Ex. A-12 abîmé" autocomplete="off" value="${esc(test)}"></label>
+    <div class="loc-res" id="locRes"></div>
+    <p class="loc-h">Tes emplacements <span>code au début du commentaire</span></p>
+    ${ACC.locRows?.length ? ACC.locRows.map((l) => `<div class="loc-row"><input class="loc-code" data-code="${esc(l.id)}" value="${esc(l.comment || "")}" placeholder="Code" maxlength="12" aria-label="Code de ${esc(l.name)}"><span class="loc-n"><b>${esc(l.name)}</b><small>${KIND[l.kind] || "Emplacement"} · ${nIn(l)} carte${nIn(l) > 1 ? "s" : ""}${l.comment ? "" : " · sans code : ajoute-en un"}</small></span></div>`).join("") : `<p class="muted small">Aucun emplacement pour l'instant.</p>`}
+    ${pot.on.length ? `<p class="loc-h">Emplacements possibles <span>${pot.on.length} trouvé${pot.on.length > 1 ? "s" : ""} dans tes commentaires</span></p>
+    ${pot.on.length > 1 ? `<button class="btn small" type="button" data-loc="makeall">Tout définir comme emplacements (${pot.on.length})</button>` : ""}
+    ${pot.on.slice(0, LOCALL ? 999 : 8).map((e) => `<div class="loc-row pot"><span class="loc-tag">${esc(e.label)}</span><span class="loc-n"><b>${e.n} carte${e.n > 1 ? "s" : ""}</b><small>${e.pages.size ? `${e.pages.size} page${e.pages.size > 1 ? "s" : ""} (ex. « ${esc(e.label)}-${[...e.pages].sort((a, b) => a - b)[0]} »)` : "sans page"}</small></span>
+      <span class="loc-acts"><button class="btn small primary" type="button" data-loc="make" data-key="${esc(e.key)}">Oui, emplacement</button><button class="btn small" type="button" data-loc="off" data-key="${esc(e.key)}">Non, note</button></span></div>`).join("")}
+    ${pot.on.length > 8 ? `<button class="link-btn" type="button" data-loc="all">${LOCALL ? "Voir moins" : `Voir tout (${pot.on.length})`}</button>` : ""}` : ""}
+    ${pot.off.length ? `<p class="loc-h">Pas des emplacements <span>gardés comme simples notes</span></p><div class="chips">${pot.off.map((e) => `<button class="chip" type="button" data-loc="undo" data-key="${esc(e.key)}">${esc(e.label)} · rétablir</button>`).join("")}</div>` : ""}`;
+  locTestShow();
+}
+function locTestShow() {
+  const v = $("locTest")?.value || "", res = $("locRes"); if (!res) return;
+  if (!v.trim()) { res.className = "loc-res"; res.innerHTML = ""; return; }
+  const L = locOf(v), p = parseComment(v, locChoices().fmt), rest = p ? v.trim().slice(v.trim().toUpperCase().indexOf(p.key) + p.key.length).replace(/^\s*[-_./ ]?\s*\d{0,4}\s*[·:,-]?\s*/, "").trim() : v.trim();
+  res.className = "loc-res " + (L?.type === "defined" ? "ok" : L ? "maybe" : "no");
+  res.innerHTML = L?.type === "defined" ? `${ico("check")}<span>Emplacement : <b>${esc(L.loc.name)}${L.page != null ? " · page " + L.page : ""}</b>${rest ? ` · note « ${esc(rest)} »` : ""}</span>`
+    : L ? `${ico("box")}<span>Emplacement possible : <b>${esc(L.label)}${L.page != null ? " · page " + L.page : ""}</b> (pas encore défini)</span>`
+    : `<span>Simple note${p && (p.page != null || /\d/.test(p.key)) ? ` · <button class="link-btn" type="button" data-loc="on" data-key="${esc(p.key)}">« ${esc(p.label)} » est un emplacement</button>` : ""}</span>`;
+}
+/* ----- Réglages : un menu de rubriques, puis une rubrique à la fois (plus besoin de tout faire défiler) ----- */
+function setOpen(k) {
+  const v = $("view-settings"), panel = k && v.querySelector(`section.panel[data-set="${k}"]`);
+  v.classList.toggle("set-open", !!panel);
+  v.querySelectorAll("section.panel").forEach((p) => p.classList.toggle("on", p === panel));
+  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || "Réglages"; if (k === "loc") renderLocSettings(); }
+  else $("setSubAccount").textContent = user ? ($("accTitle").textContent || "Compte") + " · " + ($("homeSyncTxt").textContent === "Sans compte" ? "connecté" : "synchronisé") : "Pas connecté : tes cartes restent sur ce téléphone";
+  v.scrollTop = 0;
+}
+$("setHub").addEventListener("click", (e) => { const b = e.target.closest("[data-set]"); if (b) setOpen(b.dataset.set); });
+$("setBackBtn").addEventListener("click", () => setOpen(null));
+$("view-settings").addEventListener("input", (e) => {
+  if (e.target.id === "locTest") locTestShow();
+  if (e.target.id === "locOwn") {
+    const f = fmtFromExample(e.target.value), res = $("locOwnRes");
+    res.className = "loc-res " + (f ? "ok" : e.target.value.trim() ? "no" : "");
+    res.innerHTML = f ? `${ico("check")}<span>Compris : code <b>${esc(parseComment(e.target.value, f)?.label || "")}</b>, page <b>${parseComment(e.target.value, f)?.page ?? ""}</b>${f.slot ? `, case <b>${parseComment(e.target.value, f)?.slot ?? ""}</b>` : ""} · <button class="link-btn" type="button" data-fmt-own="1">Utiliser ce format</button></span>` : e.target.value.trim() ? "<span>Il faut un code puis un numéro de page, ex. « B 7 »</span>" : "";
+    res.dataset.fmt = f ? JSON.stringify(f) : "";
+  }
+});
+$("view-settings").addEventListener("change", async (e) => {
+  if (["locNextCode", "locNextPage", "locNextSlot"].includes(e.target.id)) { locNextSave(); return; }
+  const id = e.target.dataset.code; if (!id) return;
+  const l = ACC.locRows?.find((x) => x.id === id), code = e.target.value.trim();
+  if (!l || code === (l.comment || "")) return;
+  if (code && ACC.locRows.some((x) => x.id !== id && String(x.comment || "").trim().toUpperCase() === code.toUpperCase())) { toast(`Le code « ${code} » est déjà pris`); e.target.value = l.comment || ""; return; }
+  await saveLocRow({ ...l, comment: code }); toast(code ? `${l.name} : code « ${code} »` : `${l.name} : sans code`);
+});
+$("view-settings").addEventListener("click", async (e) => {
+  const fb = e.target.closest("[data-fmt],[data-fmt-own]");
+  if (fb) {
+    const ch = locChoices();
+    if (fb.dataset.fmt === "custom") { LOCOWN = true; renderLocSettings(); $("locOwn")?.focus(); return; }
+    const f = fb.dataset.fmtOwn ? JSON.parse($("locOwnRes").dataset.fmt || "null") : FORMATS.find((x) => x.id === fb.dataset.fmt);
+    if (!f) return;
+    LOCOWN = !!fb.dataset.fmtOwn;
+    const nc = $("locNextCode")?.value || "", np = $("locNextPage")?.value || "", ns = $("locNextSlot")?.value || "";
+    await saveLocChoices({ ...ch, fmt: { sep: f.sep, slot: f.slot } });
+    if (nc) { settings.comment = formatLoc(nc, np, ns, f); store.set("cs-settings", settings); $("setComment").value = settings.comment; renderLocSettings(); }
+    const digits = (ACC.locRows || []).map((l) => String(l.comment || "").trim()).filter((c) => /\d/.test(c));
+    toast(f.sep === "" && digits.length ? `Format collé : les codes avec des chiffres (${digits.slice(0, 3).join(", ")}) ne seront plus reconnus, choisis-leur des lettres` : `Format des emplacements : ${formatLoc("A", 12, 3, f)}`, 4500);
+    return;
+  }
+  const b = e.target.closest("[data-loc]"); if (!b) return;
+  const k = b.dataset.key, ch = locChoices(), st = locCtx().stats.get(k);
+  if (b.dataset.loc === "off") saveLocChoices({ ...ch, on: ch.on.filter((x) => x !== k), off: [...ch.off, k] });
+  else if (b.dataset.loc === "undo") saveLocChoices({ ...ch, off: ch.off.filter((x) => x !== k) });
+  else if (b.dataset.loc === "on") saveLocChoices({ ...ch, on: [...ch.on, k], off: ch.off.filter((x) => x !== k) });
+  else if (b.dataset.loc === "all") { LOCALL = !LOCALL; renderLocSettings(); }
+  else if (b.dataset.loc === "makeall") {
+    const { index, stats, choices } = locCtx(), list = potentialList(stats, index, choices).on;
+    if (!confirm(`Créer ${list.length} emplacements (${list.slice(0, 5).map((x) => x.label).join(", ")}${list.length > 5 ? "…" : ""}) ? Tu pourras les renommer sur le site.`)) return;
+    for (const st2 of list) await saveLocRow({ name: (st2.pages.size ? "Classeur " : "") + st2.label, kind: st2.pages.size ? "classeur" : "boite", comment: st2.label });
+    toast(`${list.length} emplacements créés`);
+  }
+  else if (b.dataset.loc === "make") { const label = st?.label || k; const r = await saveLocRow({ name: (st?.pages.size ? "Classeur " : "") + label, kind: st?.pages.size ? "classeur" : "boite", comment: label }); if (r) toast(`« ${label} » est maintenant un emplacement`); }
+});
+
+/** Où sont les exemplaires de cette carte dans le stock du compte : un bouton par ligne de la collection (même produit
+    Cardmarket, sinon même code et même rareté), avec son emplacement, ou son commentaire s'il désigne un emplacement
+    (nom d'emplacement, ou classeur comme « A12 »). Toucher un emplacement ouvre la fiche de cette ligne. */
+function stockSpots(it, curId) {
+  if (!(accOn() || TIDY.demo) || !ACC.rows || isSealed(it)) return "";   // TIDY.demo : aperçu sans compte (__cs.demoTidy)
+  const g = gameOf(it), cm = typeof it.cm === "number" && it.cm ? it.cm : 0;
+  const same = (r) => { if (r.status === "vendu" || r.deleted || !(r.qty > 0) || (GAMES[r.game] ? r.game : "ygo") !== g) return false;
+    const x = accItem(r); return cm && x.cm === cm ? true : x.key === it.key && x.rarity === it.rarity && !!it.key; };
+  const rows = ACC.rows.filter(same); if (!rows.length) return "";
+  const label = (r) => {
+    const loc = r.location_id && ACC.locs?.get(r.location_id), c = String(r.comment || "").trim();
+    if (loc) return loc + (c ? " · " + c : "");
+    const L = locOf(c);
+    return L?.type === "defined" ? L.loc.name + (L.page != null ? " · p." + L.page : "") : L ? `${L.label}${L.page != null ? "-" + L.page : ""} ?` : "Sans emplacement";
+  };
+  const n = rows.reduce((t, r) => t + r.qty, 0);
+  rows.sort((a, b) => (label(a) === "Sans emplacement") - (label(b) === "Sans emplacement") || ordNat.compare(label(a), label(b)));
+  return `<div class="spots"><p class="spots-t">${ico("box")} ${n} exemplaire${n > 1 ? "s" : ""} en stock${rows.length > 1 ? ` · ${rows.length} emplacements` : ""}</p>
+    <div class="spots-l">${rows.map((r) => `<button class="spot${r.id === curId ? " on" : ""}${label(r) === "Sans emplacement" ? " none" : label(r).endsWith(" ?") ? " maybe" : ""}" type="button" data-act="spot" data-ci="${esc(r.id)}"><b>${esc(label(r))}</b><small>×${r.qty}${r.status && r.status !== "collection" ? " · " + esc(ST_NAMES[r.status] || r.status) : ""}${r.condition ? " · " + esc(r.condition) : ""}</small></button>`).join("")}</div></div>`;
+}
 function renderAccCard() {
   const r = accRowOf(cardPg.ci); if (!r) { closeCardPage(); return; }
   const it = accItem(r);
@@ -3398,6 +3850,7 @@ function renderAccCard() {
       ${priceHtml(it)}
     </div>
     <p class="muted small card-count">${r.qty} exemplaire${r.qty > 1 ? "s" : ""} sur cette ligne de ta collection · les modifications s'enregistrent sur ton compte, comme sur le site</p>
+    ${stockSpots(it, r.id)}
     <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${editPanel(it).replace('<div class="edit">', '<div class="edit">' + status)}</div>`;
 }
 function accCardClick(b) {
@@ -3847,15 +4300,56 @@ function bindSettings() {
   $("setSaleAsk").checked = !Object.values(settings.saleNoAsk || {}).some(Boolean);
   $("setPriceTrend").checked = settings.priceTrend; $("setSound").checked = settings.sound; $("setDebug").checked = settings.debug;
   $("setGem").value = settings.gem;
+  $("setGemMsg").value = settings.gemMsg || ""; $("setGemSound").value = settings.gemSound || "chime";
   const save = () => {
     const gem = Math.max(0, Number(String($("setGem").value).replace(",", ".")) || 0);
-    Object.assign(settings, { cond: $("setCond").value, lang: $("setLang").value, edition: $("setEdition").value, comment: $("setComment").value.trim(), priceTrend: $("setPriceTrend").checked, sound: $("setSound").checked, debug: $("setDebug").checked, gem });
+    Object.assign(settings, { cond: $("setCond").value, lang: $("setLang").value, edition: $("setEdition").value, comment: $("setComment").value.trim(), priceTrend: $("setPriceTrend").checked, sound: $("setSound").checked, debug: $("setDebug").checked, gem,
+      gemMsg: $("setGemMsg").value.trim(), gemSound: $("setGemSound").value });
     store.set("cs-settings", settings);
     if (!settings.debug) $("debug").hidden = true;
     renderList();
   };
-  ["setCond", "setLang", "setEdition", "setComment", "setPriceTrend", "setSound", "setDebug", "setGem"].forEach((id) => $(id).addEventListener("change", save));
+  ["setCond", "setLang", "setEdition", "setComment", "setPriceTrend", "setSound", "setDebug", "setGem", "setGemMsg", "setGemSound"].forEach((id) => $(id).addEventListener("change", save));
+  gemSoundInfo();
 }
+/* son de la pépite : écouter, enregistrer au micro (3 s au plus), importer un fichier */
+function ensureAudio() { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } audioCtx?.resume?.(); return audioCtx; }
+async function gemSoundInfo() {
+  const b = await idb.get("gem-sound").catch(() => null);
+  $("setGemSound").querySelector('[value="custom"]').textContent = b ? "Mon son" : "Mon son (à enregistrer)";
+  if (b && settings.gemSound === "custom") $("gemSoundInfo").textContent = `Ton son : ${(b.size / 1024).toFixed(0)} Ko. Enregistre ou importe-en un autre pour le remplacer.`;
+}
+async function saveGemSound(blob) {
+  if (!blob || !blob.size) { toast("Son vide : réessaie"); return; }
+  if (blob.size > 1.5e6) { toast("Son trop long : garde-le sous 3 secondes"); return; }
+  await idb.set("gem-sound", blob); gemBuf = null; gemBufFor = null;
+  settings.gemSound = "custom"; store.set("cs-settings", settings); $("setGemSound").value = "custom";
+  await gemSoundInfo(); ensureAudio(); chime(true); toast("Son de la pépite enregistré");
+}
+$("gemPlay").addEventListener("click", async () => {
+  ensureAudio();
+  if ($("setGemSound").value === "custom" && !(await idb.get("gem-sound").catch(() => null))) { toast("Enregistre ou importe d'abord ton son"); return; }
+  chime(true);
+});
+$("gemFile").addEventListener("change", (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) saveGemSound(f); });
+let gemRec = null;
+$("gemRec").addEventListener("click", async () => {
+  const lbl = $("gemRec").querySelector("span:last-child");
+  if (gemRec) { gemRec.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast("Enregistrement impossible sur ce navigateur : importe un fichier audio"); return; }
+  let mic;
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast("Micro refusé : autorise-le dans les réglages du navigateur"); return; }
+  const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
+  const chunks = []; const rec = gemRec = new MediaRecorder(mic, type ? { mimeType: type } : undefined);
+  rec.ondataavailable = (ev) => { if (ev.data?.size) chunks.push(ev.data); };
+  rec.onstop = () => {
+    clearTimeout(rec.t); mic.getTracks().forEach((t) => t.stop()); gemRec = null;
+    $("gemRec").classList.remove("on"); lbl.textContent = "Enregistrer";
+    saveGemSound(new Blob(chunks, { type: rec.mimeType || type || "audio/webm" }));
+  };
+  rec.start(); rec.t = setTimeout(() => rec.state !== "inactive" && rec.stop(), 3000);
+  $("gemRec").classList.add("on"); lbl.textContent = "Arrêter (3 s max)";
+});
 let clearArmed = 0;
 $("clearBtn").addEventListener("click", () => {
   const idle = `${ico("trash")} Supprimer`;
@@ -3917,7 +4411,7 @@ function renderScanMode() {
   $("salePf").hidden = !on;
   renderSalePfCounts();
 }
-function applyScanMode() { if (saleOn()) useSession(saleSession(salePf())); else useRegular(); renderScanMode(); renderSessionBar(); }
+function applyScanMode() { if (saleOn()) useSession(saleSession(salePf())); else useRegular(); renderScanMode(); renderSessionBar(); renderRack(); }
 $("scanModes").addEventListener("click", (e) => {
   const b = e.target.closest("[data-smode]"); if (!b) return;
   const on = b.dataset.smode === "sale"; if (on === saleOn()) return;
@@ -3982,7 +4476,8 @@ function saleSummary(pf) {
 }
 function renderSaleHubSubs() {
   const all = Object.keys(SALE_PF).map(saleSummary), n = all.reduce((t, x) => t + x.n, 0);
-  $("hubSaleSub").textContent = n ? `${n} carte${n > 1 ? "s" : ""} à publier` : "Scanne en mode Mise en vente";
+  $("hubSaleN").textContent = n;
+  for (const pf of Object.keys(SALE_PF)) $("hubBlocks").querySelector(`[data-pfn="${pf}"]`).textContent = saleSummary(pf).n;
   for (const pf of Object.keys(SALE_PF)) {
     const s = saleSummary(pf);
     $("listHub").querySelector(`[data-pf-sub="${pf}"]`).textContent = s.n ? `${s.n} carte${s.n > 1 ? "s" : ""} · ${eur(s.v)}${s.ph ? ` · ${s.ph} photo${s.ph > 1 ? "s" : ""}` : ""}${s.on ? ` · ${s.on} en ligne` : ""}` : "Liste vide";
@@ -4433,7 +4928,7 @@ function showView(v, keepList = false) {
     store.set("cs-offline-asked", true);
     offline.open("Choisis les jeux à garder sur ton téléphone : ils se scanneront même sans réseau. Tu pourras changer ça avec le bouton de téléchargement du scanner ou dans les Réglages.");
   }
-  if (v === "settings") { offline.summary().then((t) => { $("offlineInfo").textContent = t; }); accLoad(); }
+  if (v === "settings") { offline.summary().then((t) => { $("offlineInfo").textContent = t; }); accLoad(); renderLocSettings(); setOpen(null); }
   if (v === "home") renderHome();
   if (v === "list") { if (keepList) setListHub(false); else setListHub(true); growTitle(); }
   fitText();
@@ -4475,7 +4970,7 @@ document.querySelector("#view-home .hub-head .logo")?.addEventListener("click", 
 var hubLeaving = 0; // var: showView may run before this line
 $("view-home").addEventListener("click", (e) => {
   const b = e.target.closest("[data-go]"); if (!b || hubLeaving) return;
-  const go = () => { $("view-home").classList.remove("leaving"); hubLeaving = 0; showView(b.dataset.go); if (b.dataset.mode) setListMode(b.dataset.mode); };
+  const go = () => { $("view-home").classList.remove("leaving"); hubLeaving = 0; showView(b.dataset.go); if (b.dataset.mode) setListMode(b.dataset.mode); if (b.hasAttribute("data-sale-hub")) openSaleHub(); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
   $("view-home").classList.add("leaving"); hubLeaving = setTimeout(go, 560);
 });
@@ -4499,6 +4994,7 @@ $("installX").addEventListener("click", () => { store.set("cs-install-tip", "hid
    compte par le site (table releves, une ligne par compte). Ici : lue à l'ouverture de la page (une petite requête),
    jamais pendant un scan. Les cartes prélevées sont cochées sur ce téléphone. */
 const ORD = { rel: null, err: "", loading: false, loaded: 0, view: store.get("cs-ord-view", "loc"), suivis: {}, open: new Set() };
+const REMOTE = { state: "", msg: "", req: 0, t: 0 };   // « Relever sur le PC » (voir askRemoteReleve)
 const ORD_PICK = "cs-picked";
 /* Suivis scannés gardés sur ce téléphone (« à confirmer ») : ils ne partent sur le compte, et donc vers le site et
    Cardmarket, qu'avec le bouton « Confirmer les suivis » en haut de la liste des commandes. */
@@ -4553,10 +5049,12 @@ function ordAgo(t) {
 }
 function renderOrders() {
   const box = $("ordersBody"), L = ORD.rel ? releveLines(ORD.rel) : [];
+  renderNotifs();
   // badge de l'onglet et sous-titre de l'accueil : commandes à expédier
   const orders = new Map(); for (const l of L) { if (!orders.has(l.orderId)) orders.set(l.orderId, []); orders.get(l.orderId).push(l); }
   $("ordersCount").textContent = orders.size; $("ordersCount").classList.toggle("zero", !orders.size);
-  $("homeOrdersSub").textContent = orders.size ? `${orders.size} à expédier` : "À expédier sur Cardmarket";
+  ORD.n = orders.size; ORD.cards = L.reduce((t, l) => t + (+l.qty || 1), 0);
+  if (view === "home") renderHomeTodo();
   if (view !== "orders") return;
   const empty = (t, s, btn = "") => `<div class="empty ord-empty"><svg class="ico xl" aria-hidden="true"><use href="#i-box"/></svg><p>${t}</p><p class="muted small">${s}</p>${btn}</div>`;
   if (ORD.err === "compte") { box.innerHTML = empty("Connecte-toi pour voir tes commandes", "Les commandes viennent de ton compte SkanR.", `<button class="btn primary" type="button" data-ord="auth">Se connecter</button>`); return; }
@@ -4568,15 +5066,15 @@ function renderOrders() {
   if ([...pk].some((k) => !keys.has(k))) { for (const k of [...pk]) if (!keys.has(k)) pk.delete(k); store.set(ORD_PICK, [...pk]); }
   const rel = ORD.rel, arts = L.reduce((s, l) => s + l.qty, 0), tot = L.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
   const done = L.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0);
-  const blocked = rel.erreur && Date.parse(rel.erreur_at || "") > Date.parse(rel.at || "") ? `<div class="ord-warn"><b>Dernière relève arrêtée</b><span>${esc(rel.erreur)}</span></div>` : "";
+  const blocked = "";   // l'erreur de relève est dans les notifications de l'Accueil (cloche), plus en bandeau
   const byLoc = (x, y) => (!ordBinder(x.comment)) - (!ordBinder(y.comment)) || ordNat.compare(x.comment || "", y.comment || "");
   const list = [...L].sort(ORD.view === "order" ? (x, y) => x.pos - y.pos || byLoc(x, y) : byLoc);
   const group = (l) => ORD.view === "order" ? `Commande ${l.pos || ""}` : ordBinder(l.comment) ? `Classeur ${ordBinder(l.comment)}` : "Sans emplacement";
   const row = (l) => {
     const on = pk.has(l.key), name = l.nameOther || l.name;
-    return `<label class="ord-it${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""} aria-label="Carte prélevée">
+    return `<label class="ord-it${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""} aria-label="Carte prélevée, commande ${esc(String(l.pos || ""))}">${ORD.view === "order" ? `<span class="ord-th" aria-hidden="true">${thumb({ game: l.game || "ygo", cm: l.pid, name: l.name, nameEN: l.name, nameFR: l.nameOther, rarity: l.rarity, qty: l.qty })}<i class="ord-ok"><svg class="ico"><use href="#i-check"/></svg></i></span>` : `<span class="ord-num" aria-hidden="true">${esc(String(l.pos || "—"))}</span>`}
       <span class="ord-main"><b>${l.qty > 1 ? `<em class="ord-q">×${l.qty}</em> ` : ""}${esc(name)}</b>
-        <small>${ordExt(l)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}<span class="ord-lang">${esc(LANG_SHORT[l.lang] || l.lang || "")}</span>${l.first ? `<span class="ord-lang">1re</span>` : ""}${ORD.view === "order" ? "" : `<span class="ord-cde">Cde ${l.pos || "—"}</span>`}</small></span>
+        <small>${ordExt(l)}${l.rarity && ORD.view !== "order" ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}<span class="ord-lang">${esc(LANG_SHORT[l.lang] || l.lang || "")}</span>${l.first ? `<span class="ord-lang">1re</span>` : ""}</small></span>
       <span class="ord-side"><b class="ord-loc">${esc(l.comment || "—")}</b><span class="price">${esc(eur(l.price))}</span></span></label>`;
   };
   let rows = "";
@@ -4585,19 +5083,22 @@ function renderOrders() {
     rows = [...orders.entries()].sort((a, b) => (a[1][0].pos || 0) - (b[1][0].pos || 0)).map(([id, ls]) => {
       const open = ORD.open.has(id), n = ls.reduce((s, l) => s + l.qty, 0), amt = ls.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
       const got = ls.filter((l) => pk.has(l.key)).reduce((s, l) => s + l.qty, 0);
-      return `<div class="ord-box${open ? " open" : ""}${got === n ? " ready" : ""}">${ordHead(ls[0], { open, n, amt, got })}${open ? `<div class="ord-lines">${[...ls].sort(byLoc).map(row).join("")}</div>` : ""}</div>`;
+      const tr = trackOf(id), md = ORD.rel?.modes?.[id], st = got === n ? "ready" : tr?.draft ? "draft" : md && !md.suivi ? "notrack" : "todo";
+      return `<div class="ord-box${open ? " open" : ""}${got === n ? " ready" : ""} st-${st}">${ordHead(ls[0], { open, n, amt, got })}${open ? `<div class="ord-lines">${[...ls].sort(byLoc).map(row).join("")}</div>` : ""}</div>`;
     }).join("");
   } else {
-    let last = "";
-    rows = list.map((l) => { const g = group(l), head = g === last ? "" : `<h3 class="ord-group">${esc(g)}</h3>`; last = g; return head + row(l); }).join("");
+    let last = ""; const per = {}; for (const l of list) per[group(l)] = (per[group(l)] || 0) + l.qty;
+    rows = list.map((l) => { const g = group(l), head = g === last ? "" : `<h3 class="ord-group ord-gt">${esc(g)}<span>${per[g]} carte${per[g] > 1 ? "s" : ""}</span></h3>`; last = g; return head + row(l); }).join("");
   }
   const nTrack = [...orders.keys()].filter((id) => trackOf(id)).length;
   // suivis à confirmer : ceux des commandes parties depuis sont oubliés
   const dr = trackDrafts(); if (Object.keys(dr).some((id) => !orders.has(id))) { for (const id of Object.keys(dr)) if (!orders.has(id)) delete dr[id]; store.set(ORD_DRAFT, dr); }
   const nDraft = Object.keys(dr).length;
-  const confirm = nDraft ? `<div class="ord-confirm"><span><b>${nDraft}</b> suivi${nDraft > 1 ? "s" : ""} à confirmer</span><button class="btn primary small" type="button" data-ord="confirm">Confirmer ${nDraft > 1 ? "les suivis" : "le suivi"}</button></div>` : "";
-  box.innerHTML = `<p class="muted small ord-when">Relève ${esc(ordAgo(rel.at))}${ORD.loading ? " · lecture…" : ""}</p>${blocked}
-    <div class="ord-kpis"><div><b>${orders.size}</b><small>Commande${orders.size > 1 ? "s" : ""}</small></div><div><b>${arts}</b><small>Article${arts > 1 ? "s" : ""}</small></div><div><b>${esc(eur(tot))}</b><small>Montant</small></div></div>
+  const confirm = nDraft ? `<div class="ord-confirm"><span><b>${nDraft} suivi${nDraft > 1 ? "s" : ""} à confirmer</b><small>${nDraft > 1 ? "Ils partent" : "Il part"} sur Cardmarket une fois confirmé${nDraft > 1 ? "s" : ""}</small></span><button class="btn primary small" type="button" data-ord="confirm">Confirmer</button></div>` : "";
+  box.innerHTML = `<div class="ord-when-row"><p class="muted small ord-when">Relève ${esc(ordAgo(rel.at))}${ORD.loading ? " · lecture…" : ""}</p>
+      <button class="ord-remote${REMOTE.state === "wait" ? " busy" : ""}" type="button" data-ord="remote"${REMOTE.state === "wait" ? " disabled" : ""}><svg class="ico sm"><use href="#i-refresh"/></svg> Relever sur le PC</button></div>
+    ${REMOTE.state ? `<p class="ord-remote-st ${REMOTE.state}">${esc(REMOTE.msg)}</p>` : ""}${blocked}
+    <div class="ord-kpis"><div class="tile b-sale"><span class="tile-t"><strong>${orders.size}</strong><span>Commande${orders.size > 1 ? "s" : ""}</span></span></div><div class="tile b-lists"><span class="tile-t"><strong>${arts}</strong><span>Article${arts > 1 ? "s" : ""}</span></span></div><div class="tile b-coll"><span class="tile-t"><strong>${esc(eur(Math.round(tot)).replace(/,00/, ""))}</strong><span>Montant</span></span></div></div>
     ${L.length ? `<div class="segmented ord-view" role="tablist"><button class="seg${ORD.view === "loc" ? " on" : ""}" type="button" data-ov="loc">Par emplacement</button><button class="seg${ORD.view === "order" ? " on" : ""}" type="button" data-ov="order">Par commande</button></div>
     <p class="muted small ord-tracks">Suivis : <b>${nTrack}</b> / ${orders.size}${ORD.view === "order" ? "" : " · ajoute-les dans « Par commande »"}</p>
     <div class="ord-prog"><span><b>${done}</b> / ${arts} carte${arts > 1 ? "s" : ""} prélevée${done > 1 ? "s" : ""}</span><i><i style="width:${arts ? (done / arts) * 100 : 0}%"></i></i>${done ? `<button class="link-btn" type="button" data-ord="reset">Tout décocher</button>` : ""}</div>
@@ -4616,9 +5117,36 @@ $("ordersBody").addEventListener("click", (e) => {
   const a = e.target.closest("[data-ord]")?.dataset.ord;
   if (a === "auth") showView("auth");
   if (a === "reset") { store.set(ORD_PICK, []); renderOrders(); }
+  if (a === "remote") askRemoteReleve();
   if (a === "confirm") confirmTracks(e.target.closest("[data-ord]"));
 });
 $("ordersReload").addEventListener("click", () => loadOrders());
+/* « Relever sur le PC » : la demande est notée sur le compte (données du compte, user_metadata.releve_req) ; le site SkanR
+   ouvert sur l'ordinateur la passe à l'extension, qui relève dans l'onglet Cardmarket déjà ouvert, et répond sur le compte
+   (releve_ack). Ici : on suit la réponse, puis l'arrivée de la nouvelle relève (4 min au plus). */
+function remoteSet(state, msg) { REMOTE.state = state; REMOTE.msg = msg; renderOrders(); }
+async function askRemoteReleve() {
+  if (!user || !sb) { toast("Connecte-toi pour relever depuis ton ordinateur"); return; }
+  const req = Date.now();
+  const { error } = await sb.auth.updateUser({ data: { releve_req: req } }).catch((e) => ({ error: e }));
+  if (error) { remoteSet("err", "Demande non envoyée (réseau ?)"); return; }
+  Object.assign(REMOTE, { req }); remoteSet("wait", "Demande envoyée : le site SkanR ouvert sur ton ordinateur va la recevoir…");
+  clearTimeout(REMOTE.t);
+  const tick = async (n) => {
+    if (REMOTE.req !== req) return;
+    if (n > 24) { remoteSet("err", "Pas de réponse de l'ordinateur : le site SkanR et un onglet Cardmarket y sont-ils ouverts ?"); return; }
+    const { data } = await sb.auth.getUser().catch(() => ({ data: null }));
+    const ack = data?.user?.user_metadata?.releve_ack;
+    if (ack?.req === req && !ack.ok) { remoteSet("err", `L'ordinateur ne peut pas relever : ${ack.message}`); return; }
+    if (ack?.req === req && REMOTE.state === "wait" && !/relève en cours/.test(REMOTE.msg)) remoteSet("wait", "Relève en cours sur l'ordinateur (une minute environ)…");
+    if (ack?.req === req) {
+      await loadOrders();
+      if (Date.parse(ORD.rel?.at || "") > req) { remoteSet("ok", "Relève faite ✓"); toast("Commandes à jour"); return; }
+    }
+    REMOTE.t = setTimeout(() => tick(n + 1), 10000);
+  };
+  REMOTE.t = setTimeout(() => tick(1), 8000);
+}
 /* ================= Numéro de suivi : scan de l'étiquette (page Commandes) =================
    Caméra et lecteur ouverts seulement pendant ce scan. Code-barres d'abord (si le téléphone sait le lire), sinon le
    texte de l'étiquette avec le lecteur de codes de l'appli ; s'il n'était pas déjà chargé (scan de cartes), il est
@@ -4859,38 +5387,135 @@ $("trackAgain").addEventListener("click", () => { $("trackRes").hidden = true; $
 $("trackOk").addEventListener("click", saveTrack);
 $("trackCarrier").addEventListener("click", (e) => { const b = e.target.closest("[data-carrier]"); if (!b) return; $("trackCarrier").querySelectorAll("[data-carrier]").forEach((x) => x.classList.toggle("on", x === b)); });
 /** Listes › choix : même en-tête que l'accueil (logo, bonjour, synchro, total), copié sans les identifiants. */
-function copyHubHead() {
-  const head = document.createElement("div");
-  for (const sel of [".hub-head", ".hub-stats"]) { const el = $("view-home").querySelector(sel); if (el) head.appendChild(el.cloneNode(true)); }
-  head.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-  $("hubHead").replaceChildren(...head.childNodes);
-}
 function renderHome() {
   renderInstallTip();
   const md = user?.user_metadata || {};
   const name = (md.full_name || md.name || md.custom_claims?.global_name || "").split(" ")[0] || (user?.email ? user.email.split("@")[0] : "");
-  $("homeHello").textContent = user ? `Bonjour ${name}` : "Tes cartes restent sur ce téléphone";
-  const { n } = sessionStats(current);
-  $("homeScanSub").textContent = n ? `Continuer « ${current.name} » · ${n} carte${n > 1 ? "s" : ""}` : `Session « ${current.name} »`;
-  $("homeListSub").textContent = `${sessions.length} session${sessions.length > 1 ? "s" : ""}`;
+  HOME_NAME = name;
+  const { n, v } = sessionStats(current);
+  $("homeScanSub").textContent = n ? `Reprendre « ${current.name} »` : `Session « ${current.name} »`;
+  $("homeScanVal").textContent = n ? `${n} carte${n > 1 ? "s" : ""}${v ? " · " + eur(v) : ""}` : "Aucune carte pour l'instant";
+  $("homeListN").textContent = sessions.length;
   let cards = 0, val = 0, own = 0;
   if (accOn()) ({ n: cards, v: val } = accTotals());   // collection du compte : mêmes totaux que le site (cote du jour)
   else for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; for (const x of s.items) if (ownPrice(x) != null) own += x.qty; }
-  $("homeCards").textContent = cards;
+  $("homeCards").textContent = cards; $("homeCollN").textContent = cards;
   $("homeValue").textContent = val ? eur(val) : "—";
+  $("homeCollSub").textContent = val ? `${eur(val)} de cote` : "Toutes tes cartes";
+  const sale = Object.keys(SALE_PF).map((pf) => [pf, saleSummary(pf).n]);
+  $("homeSaleN").textContent = sale.reduce((t, x) => t + x[1], 0);
+  $("homeSaleSub").textContent = sale.map(([pf, k]) => `${pf === "cm" ? "CM" : SALE_PF[pf]} ${k}`).join(" · ");
   // même règle que l'écran Ma collection : surtout tes prix → « valeur (tes prix) », sinon la cote
   $("homeValueL").textContent = own && own >= cards * 0.5 ? "de valeur (tes prix)" : "de cote estimée";
   renderRanger(); accLoad();
   fitText();
   updateHomeSync();
-  copyHubHead();
+  renderHomeTodo(); renderNotifs();
   if (user && !ORD.loaded && !ORD.loading) loadOrders();   // une fois : badge de l'onglet Commandes   // le choix de Listes montre le même en-tête, à jour
 }
+let HOME_NAME = "";
+/* Notifications de l'Accueil (cloche) : alertes passagères, au lieu de bandeaux sur les pages ; fenêtre centrée, rangée par sorte.
+   Chaque alerte a un id ; ouvrir la fenêtre les marque lues (pastille rouge = non lues), « ✕ » l'efface pour de bon. */
+const NOTIF_KEY = "cs-notifs";
+const NOTIF_KINDS = [   // ordre d'affichage
+  { k: "err", t: "Erreurs Cardmarket", c: "warn" },
+  { k: "order", t: "Nouvelles commandes", c: "ok" }];
+const notifState = () => { const s = store.get(NOTIF_KEY, null) || {}; s.seen = s.seen || []; s.gone = s.gone || []; s.fresh = s.fresh || {}; return s; };
+const notifSave = (st) => { st.seen = st.seen.slice(-80); st.gone = st.gone.slice(-80); store.set(NOTIF_KEY, st); };
+/* commandes apparues depuis la dernière relève lue : la première fois, on retient celles qui sont là sans rien signaler */
+function notifTrackOrders() {
+  if (!ORD.rel?.at) return;
+  const st = notifState(), ids = new Set(releveLines(ORD.rel).map((l) => l.orderId));
+  if (!st.orders) { st.orders = [...ids]; notifSave(st); return; }
+  const known = new Set(st.orders); let ch = false;
+  for (const id of ids) if (!known.has(id)) { st.fresh[id] = ORD.rel.at; ch = true; }
+  for (const id of Object.keys(st.fresh)) if (!ids.has(id)) { delete st.fresh[id]; ch = true; }   // expédiée : l'alerte s'en va
+  if (ch || st.orders.length !== ids.size) { st.orders = [...ids]; notifSave(st); }
+}
+function notifList() {
+  const out = [], rel = ORD.rel, st = notifState();
+  if (rel?.erreur && Date.parse(rel.erreur_at || "") > Date.parse(rel.at || "")) out.push({
+    id: "rel:" + rel.erreur_at, kind: "err", t: rel.erreur_at, title: "Relève des commandes arrêtée",
+    text: `Cause : ${rel.erreur}. Dernière relève réussie : ${ordAgo(rel.at)}. Relance-la depuis l'ordinateur.`, go: "orders", act: "Commandes" });
+  if (rel) {
+    const by = new Map(); for (const l of releveLines(rel)) { if (!st.fresh[l.orderId]) continue; const o = by.get(l.orderId) || { n: 0, v: 0, pos: l.pos }; o.n += l.qty; o.v += (l.price || 0) * l.qty; by.set(l.orderId, o); }
+    for (const [id, o] of by) out.push({ id: "cmd:" + id, kind: "order", t: st.fresh[id], title: `Commande ${o.pos ? "n° " + o.pos : id}`,
+      text: `${o.n} carte${o.n > 1 ? "s" : ""}${o.v ? " · " + eur(o.v) : ""} à préparer.`, go: "orders", act: "Préparer" });
+  }
+  return out.filter((n) => !st.gone.includes(n.id)).sort((a, b) => (Date.parse(b.t || "") || 0) - (Date.parse(a.t || "") || 0));
+}
+function renderNotifs() {
+  notifTrackOrders();
+  const L = notifList(), st = notifState(), unread = L.filter((n) => !st.seen.includes(n.id)).length;
+  $("notifN").hidden = !unread; $("notifN").textContent = unread;
+  $("notifBtn").classList.toggle("has", !!L.length);
+  $("notifClear").hidden = !L.length;
+  const item = (n, c) => `<div class="notif-it ${c}${st.seen.includes(n.id) ? "" : " new"}"><i class="notif-dot" aria-hidden="true"></i>
+      <div class="notif-tx"><b>${esc(n.title)}</b><span>${esc(n.text)}</span><small>${esc(ordAgo(n.t))}</small>${n.go ? `<button class="notif-go" type="button" data-ngo="${esc(n.go)}">${esc(n.act || "Voir")}</button>` : ""}</div>
+      <button class="notif-x" type="button" data-nx="${esc(n.id)}" aria-label="Effacer cette notification"><svg class="ico sm"><use href="#i-x"/></svg></button></div>`;
+  $("notifList").innerHTML = L.length ? NOTIF_KINDS.map((g) => { const G = L.filter((n) => n.kind === g.k); return G.length ? `<section class="notif-grp"><h3>${g.t}<em>${G.length}</em></h3>${G.map((n) => item(n, g.c)).join("")}</section>` : ""; }).join("")
+    : `<div class="notif-empty"><svg class="ico"><use href="#i-bell"/></svg><p>Rien de nouveau.</p><small>Les nouvelles commandes et les erreurs de Cardmarket s'afficheront ici.</small></div>`;
+}
+function notifOpen(open) {
+  renderNotifs();   // affichée avant de marquer lues : les nouvelles gardent leur point
+  $("notifPop").hidden = !open; $("notifBtn").setAttribute("aria-expanded", String(open));
+  if (open) { const st = notifState(); st.seen = [...new Set([...st.seen, ...notifList().map((n) => n.id)])]; notifSave(st); $("notifN").hidden = true; $("notifClose").focus(); $("notifList").scrollTop = 0; notifFade(); }
+  else renderNotifs();
+}
+$("notifBtn").addEventListener("click", () => notifOpen(true));
+$("notifPop").addEventListener("click", (e) => {
+  if (e.target === $("notifPop") || e.target.closest("#notifClose")) { notifOpen(false); return; }   // fond ou croix
+  const st = notifState(), x = e.target.closest("[data-nx]"), g = e.target.closest("[data-ngo]");
+  if (x) { st.gone.push(x.dataset.nx); notifSave(st); renderNotifs(); notifFade(); return; }
+  if (e.target.closest("#notifClear")) { st.gone.push(...notifList().map((n) => n.id)); notifSave(st); renderNotifs(); return; }
+  if (g) { notifOpen(false); showView(g.dataset.ngo); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("notifPop").hidden) notifOpen(false); });
+/* Dégradés « il y a encore à voir » : sur téléphone la barre de défilement n'apparaît qu'en faisant défiler.
+   - pages (.view) : un voile fixe au-dessus de la barre d'onglets, tant que la page n'est pas en bas ;
+   - listes dans les fenêtres (FADE_BOX) : fondu en bas / en haut de la liste (masque). Rien pendant le scan. */
+const FADE_BOX = ".notif-body,.slist,.bulk-body";
+const pageFadeEl = document.body.appendChild(Object.assign(document.createElement("div"), { id: "pageFade", className: "page-fade" }));
+function fadeBox(b) { b.classList.toggle("more-down", b.scrollHeight - b.scrollTop - b.clientHeight > 4); b.classList.toggle("more-up", b.scrollTop > 4); }
+function pageFade() {
+  const v = document.querySelector(".view:not([hidden]):not(#view-scan)"), tabs = $("tabs");
+  const more = !!v && v.scrollHeight - v.scrollTop - v.clientHeight > 4;
+  if (more) { const tr = tabs && !tabs.hidden ? tabs.getBoundingClientRect() : null; /* barre fixe : offsetParent toujours nul */ pageFadeEl.style.bottom = (tr && tr.height ? innerHeight - tr.top : 0) + "px"; }
+  pageFadeEl.classList.toggle("on", more);
+}
+function fadeAll() { if (!$("view-scan").hidden) { pageFadeEl.classList.remove("on"); return; } pageFade(); document.querySelectorAll(FADE_BOX).forEach((b) => { if (b.offsetParent !== null) fadeBox(b); }); }
+document.addEventListener("scroll", (e) => { const t = e.target; if (t.matches?.(FADE_BOX)) fadeBox(t); else if (t.classList?.contains("view")) pageFade(); }, { capture: true, passive: true });
+let fadeRaf = 0; const fadeSoon = () => { if (!fadeRaf) fadeRaf = requestAnimationFrame(() => { fadeRaf = 0; fadeAll(); }); };
+new MutationObserver(() => { if ($("view-scan").hidden) fadeSoon(); else if (pageFadeEl.classList.contains("on")) fadeSoon(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"] });
+addEventListener("resize", fadeSoon);
+const notifFade = () => fadeBox($("notifList"));
 function updateHomeSync(state) {
   const pill = $("homeSync");
   pill.className = "sync-pill " + (user ? (state || (lastSync ? "ok" : "")) : "");
-  $("homeSyncTxt").textContent = !user ? "Sans compte" : state === "busy" ? "Synchro…" : state === "err" ? "Synchro en échec" : "Synchronisé";
+  $("homeSyncTxt").textContent = !user ? "Sans compte" : state === "busy" ? "Synchro…" : state === "err" ? "Synchro en échec" : HOME_NAME || "Synchronisé";
+  pill.title = !user ? "Tes cartes restent sur ce téléphone" : state === "err" ? "Synchro en échec" : "Synchronisé avec ton compte";
 }
+/** Accueil › « À faire » : seulement ce qui attend (commandes, cartes à classer, annonces sans photo) ; chaque ligne ouvre la bonne liste. */
+function renderHomeTodo() {
+  const rows = [], pl = (k, a, b) => `${k} ${k > 1 ? b : a}`;
+  if (ORD.n) rows.push({ go: "orders", k: "#1f6fff", ico: "box", t: `${pl(ORD.n, "commande", "commandes")} à expédier`, s: `${pl(ORD.cards, "carte", "cartes")} à préparer` });
+  if (tidyHas()) { const c = toClassify().reduce((t, x) => t + x.it.qty, 0); if (c) rows.push({ go: "tidy", k: "#8f4dff", ico: "stack", t: `${pl(c, "carte", "cartes")} à classer`, s: "Collection ou mise en vente" }); }
+  for (const pf of ["eb", "vt"]) {
+    const l = saleSession(pf, false)?.items || [], miss = l.filter((x) => !x.photos?.length && !salePublished(x)).length;
+    if (miss) rows.push({ go: "sale:" + pf, k: "#ff5b3a", ico: "camera", t: `${pl(miss, "annonce", "annonces")} ${SALE_PF[pf]} sans photo`, s: `Liste ${SALE_PF[pf]} · ${pl(l.reduce((t, x) => t + x.qty, 0), "carte", "cartes")}` });
+  }
+  $("homeTodoT").hidden = $("homeTodo").hidden = !rows.length;
+  $("homeTodo").innerHTML = rows.map((r) => `<button class="todo-row" type="button" data-todo="${r.go}" style="--k:${r.k}">${ico(r.ico)}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>`).join("");
+}
+$("homeTodo").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-todo]"); if (!b) return;
+  const t = b.dataset.todo;
+  if (t === "orders") showView("orders");
+  else if (t === "tidy") { showView("list"); openTidy("classer"); }
+  else if (t.startsWith("sale:")) openSaleList(t.slice(5));
+});
+$("homeNewSes").addEventListener("click", () => { if (items.length) startNewSession(); showView("scan"); });
+$("homeSaleScan").addEventListener("click", () => { showView("scan"); if (!saleOn()) $("scanModes").querySelector('[data-smode="sale"]').click(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && (scanning || stream)) stopCamera(true); // app in the background: release the camera
   if (document.hidden) gpuLive(false);
@@ -4919,6 +5544,7 @@ function renderGame() {
   $("binderBtn").hidden = game !== "ygo";
   $("foilBtn").hidden = !FOIL_GAMES.includes(game);
   $("foilBtn").classList.toggle("on", scanFoil); $("foilBtn").setAttribute("aria-pressed", scanFoil);
+  renderLangBtns();
   $("gameBtnImg").src = GAME_LOGO[game] || GAME_LOGO.ygo; $("gameBtn").setAttribute("aria-label", `Jeu : ${GAME_NAME[game] || ""} (changer)`);
   $("railBinder").hidden = game !== "ygo";
   $("sealedSummary").textContent = `Ajouter un produit scellé ${GAME_NAME[game] || ""}`;
@@ -4926,6 +5552,30 @@ function renderGame() {
   if (SEALED_GAMES.includes(game) && $("sealedWrap").open) ensureSealed(game);
   ensureGame(game);
 }
+const US_FLAG = `<svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><path fill="#b22234" d="M0 0h19v10H0z"/><path stroke="#fff" stroke-width=".77" d="M0 1.15h19M0 2.7h19M0 4.23h19M0 5.77h19M0 7.3h19M0 8.85h19"/><path fill="#3c3b6e" d="M0 0h7.6v5.38H0z"/></svg>`;
+function renderLangBtns() {
+  const lb = $("langBtn"), us = $("usBtn");
+  lb.hidden = !LANG_BTN_GAMES.includes(game);
+  if (!lb.hidden) {
+    const l = scanLangOf(game) === "English" ? "English" : "French";
+    lb.innerHTML = `<span class="fin-btn on">${flagSvg(l)}</span>${l === "English" ? "EN" : "FR"}`;
+    lb.setAttribute("aria-label", `Langue des cartes scannées : ${l === "English" ? "anglais" : "français"} (changer)`);
+    lb.title = "Langue des cartes scannées";
+  }
+  us.hidden = game !== "ygo";
+  us.innerHTML = `<span class="fin-btn ${scanUS ? "on" : ""}">${US_FLAG}</span>US`;
+  us.classList.toggle("on", scanUS); us.setAttribute("aria-pressed", scanUS);
+}
+$("langBtn").addEventListener("click", () => {
+  const l = scanLangOf(game) === "English" ? "French" : "English";
+  settings.scanLang = { ...(settings.scanLang || {}), [game]: l }; store.set("cs-settings", settings);
+  renderLangBtns();
+  toast(`Cartes ${GAME_NAME[game] || ""} scannées en ${l === "English" ? "anglais" : "français"}`);
+});
+$("usBtn").addEventListener("click", () => {
+  scanUS = !scanUS; renderLangBtns();
+  toast(scanUS ? `American activé : commentaire « ${withUS(settings.comment)} »` : "American désactivé");
+});
 $("foilBtn").addEventListener("click", () => {
   scanFoil = !scanFoil;
   $("foilBtn").classList.toggle("on", scanFoil); $("foilBtn").setAttribute("aria-pressed", scanFoil);
@@ -5045,7 +5695,7 @@ function updatePhotoBadge() {
   const latest = photoCache?.[0];
   $("galleryThumb").hidden = !latest; $("galleryIco").style.display = latest ? "none" : ""; // (svg has no "hidden" property)
   if (latest) $("galleryThumb").src = blobUrl(latest);
-  $("homePhotoSub").textContent = n ? `${n} photo${n > 1 ? "s" : ""}` : "Pour tes annonces";
+  $("homePhotoN").textContent = n;
 }
 const toBlob = (c, q = 0.92) => new Promise((res) => c.toBlob(res, "image/jpeg", q));
 /** Picture of the card in the frame (small margin, full camera resolution), grabbed right now. */
@@ -5202,7 +5852,6 @@ $("photoClearBtn").addEventListener("click", async (e) => {
   for (const s of sessions) {
     let touched = false;
     for (const it of s.items || []) if (it.photos?.some((id) => gone.has(id))) { it.photos = it.photos.filter((id) => !gone.has(id)); touched = true; }
-  renderLangBtns();
     if (touched) saveSession(s);
   }
   photoSel.clear(); photoSelecting = false; renderPhotos(); renderLast();
@@ -5210,30 +5859,6 @@ $("photoClearBtn").addEventListener("click", async (e) => {
 });
 let photoDelArmed = 0;
 $("photoActions").addEventListener("click", async (e) => {
-const US_FLAG = `<svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><path fill="#b22234" d="M0 0h19v10H0z"/><path stroke="#fff" stroke-width=".77" d="M0 1.15h19M0 2.7h19M0 4.23h19M0 5.77h19M0 7.3h19M0 8.85h19"/><path fill="#3c3b6e" d="M0 0h7.6v5.38H0z"/></svg>`;
-function renderLangBtns() {
-  const lb = $("langBtn"), us = $("usBtn");
-  lb.hidden = !LANG_BTN_GAMES.includes(game);
-  if (!lb.hidden) {
-    const l = scanLangOf(game) === "English" ? "English" : "French";
-    lb.innerHTML = `<span class="fin-btn on">${flagSvg(l)}</span>${l === "English" ? "EN" : "FR"}`;
-    lb.setAttribute("aria-label", `Langue des cartes scannées : ${l === "English" ? "anglais" : "français"} (changer)`);
-    lb.title = "Langue des cartes scannées";
-  }
-  us.hidden = game !== "ygo";
-  us.innerHTML = `<span class="fin-btn ${scanUS ? "on" : ""}">${US_FLAG}</span>US`;
-  us.classList.toggle("on", scanUS); us.setAttribute("aria-pressed", scanUS);
-}
-$("langBtn").addEventListener("click", () => {
-  const l = scanLangOf(game) === "English" ? "French" : "English";
-  settings.scanLang = { ...(settings.scanLang || {}), [game]: l }; store.set("cs-settings", settings);
-  renderLangBtns();
-  toast(`Cartes ${GAME_NAME[game] || ""} scannées en ${l === "English" ? "anglais" : "français"}`);
-});
-$("usBtn").addEventListener("click", () => {
-  scanUS = !scanUS; renderLangBtns();
-  toast(scanUS ? `American activé : commentaire « ${withUS(settings.comment)} »` : "American désactivé");
-});
   const b = e.target.closest("[data-pa]"); if (!b) return;
   if (b.dataset.pa === "all") { if (photoSel.size === photoCache.length) photoSel.clear(); else photoCache.forEach((p) => photoSel.add(p.id)); renderPhotos(); return; }
   const list = photoCache.filter((p) => photoSel.has(p.id)); if (!list.length) return;
@@ -5804,6 +6429,20 @@ bindSettings(); renderList(); renderSessionBar(); renderLast(); renderAccount();
 if (!sb) route();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 window.__cs = { // debug helpers
+  rackStep, rack, scanComment,   // tests du mode Rack
+  async demoTidy() {   // aperçu : « À ranger » avec une fausse collection (cartes des sessions à moitié rangées, deux emplacements)
+    await accMod(); TIDY.demo = true;
+    // collection : une copie (autre id) de chaque carte des sessions, sans emplacement ; les cartes des sessions restent à classer
+    // + deux autres exemplaires de chaque carte, rangés ailleurs (classeur, commentaire « A12 ») : fiche carte › « en stock »
+    let i = 0;
+    ACC.rows = sessions.flatMap((x) => x.items.flatMap((it) => (i++, [
+      { ...ACC.ci.fromSession(it, x.id), id: "demo-" + it.id, source: "demo", location_id: null },
+      { ...ACC.ci.fromSession(it, x.id), id: "demo2-" + it.id, source: "demo", location_id: null, qty: 2, comment: `C1-${i + 3} abîmé` },
+      { ...ACC.ci.fromSession(it, x.id), id: "demo3-" + it.id, source: "demo", location_id: null, qty: 1, comment: `CM1-0${i + 10}`, status: "cm" },
+      { ...ACC.ci.fromSession(it, x.id), id: "demo4-" + it.id, source: "demo", location_id: null, qty: 1, comment: "pour Lucas" }])));
+    setLocRows([{ id: "demo-a", name: "Classeur 1", kind: "classeur", comment: "C1" }, { id: "demo-b", name: "Boîte des doubles", kind: "boite", comment: "BX" }]);
+    accChanged(); openTidyHub();
+  },
   demoOrders(rel, suivis = {}) { ORD.rel = rel; ORD.err = ""; ORD.loaded = Date.now(); ORD.suivis = suivis; renderOrders(); },
   trackFind, s10ok, openTrack,   // aperçu : commandes d'exemple
   binderCards, binderReadCard, scanBinderPages, setCam(c) { cam = c; }, useScanner(s) { visualScanner = s; engineP = null; }, /* tests: replays use their own scanner, the code reader follows it */ getEngine, readCodeArea, askVisualCard, askVersion, replayVisualSession, get rec() { return rec; }, enhance, turnedStrip, readCodeStrip, replayFrame, passcodeIn, byPasscode, matchAll, matchManual, matchRiftbound, matchOnePiece, matchPokemon, matchMagicLines, mgArtKeys, pickByName, readOnePieceLang, guideInVideo, get EXTRA() { return EXTRA; }, makeItem, commit, get RB() { return RB; }, buildCsv, grab, detectText, recognize, readCodes, celebrate, get items() { return items; }, get DATA() { return DATA; },

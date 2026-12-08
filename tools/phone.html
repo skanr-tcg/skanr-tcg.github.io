@@ -26,12 +26,26 @@ select{width:100%;background:var(--surface-2);border:0;border-radius:8px;padding
 .st{font-size:12px;color:var(--muted);margin-top:6px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4fd18b;margin-right:6px}
 .flash{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--o);color:var(--ink-o);padding:6px 14px;border-radius:16px;font-weight:700;display:none}
+.island{position:absolute;left:50%;top:23px;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;pointer-events:none;z-index:2}
+.homebar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.75);pointer-events:none;z-index:2;mix-blend-mode:difference}
+.side{position:absolute;width:4px;background:#2a2f3a;border-radius:2px}
+.phone.android .island{width:12px;height:12px;top:22px}.phone.android .homebar{width:110px}.phone.se .island,.phone.se .homebar{display:none}
+.phone.se{border-radius:40px;padding:56px 12px 70px}.phone.se iframe{border-radius:2px}
+.notes{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto}
+.nt{background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;border-left:3px solid #ff5b3a}
+.nt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.nt .rep{margin-top:6px;color:#4fd18b;font-size:12px}
+.nt.s-vu{border-left-color:#2fd3ff}.nt.s-encours{border-left-color:#b78cff}.nt.s-fait{border-left-color:#4fd18b;opacity:.6}
+.chip{display:inline-block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:8px;background:#26304a;margin-right:6px}
+.s-vu .chip{background:#0c3a4a;color:#2fd3ff}.s-encours .chip{background:#2a1f45;color:#d9c6ff}.s-fait .chip{background:#0f3321;color:#4fd18b}
+.listen{font-size:12px;color:var(--muted);margin-bottom:8px}.listen .dot{background:#5a6375}.listen.on .dot{background:#4fd18b;box-shadow:0 0 0 3px rgba(79,209,139,.25)}
+.how{font-size:12px;color:var(--muted);margin:0}.how b{color:var(--ink)}
 kbd{background:var(--surface-2);border-radius:4px;padding:0 5px;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="box" id="box"><div class="phone" id="phone"><iframe id="f" title="Appli SkanR"></iframe></div></div>
+  <div class="box" id="box"><div class="phone" id="phone"><iframe id="f" title="Appli SkanR"></iframe><div class="island"></div><div class="homebar"></div></div></div>
   <aside>
     <h1>Aperçu téléphone</h1>
     <p>La vraie appli, à la taille d'un téléphone. Elle se recharge seule quand un fichier change. Crayon orange à droite de l'écran = noter un changement.</p>
@@ -54,28 +68,35 @@ kbd{background:var(--surface-2);border-radius:4px;padding:0 5px;font-size:12px}
     <div class="grp"><h2>Téléphone</h2><div class="btns" id="devs">
       <button class="b" data-d="390x844">iPhone 15</button><button class="b" data-d="430x932">iPhone Pro Max</button><button class="b" data-d="375x667">iPhone SE</button><button class="b" data-d="412x915">Android</button>
     </div></div>
+    <div class="grp"><h2>Essai de police</h2><div class="btns"><button class="b" id="saira">Tout en Saira</button><button class="b" id="light">Textes non gras</button></div>
+      <div class="st">Met toute l'appli dans la police des boutons, sans rien changer aux fichiers.</div></div>
     <div class="grp"><div class="btns"><button class="b pri" id="reload">Recharger</button><button class="b" id="auto">Rechargement auto</button></div>
       <div class="st" id="state"><span class="dot"></span>En direct</div></div>
-    <p>Les notes du crayon vont dans <kbd>feedback/ui-notes.md</kbd> : dis-moi « je t'ai fait des annotations ».</p>
+    <div class="grp"><h2>Notes envoyées à Claude</h2>
+      <div class="listen" id="listen"><span class="dot"></span>Claude n'écoute pas : dis-lui « écoute mes notes »</div>
+      <p class="how">Crayon orange dans l'appli → <b>Modifier en direct</b> (texte, couleurs, tailles appliqués tout de suite) ou <b>Viser un élément</b> pour une note écrite.</p>
+      <div class="notes" id="notes"></div></div>
   </aside>
 </div>
 <div class="flash" id="flash">Appli mise à jour ✓</div>
 <script>
 const $ = (s) => document.querySelector(s);
-const S = Object.assign({ dev: "390x844", view: "scan", card: "46986414", auto: true }, JSON.parse(localStorage.getItem("phone-preview") || "{}"));
+const S = Object.assign({ dev: "390x844", view: "scan", card: "46986414", auto: true, saira: false, light: false }, JSON.parse(localStorage.getItem("phone-preview") || "{}"));
 const save = () => localStorage.setItem("phone-preview", JSON.stringify(S));
 const f = $("#f");
 function fit() {
   const [w, h] = S.dev.split("x").map(Number), pw = w + 24, ph = h + 24;
   f.width = w; f.height = h;
+  $("#phone").className = "phone" + (S.dev === "412x915" ? " android" : S.dev === "375x667" ? " se" : "");
+  const se = S.dev === "375x667"; const pw0 = se ? w + 24 : pw, ph0 = se ? h + 126 : ph;
   const narrow = innerWidth <= 760, availW = narrow ? innerWidth - 20 : innerWidth - 300 - 32 - 36;
-  const s = Math.min(1, (innerHeight - (narrow ? 20 : 36)) / ph, availW / pw);
-  $("#phone").style.transform = `scale(${s})`; $("#box").style.width = pw * s + "px"; $("#box").style.height = ph * s + "px";
+  const s = Math.min(1, (innerHeight - (narrow ? 20 : 36)) / ph0, availW / pw0);
+  $("#phone").style.transform = `scale(${s})`; $("#box").style.width = pw0 * s + "px"; $("#box").style.height = ph0 * s + "px";
 }
 function marks() {
   document.querySelectorAll("#devs .b").forEach((b) => b.classList.toggle("on", b.dataset.d === S.dev));
   document.querySelectorAll("#views .b").forEach((b) => b.classList.toggle("on", b.dataset.v === S.view));
-  $("#auto").classList.toggle("on", S.auto); $("#card").value = S.card;
+  $("#auto").classList.toggle("on", S.auto); $("#card").value = S.card; $("#saira").classList.toggle("on", S.saira); $("#light").classList.toggle("on", S.light);
   $("#state").innerHTML = S.auto ? '<span class="dot"></span>En direct : rechargé à chaque changement' : "Rechargement auto arrêté";
 }
 const win = () => f.contentWindow, doc = () => f.contentDocument;
@@ -86,7 +107,28 @@ function go(v) {
   const t = doc()?.querySelector(`.tab[data-view="${v}"]`); if (t) t.click();
 }
 function load() { f.src = "/?phone=1"; }
+// essai « tout en Saira » : une feuille de style ajoutée dans l'appli affichée (rien n'est écrit dans les fichiers)
+function applySaira() {
+  const d = doc(); if (!d?.head) return;
+  let st = d.getElementById("__saira");
+  if (!S.saira && !S.light) { st?.remove(); return; }
+  if (!st) { st = d.createElement("style"); st.id = "__saira"; d.head.appendChild(st); }
+  // la police Saira de l'appli contient toutes les graisses (100 à 900) : seule sa déclaration la limite à 600–800
+  const faces = `@font-face{font-family:"Saira";font-style:italic;font-weight:100 900;src:url(fonts/saira-italic-latin.woff2) format("woff2")}
+    @font-face{font-family:"Saira";font-style:italic;font-weight:100 900;src:url(fonts/saira-italic-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+    @font-face{font-family:"Saira";font-style:normal;font-weight:100 900;src:url(fonts/saira-latin.woff2) format("woff2")}
+    @font-face{font-family:"Saira";font-style:normal;font-weight:100 900;src:url(fonts/saira-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}`;
+  const all = S.saira ? `body, body *:not([data-annot]):not([data-annot] *){font-family:"Saira",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;font-style:italic!important}
+    body *:not(svg):not(path){letter-spacing:.01em}` : "";
+  // textes hors menus, boutons et titres : graisse normale
+  const light = S.light ? `body :not(#__x):is(p,span,small,label,li,td,div,em,i,a,output):not(button,button *,.btn,.btn *,.seg,.seg *,.chip,.chip *,.fin-btn,.fin-btn *,.band *,.tile *,.tab,.tab *,h1,h1 *,h2,h2 *,h3,h3 *,.home-sec,.home-sec *,strong *,b *,[data-annot],[data-annot] *){font-weight:400!important;font-style:normal!important}
+    body :not(#__x):is(.band-txt > span,.band-txt > span *,.tile-t > span,.tile-t > span *,.todo-row small,.hub-se small,.band-num small){font-style:normal!important;font-weight:500!important}` : "";
+  st.textContent = faces + all + light;
+}
+$("#saira").addEventListener("click", () => { S.saira = !S.saira; save(); marks(); applySaira(); });
+$("#light").addEventListener("click", () => { S.light = !S.light; save(); marks(); applySaira(); });
 f.addEventListener("load", () => {
+  applySaira();
   // l'appli démarre sur l'Accueil : on la ramène sur la page affichée avant
   let n = 0; const t = setInterval(() => {
     const d = doc(); n++;
@@ -108,12 +150,36 @@ setInterval(() => {
   fetch("/__mtime").then((r) => r.json()).then((m) => {
     if (stamp === null) { stamp = m; return; }
     if (m === stamp) return;
-    if (doc()?.querySelector(".an-edit")) return;   // une note est en cours : on attend
+    if (doc()?.querySelector(".an-edit,.an-tune")) return;   // une note est en cours : on attend
     stamp = m; S.view = curView(); save(); load();
     const fl = $("#flash"); fl.style.display = "block"; setTimeout(() => (fl.style.display = "none"), 1600);
   }).catch(() => {});
 }, 1000);
-fit(); marks(); load();
+// notes en direct : état de chaque note (envoyée → vue par Claude → en cours → faite) et réponse de Claude
+const escH = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const LAB = { "envoyée": "Envoyée", "vu": "Claude l'a vue", "en cours": "Claude modifie", "fait": "Fait ✓" };
+let lastNotes = "";
+function pollNotes() {
+  if (document.hidden) return;
+  fetch("/__notes").then((r) => r.json()).then((ns) => {
+    const key = JSON.stringify(ns); if (key === lastNotes) return; lastNotes = key;
+    const list = ns.slice().reverse().slice(0, 30);
+    $("#notes").innerHTML = list.length ? list.map((n) => {
+      const st = n.status || (n.done ? "fait" : "envoyée"), ed = n.edits || {}, bits = [];
+      if (ed.text) bits.push(`texte « ${escH(ed.text.to)} »`);
+      for (const [k, v] of Object.entries(ed.styles || {})) bits.push(`${escH(k)} ${escH(v.to)}`);
+      return `<div class="nt s-${st.replace(" ", "")}"><span class="chip">${LAB[st] || escH(st)}</span>${escH(n.comment)}
+        <small>${escH(n.viewLabel || "")} · ${escH(n.elText || "toute la page")}${bits.length ? " · " + bits.join(", ") : ""}</small>
+        ${n.reply ? `<div class="rep">Claude : ${escH(n.reply)}</div>` : ""}</div>`;
+    }).join("") : '<p class="how">Pas encore de note.</p>';
+  }).catch(() => {});
+  fetch("/__listen").then((r) => r.json()).then((l) => {
+    $("#listen").classList.toggle("on", l.listening);
+    $("#listen").innerHTML = '<span class="dot"></span>' + (l.listening ? "Claude écoute en direct : chaque note lui arrive tout de suite" : "Claude n'écoute pas : dis-lui « écoute mes notes »");
+  }).catch(() => {});
+}
+setInterval(pollNotes, 1500);
+fit(); marks(); load(); pollNotes();
 </script>
 </body>
 </html>

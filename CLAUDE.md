@@ -22,6 +22,9 @@ il demande « commit » quand il valide.
   `.claude/launch.json`), puis http://localhost:8766.
 - Mode annotation (retours d'interface de l'utilisateur) : `python tools/dev_server.py` (config `skanr-annotation`,
   http://localhost:8777) ; crayon orange à droite → notes dans `feedback/ui-notes.md` (lire ce fichier, puis cocher « fait »).
+  Aperçu téléphone : http://localhost:8777/__phone (cadre, fausse caméra, « Modifier en direct », suivi des notes).
+  Écoute en direct : lancer `python -u tools/watch_notes.py` avec l'outil Monitor (une ligne par nouvelle note) ;
+  répondre / marquer avec un POST `/__notes` `{"action":"status","id":…,"status":"en cours"|"fait","reply":"…"}` (l'envoyer avec Python : curl de Git Bash abîme les accents).
   Marche aussi sur les maquettes du site : http://localhost:8777/web/ (elles se rechargent seules quand un fichier de `app/web/` change).
   `app/web/` est un **dépôt git privé séparé** (ignoré par le dépôt public, jamais publié) : y commiter les maquettes avec le même git.
 - Retours des testeurs : `python tools/discord_feedback.py [--since AAAA-MM-JJ]` → `feedback/discord.md`.

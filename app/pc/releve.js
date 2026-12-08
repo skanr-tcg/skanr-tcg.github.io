@@ -87,6 +87,33 @@ export function askEtiquette(id) {
     catch { res({ ok: false, message: "extension indisponible" }); }
   });
 }
+/* Relève demandée depuis le téléphone (bouton « Relever sur le PC » de la page Commandes) : la demande est notée sur le
+   compte (données du compte Supabase, user_metadata.releve_req). Le site, ouvert sur l'ordinateur, la regarde toutes les
+   30 s, la passe à l'extension (« veille-maintenant » : relève dans la minute, dans l'onglet Cardmarket déjà ouvert),
+   répond sur le compte (releve_ack, que le téléphone affiche), puis recopie la nouvelle relève sur le compte. */
+const REQ_KEY = "pc-releve-req";
+async function demandeDistante() {
+  if (!S.user) return;
+  const { data } = await sb.auth.getUser().catch(() => ({ data: null }));
+  const req = +data?.user?.user_metadata?.releve_req || 0;
+  if (!req || req <= (+localStorage.getItem(REQ_KEY) || 0) || Date.now() - req > 15 * 60000) return;   // déjà faite, ou trop ancienne
+  localStorage.setItem(REQ_KEY, String(req));
+  if (!presId) await present();
+  const r = presId ? await extMsg({ type: "veille-maintenant" }) : null;
+  const ack = { req, at: Date.now(), ok: !!r?.ok, message: r?.message || "extension SkanR injoignable sur l'ordinateur" };
+  await sb.auth.updateUser({ data: { releve_ack: ack } }).catch((e) => console.warn(e));
+  if (!ack.ok) return;
+  // la relève arrive au programme local en une minute environ : on la relit, ce qui la recopie sur le compte
+  const t0 = (await fetchReleve(true))?.at;
+  for (let i = 0; i < 16; i++) {
+    await new Promise((x) => setTimeout(x, 15000));
+    const rel = await fetchReleve(true);
+    if (rel?.at && rel.at !== t0) break;
+  }
+}
+let demandeT = 0;
+export function startDemandePoll() { if (demandeT) return; demandeDistante(); demandeT = setInterval(demandeDistante, 30000); }
+
 /* copie de la relève sur le compte (table releves, une ligne par compte, remplacée) : la page Commandes de l'appli
    téléphone la lit. Envoyée seulement quand elle a changé (date de la relève ou erreur) : quelques Ko. */
 async function pushReleve(rel) {

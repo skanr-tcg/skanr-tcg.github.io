@@ -3,18 +3,15 @@
      « CM1-040 », « CM1-40 », « CM1 40 » → classeur CM1, page 40 ;  « CMB-15 AMERICAN » → CMB, page 15 ;
      « Dark », « Dark - AMERICAN » → classeur Dark, sans page ;  « M.A - vert » → M.A ;  « Classeur Y » → Classeur Y.
    L'utilisateur choisit lesquels sont des classeurs (vue Classeur de la collection) ; par défaut, ceux qui ont
-   au moins deux numéros de page. Choix gardé dans ce navigateur (localStorage pc-binders). */
-import { S } from "./store.js";
+   au moins deux numéros de page, et ceux dont le code est celui d'un emplacement du compte. Choix gardé sur le compte. */
+import { S, sb } from "./store.js";
+// même lecture des commentaires que l'appli (core/locations.js) : emplacements définis (code d'un emplacement du compte),
+// emplacements possibles (code revenant avec au moins deux pages) ; choix de l'utilisateur gardés sur le compte (user_metadata.loc_choices)
+import { parseComment as parseLoc, locIndex, cleanChoices, nat as natLoc } from "../core/locations.js";
 
-const RE = /^\s*(classeur\s+[a-z0-9]+|[a-z]+(?:\.[a-z]+)*\d*)(?:\s*[-_./ ]\s*0*(\d{1,4})\b(?!\s*%))?/i;
-export const nat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
-
+export const nat = natLoc;
 /** { key (majuscules), label (écrit comme dans le commentaire), page (nombre ou null) } ou null */
-export function parseComment(c) {
-  const m = RE.exec(c || ""); if (!m) return null;
-  const label = m[1].replace(/\s+/g, " ");
-  return { key: label.toUpperCase(), label, page: m[2] ? +m[2] : null };
-}
+export const parseComment = (c) => parseLoc(c, choices().fmt);   // dans le format choisi (Réglages › Emplacements de l'appli)
 
 let ST = null, STn = -1;
 /** classeurs possibles d'après toute la collection : key → { label, n (cartes), pages (Set), loose (cartes sans page) } */
@@ -32,14 +29,34 @@ export function binderStats() {
 }
 export const refreshBinders = () => { ST = null; };
 
-const load = () => { try { const o = JSON.parse(localStorage.getItem("pc-binders") || "{}"); return { on: new Set(o.on || []), off: new Set(o.off || []) }; } catch { return { on: new Set(), off: new Set() }; } };
-let CH = load();
-const save = () => localStorage.setItem("pc-binders", JSON.stringify({ on: [...CH.on], off: [...CH.off] }));
-export const isDefaultBinder = (key) => (binderStats().get(key)?.pages.size || 0) >= 2;
-export const isBinder = (key) => CH.on.has(key) ? true : CH.off.has(key) ? false : isDefaultBinder(key);
-export function setBinder(key, on) { CH.on.delete(key); CH.off.delete(key); if (on !== isDefaultBinder(key)) (on ? CH.on : CH.off).add(key); save(); }
+/* choix « classeur / pas classeur » : sur le compte (comme l'appli) ; les anciens choix de ce navigateur (localStorage pc-binders)
+   y sont repris une fois, tant que le compte n'en a pas */
+const local = () => { try { const o = JSON.parse(localStorage.getItem("pc-binders") || "{}"); return cleanChoices(o); } catch { return cleanChoices({}); } };
+function choices() {
+  const acc = S.user?.user_metadata?.loc_choices;
+  if (acc) return cleanChoices(acc);
+  const l = local(); if (S.user && (l.on.length || l.off.length)) store(l);
+  return l;
+}
+let saveT;
+function store(ch) {
+  ch = cleanChoices(ch);
+  if (S.user) S.user = { ...S.user, user_metadata: { ...(S.user.user_metadata || {}), loc_choices: ch } };
+  localStorage.setItem("pc-binders", JSON.stringify(ch));
+  clearTimeout(saveT); saveT = setTimeout(() => { if (S.user) sb.auth.updateUser({ data: { loc_choices: ch } }).then(({ error }) => { if (error) console.warn(error); }); }, 400);
+}
+let IDX = null, IDXv = null;
+const defined = (key) => { if (IDXv !== S.locations) { IDX = locIndex(S.locations); IDXv = S.locations; } return IDX.has(key); };
+export const isDefaultBinder = (key) => defined(key) || (binderStats().get(key)?.pages.size || 0) >= 2;
+export const isBinder = (key) => { if (defined(key)) return true; const c = choices(); return c.on.includes(key) ? true : c.off.includes(key) ? false : isDefaultBinder(key); };
+export function setBinder(key, on) {
+  const c = choices(), d = isDefaultBinder(key);
+  c.on = c.on.filter((k) => k !== key); c.off = c.off.filter((k) => k !== key);
+  if (on !== d) (on ? c.on : c.off).push(key);
+  store(c);
+}
 export function setAllBinders(on) { for (const k of binderStats().keys()) setBinder(k, on); }
-export function resetBinders() { CH = { on: new Set(), off: new Set() }; save(); }
+export function resetBinders() { store({ on: [], off: [] }); }
 export const chosenBinders = () => [...binderStats().values()].filter((e) => isBinder(e.key)).sort((a, b) => nat.compare(a.label, b.label));
 
 /** classeur et page d'un commentaire, seulement si ce commentaire est choisi comme classeur */

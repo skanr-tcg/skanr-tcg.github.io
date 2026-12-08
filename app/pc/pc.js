@@ -1,6 +1,7 @@
 /* SkanR sur ordinateur — démarrage : connexion, navigation entre les pages (#collection, #io/…), rechargement des données.
    Même compte et même base Supabase que l'appli ; voir store.js (données), collection.js et io.js (pages). */
 import { sb, $, S, loadAll, toast, esc, onChange, startCollectionPoll } from "./store.js";
+import { startDemandePoll } from "./releve.js";
 import { mountCollection, render as renderCollection, renderGames, fromQuery, doneSessions, ISSUES } from "./collection.js";
 import { mountIO, openIO } from "./io.js";
 import { mountReglages, renderReglages } from "./reglages.js";
@@ -53,6 +54,7 @@ async function doStart() {
   if (!started) { started = true; mountCollection(); mountIO(); mountReglages(); mountSessions(); mountHome(); mountVentes(); mountListes(); mountPhotos(); mountAlertes(); mountShares(); startPresence(); startAlerts(); }
   route(); loadPhotoIndex(); await loadAll(); route();
   startCollectionPoll();
+  startDemandePoll();   // relève demandée depuis le téléphone
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !S.user && !started) start(); if (ev === "SIGNED_OUT") { S.user = null; S.items = []; start(); } });
 // page publique : « Fonctions », « Se connecter » défilent dans la page (sans toucher à l'adresse, qui sert aux pages du site)

@@ -32,6 +32,7 @@ CARDS = ROOT / "feedback" / ".cartes"
 APP_FILES = ("index.html", "app.js", "style.css", "theme-skanr.css", "offline-games.js", "visual-scan.js")
 NOTES = ROOT / "feedback" / "ui-notes.json"
 NOTES_MD = ROOT / "feedback" / "ui-notes.md"
+LISTEN = ROOT / "feedback" / ".claude-ecoute"   # touché toutes les 2 s par tools/watch_notes.py
 EMPTY_SW = b"self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));"
 
 
@@ -51,6 +52,13 @@ def save(notes):
         where = n.get("viewLabel") or n.get("view") or "?"
         target = n.get("elText") or n.get("selector") or "toute la page"
         lines.append(f"- [{box}] **{where}** · « {target} » — {n.get('comment', '').strip()}")
+        ed = n.get("edits") or {}
+        if ed.get("text"):
+            lines.append(f"  - texte : « {ed['text'].get('from', '')} » → « {ed['text'].get('to', '')} »")
+        for prop, v in (ed.get("styles") or {}).items():
+            lines.append(f"  - {prop} : {v.get('from', '')} → {v.get('to', '')}")
+        if n.get("reply"):
+            lines.append(f"  - réponse de Claude : {n['reply']}")
         lines.append(f"  <sub>{n.get('id')} · {n.get('selector', '')} · {time.strftime('%d/%m %H:%M', time.localtime(n.get('ts', 0) / 1000))}</sub>")
     NOTES_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -111,6 +119,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_bytes(f.read_bytes(), "image/jpeg")
         if path == "/__annotate.js":
             return self.send_bytes(ANNOTATE.read_bytes(), "text/javascript; charset=utf-8")
+        if path == "/__listen":   # Claude écoute-t-il les notes en direct ? (tools/watch_notes.py)
+            try:
+                age = time.time() - LISTEN.stat().st_mtime
+            except OSError:
+                age = 1e9
+            return self.send_bytes(json.dumps({"listening": age < 8}).encode(), "application/json")
         if path == "/__notes":
             return self.send_bytes(json.dumps(load(), ensure_ascii=False).encode("utf-8"), "application/json")
         return super().do_GET()
@@ -129,11 +143,21 @@ class Handler(SimpleHTTPRequestHandler):
             for n in notes:
                 if n.get("id") == data.get("id"):
                     n["done"] = not n.get("done")
+                    n["status"] = "fait" if n["done"] else "envoyée"
+        elif data.get("action") == "status":   # suivi par Claude : « vu », « en cours », « fait » + réponse
+            for n in notes:
+                if n.get("id") == data.get("id"):
+                    if data.get("status"):
+                        n["status"] = data["status"]
+                        n["done"] = data["status"] == "fait"
+                    if data.get("reply"):
+                        n["reply"] = data["reply"]
         else:
-            keep = ("view", "viewLabel", "selector", "elText", "comment", "rect", "vw", "vh", "ts", "drawing")
+            keep = ("view", "viewLabel", "selector", "elText", "comment", "rect", "vw", "vh", "ts", "drawing", "edits")
             note = {k: data.get(k) for k in keep}
             note["id"] = uuid.uuid4().hex[:8]
             note["done"] = False
+            note["status"] = "envoyée"
             notes.append(note)
         save(notes)
         return self.send_bytes(json.dumps(notes, ensure_ascii=False).encode("utf-8"), "application/json")

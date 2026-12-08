@@ -9,7 +9,8 @@
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     page: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>', list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
     cards: '<rect x="7" y="3" width="12" height="16" rx="2"/><path d="M4 6v13a2 2 0 0 0 2 2h9"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    check: '<path d="m5 12 5 5 9-10"/>', lasso: '<path d="M7 18c-3-1.5-4-4-3-7 1.5-4.5 8-7 13-5s5 7 1 9.5c-3 2-8 2-10 .5"/><path d="M7 18l-1.5 3"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+    check: '<path d="m5 12 5 5 9-10"/>', lasso: '<path d="M7 18c-3-1.5-4-4-3-7 1.5-4.5 8-7 13-5s5 7 1 9.5c-3 2-8 2-10 .5"/><path d="M7 18l-1.5 3"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    tune: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' };
   const css = `
   [data-annot]{font:14px/1.4 Inter,system-ui,sans-serif;color:#eef3fa;box-sizing:border-box}
   [data-annot] *{box-sizing:border-box}
@@ -40,9 +41,22 @@
   .an-draw svg{width:100%;height:100%}
   .an-shape{z-index:99996}
   .an-draw path,.an-shape path,.an-temp path{fill:rgba(255,91,58,.08);stroke:#ff5b3a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-  .an-temp{position:fixed;left:0;top:0;width:100%;height:100%;z-index:99997;pointer-events:none}`;
+  .an-temp{position:fixed;left:0;top:0;width:100%;height:100%;z-index:99997;pointer-events:none}
+  .an-tune{position:fixed;left:8px;right:8px;bottom:8px;z-index:100002;max-height:62vh;overflow:auto;background:#0b111c;border:1px solid #2e3f5c;border-top:2px solid #b78cff;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 -12px 40px rgba(0,0,0,.6)}
+  .an-tune.an-top{bottom:auto;top:8px}
+  .an-tune .an-target{font-size:12px;color:#8a9ab5}
+  .an-tune label{display:grid;grid-template-columns:96px 1fr 54px;align-items:center;gap:8px;font-size:13px;color:#c9d5e6}
+  .an-tune label output{font:600 12px Inter,sans-serif;color:#8a9ab5;text-align:right}
+  .an-tune input[type=range]{width:100%;accent-color:#b78cff}
+  .an-tune input[type=color]{width:100%;height:30px;border:1px solid #2e3f5c;border-radius:4px;background:#0e1522;padding:2px}
+  .an-tune input[type=text],.an-tune textarea,.an-tune select{width:100%;background:#0e1522;color:#eef3fa;border:1px solid #2e3f5c;border-radius:4px;padding:7px 8px;font:14px Inter,system-ui,sans-serif}
+  .an-tune textarea{min-height:54px;resize:vertical}
+  .an-tune .an-chg{font-size:12px;color:#b78cff;min-height:16px}
+  .an-hl.an-tl{border-color:#b78cff;background:rgba(183,140,255,.12)}
+  .an-done{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:100004;background:#4fd18b;color:#04170c;font-weight:700;padding:8px 14px;border-radius:16px;max-width:92vw}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
+  let tuneAim = false, tune = null;
   let notes = [], aiming = false, hl = null, hint = null, bar = null, edit = null, list = null;
   const api = (body) => fetch("/__notes", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}).then((r) => r.json()).then((n) => { notes = n; refresh(); });
   const el = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); const e = d.firstElementChild; e.dataset.annot = "1"; document.body.appendChild(e); return e; };
@@ -95,6 +109,7 @@
   function openBar() {
     bar = el(`<div class="an-bar"><div class="an-where"></div>
       <button class="pri" data-a="aim">${svg(I.target)} Viser un élément</button>
+      <button data-a="tune" style="background:#2a1f45;color:#d9c6ff">${svg(I.tune)} Modifier en direct</button>
       <button data-a="draw">${svg(I.lasso)} Entourer</button>
       <button data-a="page">${svg(I.page)} Note sur la page</button>
       <button data-a="list">${svg(I.list)} Mes notes</button>
@@ -104,6 +119,7 @@
     bar.onclick = (e) => {
       const a = e.target.closest("[data-a]")?.dataset.a;
       if (a === "aim") startAim();
+      if (a === "tune") startAim(true);
       if (a === "page") openEdit(null);
       if (a === "draw") startDraw();
       if (a === "list") openList();
@@ -117,9 +133,10 @@
   function closeBar() { stopAim(); bar?.remove(); bar = null; }
 
   /* aiming */
-  function startAim() {
-    aiming = true; barHide(true); hl ??= el('<div class="an-hl"></div>'); hint ??= el('<div class="an-hint">Clique sur l\'élément à changer · Échap = annuler</div>');
-    hl.style.display = "block"; hint.style.display = "block";
+  function startAim(t = false) {
+    tuneAim = t; aiming = true; barHide(true); hl ??= el('<div class="an-hl"></div>'); hint ??= el('<div class="an-hint"></div>');
+    hint.textContent = t ? "Clique sur l'élément à modifier · Échap = annuler" : "Clique sur l'élément à changer · Échap = annuler";
+    hl.classList.toggle("an-tl", t); hl.style.display = "block"; hint.style.display = "block";
   }
   const barHide = (on) => { if (bar) bar.style.display = on ? "none" : ""; };
   function stopAim() { aiming = false; barHide(false); if (hl) hl.style.display = "none"; if (hint) hint.style.display = "none"; }
@@ -132,9 +149,9 @@
   ["pointerdown", "mousedown", "pointerup", "mouseup", "touchstart"].forEach((t) => document.addEventListener(t, swallow, true));
   document.addEventListener("click", (e) => {
     if (!aiming || e.target.closest("[data-annot]")) return;
-    e.preventDefault(); e.stopPropagation(); stopAim(); openEdit(pickable(e.target));
+    e.preventDefault(); e.stopPropagation(); const t = tuneAim; stopAim(); (t ? openTune : openEdit)(pickable(e.target));
   }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { stopAim(); drawLayer?.remove(); drawLayer = null; tempShape?.remove(); tempShape = null; if (hint) hint.style.display = "none"; edit?.remove(); edit = null; list?.remove(); list = null; } }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { stopAim(); drawLayer?.remove(); drawLayer = null; tempShape?.remove(); tempShape = null; if (hint) hint.style.display = "none"; edit?.remove(); edit = null; list?.remove(); list = null; tune?.cancel(); } }, true);
 
   /* entourer à la souris : un trait à main levée, puis la note */
   let drawLayer = null, tempShape = null;
@@ -185,6 +202,79 @@
       edit.remove(); edit = null; if (hl) hl.style.display = "none"; tempShape?.remove(); tempShape = null;
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) edit.querySelector('[data-e="save"]').click(); });
+  }
+
+  /* modifier en direct : texte, couleurs, tailles, espacements appliqués tout de suite sur l'écran */
+  const rgbHex = (c) => { const m = String(c).match(/\d+(\.\d+)?/g); if (!m) return "#000000"; return "#" + m.slice(0, 3).map((x) => (+x | 0).toString(16).padStart(2, "0")).join(""); };
+  const transparent = (c) => /rgba\(.*,\s*0\)$/.test(c) || c === "transparent";
+  function openTune(t) {
+    tune?.cancel();
+    const w = where(), cs = getComputedStyle(t), oldStyle = t.getAttribute("style"), simple = t.children.length === 0 && !/^(INPUT|SELECT|TEXTAREA|IMG)$/.test(t.tagName);
+    const oldText = simple ? t.textContent : null, px = (v) => Math.round(parseFloat(v) || 0);
+    const F = [   // [clé, libellé, propriété CSS, type, min, max, valeur de départ]
+      ["color", "Couleur texte", "color", "color", 0, 0, rgbHex(cs.color)],
+      ["bg", "Fond", "background-color", "color", 0, 0, transparent(cs.backgroundColor) ? "" : rgbHex(cs.backgroundColor)],
+      ["fs", "Taille texte", "font-size", "range", 8, 48, px(cs.fontSize)],
+      ["fw", "Graisse", "font-weight", "select", 0, 0, String(Math.round((+cs.fontWeight || 400) / 100) * 100)],
+      ["pv", "Marge int. ↕", "padding-block", "range", 0, 48, px(cs.paddingTop)],
+      ["ph", "Marge int. ↔", "padding-inline", "range", 0, 48, px(cs.paddingLeft)],
+      ["mt", "Espace dessus", "margin-top", "range", -24, 64, px(cs.marginTop)],
+      ["mb", "Espace dessous", "margin-bottom", "range", -24, 64, px(cs.marginBottom)],
+      ["rad", "Arrondi", "border-radius", "range", 0, 40, px(cs.borderTopLeftRadius)],
+      ["op", "Opacité", "opacity", "range", 10, 100, Math.round((+cs.opacity || 1) * 100)],
+    ];
+    const r0 = t.getBoundingClientRect(), top = r0.top > innerHeight * 0.5;
+    const field = ([k, lab, , type, mn, mx, v]) => type === "color"
+      ? `<label>${lab}<input type="color" data-k="${k}" value="${v || "#000000"}"><output data-o="${k}">${v ? "" : "aucun"}</output></label>`
+      : type === "select" ? `<label>${lab}<select data-k="${k}">${[300, 400, 500, 600, 700, 800, 900].map((x) => `<option${String(x) === v ? " selected" : ""}>${x}</option>`).join("")}</select><output></output></label>`
+      : `<label>${lab}<input type="range" data-k="${k}" min="${mn}" max="${mx}" value="${v}"><output data-o="${k}">${v}${k === "op" ? " %" : " px"}</output></label>`;
+    const p = el(`<div class="an-tune${top ? " an-top" : ""}"><div class="an-target"><b>${esc(w.label)}</b> · « ${esc(textOf(t))} »</div>
+      ${simple ? `<label>Texte<input type="text" data-k="text" value="${esc(oldText.trim())}" style="grid-column:span 2"></label>` : ""}
+      ${F.map(field).join("")}
+      <label>Masquer<input type="checkbox" data-k="hide" style="justify-self:start;width:20px;height:20px"><output></output></label>
+      <textarea placeholder="Une précision pour Claude ? (facultatif)"></textarea>
+      <div class="an-chg"></div>
+      <div class="an-row"><button data-t="reset">Annuler</button><button class="pri" data-t="send" style="background:#b78cff;color:#160a2e">${svg(I.check)} Envoyer à Claude</button></div></div>`);
+    if (hl) { hl.classList.add("an-tl"); hl.style.display = "block"; }
+    const place = () => { if (!hl) return; const r = t.getBoundingClientRect(); Object.assign(hl.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); };
+    const changes = () => {   // { prop: {from, to} } seulement pour ce qui a bougé
+      const out = {}, text = simple ? p.querySelector('[data-k="text"]').value : null;
+      for (const [k, , prop, type, , , v] of F) {
+        const inp = p.querySelector(`[data-k="${k}"]`); if (!inp.dataset.touched) continue;
+        const to = type === "range" ? inp.value + (k === "op" ? " %" : " px") : inp.value, from = type === "range" ? v + (k === "op" ? " %" : " px") : v || "aucun";
+        if (to !== from) out[prop] = { from, to };
+      }
+      if (p.querySelector('[data-k="hide"]').checked) out.display = { from: cs.display, to: "none (masquer)" };
+      return { styles: out, text: simple && text.trim() !== oldText.trim() ? { from: oldText.trim(), to: text.trim() } : null };
+    };
+    const apply = () => {
+      if (oldStyle === null) t.removeAttribute("style"); else t.setAttribute("style", oldStyle);
+      for (const [k, , prop, type] of F) {
+        const inp = p.querySelector(`[data-k="${k}"]`); if (!inp.dataset.touched) continue;
+        const v = type === "range" ? (k === "op" ? inp.value / 100 : inp.value + "px") : inp.value;
+        t.style.setProperty(prop, String(v), "important");
+        const o = p.querySelector(`[data-o="${k}"]`); if (o) o.textContent = type === "range" ? inp.value + (k === "op" ? " %" : " px") : "";
+      }
+      if (p.querySelector('[data-k="hide"]').checked) t.style.setProperty("display", "none", "important");
+      if (simple) t.textContent = p.querySelector('[data-k="text"]').value;
+      const c = changes(), n = Object.keys(c.styles).length + (c.text ? 1 : 0);
+      p.querySelector(".an-chg").textContent = n ? `${n} changement(s) appliqué(s) à l'écran` : "";
+      place();
+    };
+    p.addEventListener("input", (e) => { if (e.target.dataset.k) { e.target.dataset.touched = "1"; apply(); } });
+    p.addEventListener("change", (e) => { if (e.target.dataset.k) { e.target.dataset.touched = "1"; apply(); } });
+    const close = () => { p.remove(); tune = null; if (hl) { hl.style.display = "none"; hl.classList.remove("an-tl"); } };
+    const cancel = () => { if (oldStyle === null) t.removeAttribute("style"); else t.setAttribute("style", oldStyle); if (simple) t.textContent = oldText; close(); };
+    p.onclick = (e) => {
+      const a = e.target.closest("[data-t]")?.dataset.t; if (!a) return;
+      if (a === "reset") return cancel();
+      const c = changes(), com = p.querySelector("textarea").value.trim();
+      if (!Object.keys(c.styles).length && !c.text && !com) return cancel();
+      const r = t.getBoundingClientRect();
+      api({ view: w.key, viewLabel: w.label, selector: selectorOf(t), elText: textOf(t), edits: c, comment: com || "Modification en direct (voir les valeurs)", rect: [r.left, r.top, r.width, r.height].map(Math.round), vw: innerWidth, vh: innerHeight, ts: Date.now() });
+      close();   // le changement reste visible jusqu'au prochain rechargement (Claude l'aura reporté dans le code)
+    };
+    tune = { cancel }; place();
   }
 
   /* list of notes */
