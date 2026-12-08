@@ -120,7 +120,8 @@ def main():
     url = g.get("url") or (lambda base, k: base + k + g["query"])
     # "@don/<id>.webp": One Piece DON!! pictures kept in the repository (tools/import_op_don.py), not on the image site
     web, root = url, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
-    url = lambda base, k: os.path.join(root, "op-don", k[5:]) if k.startswith("@don/") else web(base, k)
+    # "@alt/<id>.webp": One Piece artworks the card list lacks, kept in the repository too (tools/import_op_alt.py)
+    url = lambda base, k: os.path.join(root, "op-don", k[5:]) if k.startswith("@don/") else os.path.join(root, "op-alt", k[5:]) if k.startswith("@alt/") else web(base, k)
     pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
     ac = g.get("alt")
     alt = {c[2]: data["img"] + c[ac] + g["query"] for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}

@@ -135,7 +135,7 @@ const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh" },
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=360&fm=webp&accountingTag=RB` },
   // DON!! (no code, artwork only): pictures kept on the site, app/op-don (tools/import_op_don.py)
-  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", img: (u) => u.replace(/^.*@don\//, "/op-don/") },
+  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },
   // Pokémon: big database (4 MB), loaded only when the game is used
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lazy: true, img: (u) => `${u}/low.jpg` },
   // NARUTO Mythos: recognised by its artwork only (no code reading yet), no Cardmarket prices yet
@@ -3752,13 +3752,19 @@ function buildCsv(list = listSource()) {
   }
   // cards Cardmarket cannot recognise (no product id): counted, so the export can warn about them
   const missing = [...rows.values()].filter((r) => !r.id && !isSealed(r.it)).reduce((n, r) => n + r.qty, 0);
-  // Riftbound and Magic exports use the "isFoil" column instead of "isFirstEd"
-  const rb = list.length && list.every((it) => FOIL_GAMES.includes(gameOf(it)));
-  const lines = [(rb ? HEAD.map((h) => h === "isFirstEd" ? "isFoil" : h) : HEAD).map(q).join(",")];
-  for (const { it, id, price, qty } of rows.values())
-    lines.push([id, qty, it.nameEN, it.set, it.prefix, it.cn, it.condition, it.lang, (rb ? it.foil : it.firstEd) ? "true" : "", "", price, it.comment, "", "", it.nameFR, "", isSealed(it) ? "" : it.rarity, "",
+  // Same columns as Cardmarket's own export of each game: Riftbound and Magic have "isFoil", One Piece has
+  // neither "isFoil" nor "isFirstEd" (no such box on Cardmarket), the others "isFirstEd"
+  const g0 = list.length ? gameOf(list[0]) : "ygo", one = list.every((it) => gameOf(it) === g0);
+  const flag = !one ? "isFirstEd" : FOIL_GAMES.includes(g0) ? "isFoil" : g0 === "op" ? "" : "isFirstEd";
+  const head = flag ? HEAD.map((h) => (h === "isFirstEd" ? flag : h)) : HEAD.filter((h) => h !== "isFirstEd");
+  const lines = [head.map(q).join(",")];
+  for (const { it, id, price, qty } of rows.values()) {
+    const cells = [id, qty, it.nameEN, it.set, it.prefix, it.cn, it.condition, it.lang, (flag === "isFoil" ? it.foil : it.firstEd) ? "true" : "", "", price, it.comment, "", "", it.nameFR, "", isSealed(it) ? "" : it.rarity, "",
       // Cardmarket expansion of the product (One Piece data): the listing tool opens it directly, whatever the set name
-      (id && dataFor(gameOf(it))?.exp?.[id]) || ""].map(q).join(","));
+      (id && dataFor(gameOf(it))?.exp?.[id]) || ""];
+    if (!flag) cells.splice(HEAD.indexOf("isFirstEd"), 1);
+    lines.push(cells.map(q).join(","));
+  }
   return { csv: lines.join("\r\n") + "\r\n", count: rows.size, missing };
 }
 $("exportBtn").addEventListener("click", async () => {

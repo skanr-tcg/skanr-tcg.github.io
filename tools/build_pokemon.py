@@ -23,6 +23,7 @@ A card printed with its set code ("PBL FR 071/084", 2023 onwards) is found by "P
 only show "21/149": several sets can share that, the app then compares the name it reads.
 """
 import argparse, collections, datetime, difflib, io, json, os, re, sys, tarfile, unicodedata, urllib.request
+from cm_exp import exp_map
 
 DB = "https://codeload.github.com/tcgdex/cards-database/tar.gz/refs/heads/master"
 PTCG = "https://codeload.github.com/PokemonTCG/pokemon-tcg-data/tar.gz/refs/heads/master"
@@ -85,6 +86,11 @@ def same_num(local, cm):
     return local == cm or (cm.isdigit() and re.fullmatch(r"[A-Z]+0*" + cm, local) is not None)
 
 
+# TCGdex set id -> Cardmarket expansion code, where neither the set abbreviations nor the card ids tell it
+PROMO_CODES = {"bwp": ["BW"], "dpp": ["DPPR"], "xyp": ["XYPR"], "np": ["NP"], "hgssp": ["HSPR", "HS-P"], "smp": ["SMPR", "SM-P"],
+               "swshp": ["SWSHPR", "SWSH-P"], "sma": ["HIF"], "sm115": ["HIF"]}
+
+
 def check_cardmarket_ids(recs, cat):
     """recs: [(entry, set id, set abbreviations, card number, English name (else French), has an English name)] ; entry[3] is the Cardmarket id (0 = none).
     cat: {expansion code: {number: [[id, name]]}} from the Cardmarket catalogue (international game only)."""
@@ -116,13 +122,25 @@ def check_cardmarket_ids(recs, cat):
     for e, sid, abbr, local, en, has_en in recs:
         n, num, c = norm_name(en), norm_num(local), byid.get(e[3])
         codes = code_of[sid] if sid in code_of else [a.upper() for a in abbr if a.upper() in cat]
+        if not codes:
+            # Cardmarket writes these expansions differently: Black Star promos ("BWP" / "PBW" -> "BW", "PXY" -> "XYPR"),
+            # trainer kit halves ("TK8A" -> "TK8"), Hidden Fates Shiny Vault (its numbers "SV1"... are in "HIF")
+            alt = list(PROMO_CODES.get(sid.lower(), ()))
+            for x in (a.upper() for a in abbr):
+                alt += [re.sub(r"^(TK\d+)[A-Z]$", r"\1", x)]
+                if x.endswith("P"): alt += [x[:-1], x[:-1] + "PR", x[:-1] + "-P"]
+                if x.startswith("P"): alt += [x[1:], x[1:] + "PR", x[1:] + "-P"]
+            codes = list(dict.fromkeys(c for c in alt if c in cat))
+        kit = {x.upper()[-1] for x in abbr if re.fullmatch(r"TK\d+[A-Z]", x.upper())}   # half of a trainer kit: Cardmarket marks it with a letter
         if c and (not codes or c[0] in codes) and (c[2] == n or (same_num(num, c[1]) and (similar(c[2], n) or not has_en or sid in by_number))):
             st["ok"] += 1; continue                                 # French-only name (McDonald's FR): expansion and number are enough
         here = [(i, nm) for code in codes for k in {num, re.sub(r"^[A-Z]+0*(?=\d)", "", num)} for i, nm in cat.get(code, {}).get(k, [])]
-        if not here:   # Cardmarket adds a letter: trainer kit halves "12Z", Unown "H28"
-            here = [(i, nm) for code in codes for k, lst in cat.get(code, {}).items()
+        if not here:   # Cardmarket adds a letter: trainer kit halves "12Z" / "P-12", Unown "H28"
+            near = [(k, i, nm) for code in codes for k, lst in cat.get(code, {}).items()
                     if (num.isdigit() and re.fullmatch(r"[A-Z]*" + num + r"[A-Z]*", k)) or (not num.isdigit() and k.startswith(num) and k[len(num):].isdigit())
                     for i, nm in lst]
+            mine = [x for x in near if kit and set(re.sub(r"\d", "", x[0])) & kit]   # the letter of this half of the kit
+            here = [(i, nm) for k, i, nm in (mine or near)]
         cands = sorted({i for i, nm in here if nm == n}) or sorted({i for i, nm in here if similar(nm, n)})
         if len(cands) == 1 or (cands and e[3] in cands):
             st["corrigé" if e[3] else "trouvé"] += 1
@@ -273,7 +291,8 @@ def main():
             if g:
                 prices[str(e[3])] = [g.get("trend") or g.get("trend-holo"), g.get("low") or g.get("low-holo"), g.get("avg7") or g.get("avg7-holo"), g.get("avg1") or g.get("avg1-holo")]
 
-    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "prints": prints, "prices": prices}
+    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "prints": prints, "prices": prices,
+           "exp": exp_map(6, prints, a.cache)}   # Cardmarket expansion of each product (export column idExpansion)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     linked = sum(1 for l in prints.values() for e in l if e[3])

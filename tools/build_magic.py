@@ -19,6 +19,7 @@ The key is the set code and the collector number printed at the bottom left ("01
 Usage: python tools/build_magic.py [--out app/data/magic.json] [--cache DIR]
 """
 import argparse, datetime, gzip, io, json, os, re, sys, urllib.request
+from cm_exp import exp_map
 
 BULK = "https://api.scryfall.com/bulk-data/default-cards"
 CM_PRICES = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
@@ -105,7 +106,8 @@ def main():
                 prices[str(e[3])] = [g.get("trend") or g.get("trend-foil"), g.get("low") or g.get("low-foil"),
                                      g.get("avg7") or g.get("avg7-foil"), g.get("avg1") or g.get("avg1-foil")]
 
-    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "setInfo": setinfo, "prints": prints, "prices": prices}
+    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "setInfo": setinfo, "prints": prints, "prices": prices,
+           "exp": exp_map(1, prints, a.cache)}   # Cardmarket expansion of each product (export column idExpansion)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     n = sum(len(l) for l in prints.values())

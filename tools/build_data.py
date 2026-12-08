@@ -17,6 +17,7 @@ candidate ids when Cardmarket lists several versions and none could be told apar
 (tools/rarity_overrides.json, if present, resolves those: {"idProduct": "rarity"}).
 """
 import argparse, collections, datetime, json, os, re, sys, urllib.request
+from cm_exp import exp_map
 
 YGO_EN = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
 YGO_FR = "https://db.ygoprodeck.com/api/v7/cardinfo.php?language=fr"
@@ -153,6 +154,11 @@ def main():
             same = [r for r in rows if r[2] == nn]
             hit = sorted((r for r in same if r[1] == nrar(e[2])), key=lambda r: r[3])
             got = hit[0][0] if len(hit) == 1 else (same[0][0] if len(same) == 1 and not hit else None)
+            if not same and not e[3]:
+                # name written differently by Cardmarket ("Ancient Fusion (Skill)", "Token" suffixes...): same code,
+                # number and rarity is enough when a single product has them, or when the code has a single product
+                by_rar = [r for r in rows if r[1] == nrar(e[2])]
+                got = by_rar[0][0] if len(by_rar) == 1 else (rows[0][0] if len(rows) == 1 else None)
             if len(hit) > 1:
                 # several product pages for the same code and rarity (original print and its 25th anniversary
                 # reprint, or alternate artworks): the app asks which one; [ids], then their version numbers
@@ -172,7 +178,8 @@ def main():
         if g["idProduct"] in used:
             prices[str(g["idProduct"])] = [g.get("trend"), g.get("low"), g.get("avg7"), g.get("avg1")]
 
-    out = {"v": datetime.date.today().isoformat(), "cards": cards, "sets": setnames, "prints": prints, "prices": prices}
+    out = {"v": datetime.date.today().isoformat(), "cards": cards, "sets": setnames, "prints": prints, "prices": prices,
+           "exp": exp_map(3, prints, prods=products)}   # Cardmarket expansion of each product (export column idExpansion)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     total = sum(len(l) for l in prints.values())

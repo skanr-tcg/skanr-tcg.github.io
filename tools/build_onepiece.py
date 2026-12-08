@@ -158,7 +158,9 @@ def main():
         return exp_label.get(x) or exp_name(x)
 
     cards, card_idx, setnames, set_idx, prints = [], {}, [], {}, {}
-    linked = unlinked = 0
+    linked = unlinked = relinked = repictured = 0
+    links_path, alt_dir = os.path.join(HERE, "op_art_links.json"), os.path.join(HERE, "..", "app", "op-alt")
+    art_links = json.load(open(links_path, encoding="utf-8")) if os.path.exists(links_path) else {}
     def add_set(name):
         if name not in set_idx:
             set_idx[name] = len(setnames); setnames.append(name)
@@ -225,6 +227,26 @@ def main():
                 if p["idProduct"] not in used:
                     t = exp_title(x)
                     put(None, p["idProduct"], t, f"{'Autre version' if es else 'Version'} · {t}", pic_for(x), x)
+        # the right picture of each version (tools/op_art_links.json, made by import_op_alt.py from Cardmarket's own
+        # picture of each product): the card list and Cardmarket do not order the versions alike, and Cardmarket sells
+        # artworks the card list does not have (kept in app/op-alt). The scan then offers only the versions of the
+        # artwork it recognised, and the export carries the product of that version.
+        if art_links:
+            pic = lambda e: cards[e[0]][2]
+            target = lambda e: art_links.get(str(e[3])) if isinstance(e[3], int) else None
+            for v in lst:   # two versions of the card list crossed over: they swap their products
+                t = target(v)
+                if t and t != pic(v) and "·" not in v[2]:
+                    w = next((w for w in lst if w is not v and "·" not in w[2] and pic(w) == t and target(w) == pic(v)), None)
+                    if w:
+                        v[3], w[3] = w[3], v[3]; relinked += 2
+            for v in lst:   # then every version shows the picture of its product
+                t = target(v)
+                if t and t != pic(v) and (not t.startswith("@alt/") or os.path.exists(os.path.join(alt_dir, t[5:]))):
+                    c = cards[v[0]]; ck = (c[0], t)
+                    if ck not in card_idx:
+                        card_idx[ck] = len(cards); cards.append([c[0], c[1], t])
+                    v[0] = card_idx[ck]; repictured += 1
         # the app tells versions apart by their label: number the ones that share a label
         seen_lab = collections.Counter(e[2] for e in lst)
         nth = collections.Counter()
@@ -291,7 +313,7 @@ def main():
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     total = sum(len(l) for l in prints.values())
     print(f"onepiece: codes {len(prints)} | prints {total} | cards {len(cards)} | DON!! {don_n} | linked {linked} | without product {unlinked} | "
-          f"prices {len(prices)} | asian expansions skipped {len(asian)} | {os.path.getsize(a.out)//1024} KB")
+          f"prices {len(prices)} | asian expansions skipped {len(asian)} | pictures fixed {repictured} (products swapped {relinked}) | {os.path.getsize(a.out)//1024} KB")
 
 
 if __name__ == "__main__":

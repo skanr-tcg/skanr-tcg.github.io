@@ -69,12 +69,17 @@ export function buildCardmarketCsv(list, rule = DEFAULT_RULE) {
     const k = [id || it.card_key, it.rarity, it.lang, it.first_ed, it.foil, it.condition, price, it.comment].join("|");
     const g = groups.get(k); if (g) g.qty += it.qty; else groups.set(k, { it, id, price, qty: it.qty });
   }
-  const rb = list.length && list.every((it) => it.game === "rb");
-  const lines = [(rb ? HEAD.map((h) => (h === "isFirstEd" ? "isFoil" : h)) : HEAD).map(q).join(",")];
+  // mêmes colonnes que l'export Cardmarket de chaque jeu : « isFoil » (Riftbound, Magic), aucune (One Piece), sinon « isFirstEd »
+  const g0 = list[0]?.game || "ygo", one = list.every((it) => it.game === g0);
+  const flag = !one ? "isFirstEd" : ["rb", "mg"].includes(g0) ? "isFoil" : g0 === "op" ? "" : "isFirstEd";
+  const head = flag ? HEAD.map((h) => (h === "isFirstEd" ? flag : h)) : HEAD.filter((h) => h !== "isFirstEd");
+  const lines = [head.map(q).join(",")];
   for (const { it, id, price, qty } of groups.values()) {
     const [prefix, cn] = splitKey(it.card_key);
-    lines.push([id, qty, it.extra?.nameEN || it.name, it.set_name, prefix, cn, it.condition || "NM", it.lang, (rb ? it.foil : it.first_ed) ? "true" : "", it.signed ? "true" : "",
-      price != null ? price.toFixed(2) : "", it.comment, "", "", it.extra?.nameFR || "", "", it.extra?.sealed ? "" : it.rarity, "", (id && dataFor(it.game)?.exp?.[id]) || ""].map(q).join(","));
+    const cells = [id, qty, it.extra?.nameEN || it.name, it.set_name, prefix, cn, it.condition || "NM", it.lang, (flag === "isFoil" ? it.foil : it.first_ed) ? "true" : "", it.signed ? "true" : "",
+      price != null ? price.toFixed(2) : "", it.comment, "", "", it.extra?.nameFR || "", "", it.extra?.sealed ? "" : it.rarity, "", (id && dataFor(it.game)?.exp?.[id]) || ""];
+    if (!flag) cells.splice(HEAD.indexOf("isFirstEd"), 1);
+    lines.push(cells.map(q).join(","));
   }
   return { csv: "﻿" + lines.join("\r\n") + "\r\n", lines: groups.size, missing, noPrice };
 }
@@ -109,8 +114,8 @@ export function readCardmarketCsv(text, game = "ygo") {
       line: n + 2, known: !!c, ambiguous: !c && cands.length > 1, cands,
       row: { game, card_key: key, code: setCode ? `${setCode}-${REGION_OF[lang] || "EN"}${cn}` : "", cm_id: cmId || null,
         name: lang === "French" ? nameFR : nameEN, set_name: c?.set || r.set || setCode, rarity: r.rarity || c?.rarity || "",
-        lang, condition: CONDS.includes(r.condition) ? r.condition : null, first_ed: game !== "rb" && String(r.isFirstEd).toLowerCase() === "true",
-        foil: game === "rb" && String(r.isFoil || r.isFirstEd).toLowerCase() === "true", signed: String(r.isSigned).toLowerCase() === "true",
+        lang, condition: CONDS.includes(r.condition) ? r.condition : null, first_ed: !["rb", "mg", "op"].includes(game) && String(r.isFirstEd).toLowerCase() === "true",
+        foil: (game === "rb" || game === "mg") && String(r.isFoil ?? (game === "rb" ? r.isFirstEd : "")).toLowerCase() === "true", signed: String(r.isSigned).toLowerCase() === "true",
         qty, price: parseFloat(String(r.price || "").replace(",", ".")) || null, comment: r.comment || "",
         extra: { card: c ? c.card : null, nameEN, nameFR } },
     });

@@ -16,6 +16,7 @@ Output: app/data/riftbound.json, same shape as cards.json plus a few Riftbound f
   }
 """
 import argparse, collections, datetime, html, json, os, re, sys, urllib.request
+from cm_exp import exp_map
 
 GALLERY = "https://riftbound.leagueoflegends.com/{}/card-gallery/"
 CM_PRODUCTS = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_22.json"
@@ -124,6 +125,16 @@ def main():
             hits = [k for k in exp if k.endswith(nn) and k != nn]
             if len(hits) == 1:
                 ps = exp[hits[0]]
+        if not ps:
+            # signature spells are named after their champion ("Bullet Time, Miss Fortune" -> "Bullet Time"), starter
+            # cards after their deck ("Dark Child, Starter" -> "Annie, Dark Child"), tokens after their region ("Recruit (DE)")
+            raw = full_name(cs[0])
+            for alt in (re.sub(r"\s*\([^)]*\)\s*$", "", raw), raw.split(",")[0]):
+                an = norm(alt)
+                if an and an != nn:
+                    ps = exp.get(an, []) or next((exp[k] for k in [k for k in exp if k.endswith(an)] if len([k for k in exp if k.endswith(an)]) == 1), [])
+                if ps:
+                    break
         if ps:
             cm_name = ps[0]["name"]
         for i, c in enumerate(cs):
@@ -174,7 +185,8 @@ def main():
             counts[setc][total] += 1
     totals = {k: v.most_common(1)[0][0] for k, v in counts.items()}
 
-    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "totals": totals, "prints": prints, "prices": prices}
+    out = {"v": datetime.date.today().isoformat(), "img": IMG, "cards": cards, "sets": setnames, "totals": totals, "prints": prints, "prices": prices,
+           "exp": exp_map(22, prints, prods=products)}   # Cardmarket expansion of each product (export column idExpansion)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     total = sum(len(l) for l in prints.values())
