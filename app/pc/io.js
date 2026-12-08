@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — page Import / Export.
    Export : CSV Cardmarket (Lister en masse, BetterCardMarket) avec règle de prix et vérifications.
    Import : CSV Cardmarket / SkanR / PowerTools, aperçu, fusion ou ajout, historique annulable. */
-import { GAMES, loadGame, dataFor, onCardmarket, LANG_SHORT } from "../core/games.js";
+import { GAMES, loadGame, dataFor, onCardmarket, LANG_SHORT, langView } from "../core/games.js";
 import { openCsvCards } from "./csvcards.js";
 import { planSync, applySync, lastSync, undoSync } from "./stocksync.js";
 import { showIssue } from "./collection.js";
@@ -115,7 +115,7 @@ function importPreview() {
 function syncPreview() {
   const p = imp.plan || (imp.plan = planSync(imp)), qd = p.changed.filter((c) => c.qty !== c.have), pd = p.changed.filter((c) => c.priceChanged && c.qty === c.have);
   const li = (t, l, f) => l.length ? `<details class="sdet"><summary><b>${l.length}</b> ${t}</summary>${l.slice(0, 40).map(f).join("")}${l.length > 40 ? `<div class="faint">… et ${l.length - 40} autres</div>` : ""}</details>` : "";
-  const nm = (x) => `${esc(x.name)} <span class="faint">${esc(x.code || x.card_key)} · ${esc(x.condition || "?")} · ${esc(LANG_SHORT[x.lang] || x.lang || "")}${x.comment ? " · " + esc(x.comment) : ""}</span>`;
+  const nm = (x) => `${esc(x.name)} <span class="faint">${esc(x.code || x.card_key)} · ${esc(x.condition || "?")} · ${esc(LANG_SHORT[langView(x)] || x.lang || "")}${x.comment ? " · " + esc(x.comment) : ""}</span>`;
   return `<div class="sync"><div class="tally"><div class="g"><b>${p.same}</b><span>identiques</span></div><div class="w"><b>${p.changed.length}</b><span>à mettre à jour</span></div><div class="g"><b>${p.added.length}</b><span>nouvelles dans ta collection</span></div><div class="x"><b>${p.missing.length}</b><span>en vente chez toi, absentes du fichier</span></div></div>
     ${li("quantités changées", qd, (c) => `<div class="sl">${nm(c.items[0])} <b>${c.have} → ${c.qty}</b></div>`)}
     ${li("prix changés", pd, (c) => `<div class="sl">${nm(c.items[0])} <b>${eur(c.items[0].price)} → ${eur(c.price)}</b></div>`)}

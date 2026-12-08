@@ -184,6 +184,8 @@
         <div class="debug-head"><span class="muted small">Diagnostic : ce que lit le scanner</span><button class="debug-rec" id="debugRec" type="button">● Enregistrer</button></div>
         <canvas id="debugCanvas"></canvas>
         <pre id="debugText"></pre>
+      <button class="rail-btn lang-btn" id="langBtn" type="button" hidden></button>
+      <button class="rail-btn lang-btn" id="usBtn" type="button" aria-pressed="false" title="Ajouter « American » au commentaire des cartes scannées" hidden></button>
         <div id="debugEd" hidden>
           <canvas id="debugEdCanvas"></canvas>
           <pre id="debugEdText"></pre>
@@ -361,6 +363,7 @@
             <option value="lang:English">Anglais</option>
             <option value="lang:German">Allemand</option>
             <option value="lang:Italian">Italien</option>
+            <option value="lang:American">Américain (US)</option>
             <option value="lang:Spanish">Espagnol</option>
             <option value="lang:Portuguese">Portugais</option>
           </optgroup>

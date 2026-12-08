@@ -2,7 +2,7 @@
    comme le menu du même nom de l'extension BetterCardMarket (grille paginée 24/48/96, filtres extension / état /
    langue / statut / prix / commentaire, tris, lien vers la fiche Cardmarket déjà filtrée). Consultation seule. */
 import { $, esc, eur, condBadge, rarIcon, imgTag, nameIn } from "./store.js";
-import { LANG_SHORT } from "../core/games.js";
+import { LANG_SHORT, langView } from "../core/games.js";
 import { cmLink } from "./collection.js";
 
 const nat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
@@ -22,7 +22,7 @@ export function openCsvCards({ title, sub = "", rows }) {
       <label class="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="cvQ" placeholder="Nom de carte, code…"></label>
       <select class="tsel" id="cvSet">${opt("Toutes les extensions", uniq((r) => r.it.set_name))}</select>
       <select class="tsel" id="cvCond">${opt("Tous les états", uniq((r) => r.it.condition || "—"))}</select>
-      <select class="tsel" id="cvLang">${opt("Toutes les langues", uniq((r) => r.it.lang), (v) => LANG_SHORT[v] || v)}</select>
+      <select class="tsel" id="cvLang">${opt("Toutes les langues", uniq((r) => langView(r.it)), (v) => LANG_SHORT[v] || v)}</select>
       ${V.rows.some((r) => r.tags?.length) ? `<select class="tsel" id="cvTag">${opt("Tous les statuts", [...new Set(V.rows.flatMap((r) => r.tags || []))].sort(nat.compare))}<option value="__ok">Sans remarque</option></select>` : ""}
       <select class="tsel" id="cvPrice"><option value="">Tous les prix</option><option value="sans">Sans prix</option><option value="avec">Avec prix</option></select>
       <label class="find comf"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="cvCom" list="cvComL" placeholder="Commentaire…"></label><datalist id="cvComL">${uniq((r) => r.it.comment).map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
@@ -44,7 +44,7 @@ function filtered() {
   const q = low($("cvQ").value), set = $("cvSet").value, cond = $("cvCond").value, lang = $("cvLang").value, tag = $("cvTag")?.value || "", pr = $("cvPrice").value, com = low($("cvCom").value);
   let v = V.rows.filter(({ it, tags = [] }) =>
     (!q || low(it.name).includes(q) || low(it.extra?.nameEN).includes(q) || low(it.extra?.nameFR).includes(q) || low(it.code || it.card_key).includes(q)) &&
-    (!set || it.set_name === set) && (!cond || (it.condition || "—") === cond) && (!lang || it.lang === lang) &&
+    (!set || it.set_name === set) && (!cond || (it.condition || "—") === cond) && (!lang || langView(it) === lang) &&
     (!tag || (tag === "__ok" ? !tags.length : tags.includes(tag))) && (!pr || (pr === "sans" ? !(it.price > 0) : it.price > 0)) && (!com || low(it.comment).includes(com)));
   const cmp = { name: (a, b) => nat.compare(a.it.name, b.it.name),
     com: (a, b) => (!a.it.comment) - (!b.it.comment) || nat.compare(a.it.comment || "", b.it.comment || "") || nat.compare(a.it.name, b.it.name),
@@ -57,7 +57,7 @@ const SHORT = { "Sans identifiant Cardmarket": "Sans ID", "Sans état (exportée
 const tile = ({ it, tags = [] }) => `<div class="cv-t">
   <a class="cv-im" href="${esc(cmLink(it))}" target="_blank" rel="noopener noreferrer" title="Ouvrir la fiche Cardmarket avec les filtres du CSV">${imgTag(it, "", true)}
     ${it.code || it.card_key ? `<span class="b b1">${esc(it.code || it.card_key)}</span>` : ""}<span class="b b2">${it.qty}x</span>
-    <span class="b b3">${condBadge(it.condition)}<i>${esc(LANG_SHORT[it.lang] || it.lang || "")}</i></span>
+    <span class="b b3">${condBadge(it.condition)}<i>${esc(LANG_SHORT[langView(it)] || langView(it) || "")}</i></span>
     <span class="b b4${it.price > 0 ? "" : " np"}">${it.price > 0 ? eur(it.price) : "sans prix"}</span>${tags.filter((t) => t !== "Sans prix").length ? `<span class="b5s">${tags.filter((t) => t !== "Sans prix").map((t) => `<span class="b5" title="${esc(t)}">${esc(SHORT[t] || t)}</span>`).join("")}</span>` : ""}</a>
   <div class="cv-ft"><b title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b>
     <small>${esc(it.set_name || "")} ${rarIcon(it.rarity, it.game)}${it.first_ed ? " · 1re éd." : ""}${it.foil ? " · foil" : ""}${it.signed ? " · signée" : ""}</small>

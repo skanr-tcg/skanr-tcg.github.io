@@ -17,7 +17,7 @@ candidate ids when Cardmarket lists several versions and none could be told apar
 (tools/rarity_overrides.json, if present, resolves those: {"idProduct": "rarity"}).
 """
 import argparse, collections, datetime, json, os, re, sys, urllib.request
-from cm_exp import exp_map
+from cm_exp import exp_map, asian_expansions
 
 YGO_EN = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
 YGO_FR = "https://db.ygoprodeck.com/api/v7/cardinfo.php?language=fr"
@@ -167,6 +167,27 @@ def main():
                 if isinstance(e[3], list): ambiguous -= 1; linked += 1
                 elif not e[3]: linked += 1
                 e[3] = got; e[4] = max(e[4], 1); by_catalogue += 1
+
+    # ---- products of the Asian game (OCG expansions) left out: a TCG card cannot be listed there ----
+    try:
+        asian = asian_expansions(3, a.cache)
+    except Exception as ex:   # list unavailable: nothing left out tonight
+        print(f"OCG expansions unknown ({ex})"); asian = set()
+    exp_of = {p["idProduct"]: p["idExpansion"] for p in products}
+    dropped = 0
+    for lst in prints.values():
+        for e in lst:
+            if isinstance(e[3], list):
+                keep = [i for i in e[3] if exp_of.get(i) not in asian]
+                if len(keep) < len(e[3]):
+                    dropped += 1
+                    if len(e) > 5 and isinstance(e[5], list):   # version numbers follow their ids
+                        e[5] = [v for i, v in zip(e[3], e[5]) if exp_of.get(i) not in asian]
+                    e[3] = keep if len(keep) > 1 else (keep[0] if keep else 0); e[4] = len(keep)
+                    if len(e) > 5 and not isinstance(e[3], list): del e[5:]
+            elif e[3] and exp_of.get(e[3]) in asian:
+                e[3] = 0; e[4] = 0; dropped += 1
+    print(f"OCG products left out: {dropped}")
 
     # ---- prices for the products we use ----
     used = set()

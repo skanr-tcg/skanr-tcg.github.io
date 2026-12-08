@@ -75,6 +75,10 @@ def main():
         if not path:
             continue
         rows.append(c | {"_img": path, "_q": q})
+    # foreign-only printings (Japanese Chronicles, Chinese Global Series...) with the artwork of an English one: left out,
+    # else the scan could pick them for an English card (and Cardmarket only takes their language there)
+    english_art = {c.get("illustration_id") for c in rows if c.get("lang", "en") == "en"}
+    rows = [c for c in rows if c.get("lang", "en") == "en" or not c.get("illustration_id") or c["illustration_id"] not in english_art]
     # oldest sets first: a card's artwork entry takes the picture of its best scan (the newest one on a tie)
     rows.sort(key=lambda c: (c.get("released_at") or "", c["set"], c["collector_number"]))
 

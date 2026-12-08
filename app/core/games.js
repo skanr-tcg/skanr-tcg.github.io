@@ -5,7 +5,7 @@
 export const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh", file: "cards.json", lang: "French" },
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u, hd) => `${u}?w=${hd ? 744 : 360}&fm=webp&accountingTag=RB` },   // 744 px = taille d'origine
-  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "French", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },   // DON!! : app/op-don
+  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "English", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },   // DON!! : app/op-don
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u, offCardmarket: true },   // pas (encore) vendu sur Cardmarket
   mg: { name: "Magic", cm: "Magic", file: "magic.json", lang: "French", img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },
@@ -84,4 +84,9 @@ export function cardImageAlt(g, card, lang = "") {
 }
 
 /** Langue Cardmarket ↔ code court affiché. */
-export const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT", Japanese: "JA", Korean: "KO" };
+/** Langue AFFICHÉE d'une carte : « American » (US) pour une carte anglaise dont le commentaire / emplacement contient
+    « American ». Purement visuel (tri, filtres, drapeaux) : la langue enregistrée, les CSV et les envois restent « English ». */
+// commentaire / emplacement qui marque une carte américaine (majuscules indifférentes)
+export const US_WORDS = /\bamerican\b|^\s*(?:us|us print|ami)\s*$/i;   // « American » n’importe où ; « US », « US Print », « Ami » seuls dans le commentaire (sinon « trust us », « un ami »…)
+export const langView = (it) => it?.lang === "English" && US_WORDS.test(it.comment || "") ? "American" : it?.lang;
+export const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT", Japanese: "JA", Korean: "KO", American: "US" };

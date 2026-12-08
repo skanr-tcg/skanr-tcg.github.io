@@ -2,7 +2,7 @@
    Un partage est une copie figée des cartes (nom, code, rareté, quantité, état, langue, image, prix si choisi) :
    rien d'autre du compte. La page publique partage.html le lit par son identifiant (long et aléatoire). */
 import { $, esc, eur, toast, sb, S, cote, cardOf, img, imgHd, ask } from "./store.js";
-import { GAMES, LANG_SHORT, cardImageAlt } from "../core/games.js";
+import { GAMES, LANG_SHORT, langView, cardImageAlt } from "../core/games.js";
 
 const SITE = "https://skanr-tcg.github.io/";
 const KIND = { vue: "Sélection", classeur: "Classeur", set: "Extension à compléter", deck: "Deck" };
@@ -15,7 +15,7 @@ const token = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8
 /** une carte de la collection → ligne du partage (grande image, miniature en secours) */
 export function rowOf(it, prices) {
   const c = cardOf(it);
-  return { n: it.name || it.card_key, c: it.code || it.card_key, r: it.rarity || "", q: it.qty, e: it.condition || "", l: LANG_SHORT[it.lang] || it.lang || "",
+  return { n: it.name || it.card_key, c: it.code || it.card_key, r: it.rarity || "", q: it.qty, e: it.condition || "", l: LANG_SHORT[langView(it)] || it.lang || "",
     f: it.first_ed ? 1 : 0, g: it.game, i: abs(imgHd(it)), a: abs(img(it)) || (c != null ? abs(cardImageAlt(it.game, c)) : ""), ...(prices ? { p: it.price ?? cote(it) ?? null } : {}) };
 }
 

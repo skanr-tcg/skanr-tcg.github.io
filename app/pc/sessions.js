@@ -3,7 +3,7 @@
    Les corrections se font dans l'appli, ou dans la collection une fois la session rangée. */
 import { $, esc, eur, toast, S, sb, condBadge, rarIcon, imgTag, cote, GAMES } from "./store.js";
 import { fromSession, storeSessions } from "./collection.js";
-import { LANG_SHORT, loadGame, dataFor, onCardmarket } from "../core/games.js";
+import { LANG_SHORT, langView, loadGame, dataFor, onCardmarket } from "../core/games.js";
 import { buildCardmarketCsv, DEFAULT_RULE } from "../core/csv.js";
 
 const LIVE_MS = 3 * 60 * 1000;          // modifiée depuis moins de 3 min : le téléphone scanne sans doute encore
@@ -54,7 +54,7 @@ function detail(keep) {
         <td><span class="codeR">${esc(r.code || r.card_key)}</span>${d ? `<span class="conf q" title="${esc(cands.map((c) => c.rarity + (c.set ? " · " + c.set : "")).join(" / "))}">${r._raw.edGuess ? "édition à vérifier" : cands.length + " versions possibles"}</span>` : ""}</td>
         <td><div class="cname"><b title="${esc(r.name)}">${esc(r.name || r.card_key)}</b><small><span class="setc" title="${esc(r.set_name)}">${esc(r.set_name)}</span>${r.first_ed ? '<span class="ed">1re</span>' : ""}</small></div></td>
         <td>${r.comment ? `<span class="mono" style="color:var(--o)">${esc(r.comment)}</span>` : '<span class="faint">—</span>'}</td>
-        <td>${condBadge(r.condition)} <span class="faint">${esc(LANG_SHORT[r.lang] || r.lang || "")}</span></td>
+        <td>${condBadge(r.condition)} <span class="faint">${esc(LANG_SHORT[langView(r)] || langView(r) || "")}</span></td>
         <td class="r"><b>${r.qty}</b></td><td class="r">${eur(cote(r))}</td><td class="r">${r.price != null ? eur(r.price) : '<span class="faint">—</span>'}</td></tr>`; }).join("")}
     </tbody></table>${rows.length ? "" : '<div class="empty"><b>Aucune carte</b></div>'}</div>`;
   all.forEach((r) => seen.add(r.id));

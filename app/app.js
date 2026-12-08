@@ -11,14 +11,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const REGION = { FR: "French", F: "French", EN: "English", E: "English", DE: "German", G: "German", D: "German", IT: "Italian", I: "Italian", SP: "Spanish", S: "Spanish", ES: "Spanish", PT: "Portuguese", P: "Portuguese" };
 const LANGS = ["French", "English", "German", "Italian", "Spanish", "Portuguese"];
-const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT" };
+const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT", American: "US" };
+/** Langue AFFICHÉE d'une carte (tri, filtres, drapeaux) : « American » (US) pour une carte anglaise dont le commentaire
+    ou l'emplacement contient « American ». Purement visuel : la langue enregistrée, les CSV et les envois vers
+    Cardmarket / eBay restent « English ». */
+// commentaire / emplacement qui marque une carte américaine (majuscules indifférentes)
+const US_WORDS = /\bamerican\b|^\s*(?:us|us print|ami)\s*$/i;   // « American » n’importe où ; « US », « US Print », « Ami » seuls dans le commentaire (sinon « trust us », « un ami »…)
+const langView = (it) => it?.lang === "English" && US_WORDS.test(it.comment || "") ? "American" : it?.lang;
 /* drapeaux dessinés (comme le site : les drapeaux emoji ne s'affichent pas partout) */
 const flagBands = (c, v) => c.map((col, i) => v ? `<rect x="${i}" width="1" height="2" fill="${col}"/>` : `<rect y="${i * 2 / 3}" width="3" height=".67" fill="${col}"/>`).join("");
 const FLAGS = { French: ["Français", flagBands(["#0055a4", "#fff", "#ef4135"], true)],
   English: ["Anglais", '<rect width="3" height="2" fill="#012169"/><path d="M0 0l3 2M3 0L0 2" stroke="#fff" stroke-width=".45"/><path d="M0 0l3 2M3 0L0 2" stroke="#c8102e" stroke-width=".18"/><path d="M1.5 0v2M0 1h3" stroke="#fff" stroke-width=".7"/><path d="M1.5 0v2M0 1h3" stroke="#c8102e" stroke-width=".4"/>'],
   German: ["Allemand", flagBands(["#000", "#dd0000", "#ffce00"])], Italian: ["Italien", flagBands(["#008c45", "#fff", "#cd212a"], true)],
   Spanish: ["Espagnol", '<rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/>'],
-  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'] };
+  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'],
+  American: ["Américain", '<rect width="3" height="2" fill="#b22234"/><rect y="0.154" width="3" height="0.154" fill="#fff"/><rect y="0.462" width="3" height="0.154" fill="#fff"/><rect y="0.769" width="3" height="0.154" fill="#fff"/><rect y="1.077" width="3" height="0.154" fill="#fff"/><rect y="1.385" width="3" height="0.154" fill="#fff"/><rect y="1.692" width="3" height="0.154" fill="#fff"/><rect width="1.2" height="1.077" fill="#3c3b6e"/>'] };
 const flagSvg = (l) => FLAGS[l] ? `<svg class="flag" viewBox="0 0 3 2" preserveAspectRatio="none" role="img" aria-label="${FLAGS[l][0]}">${FLAGS[l][1]}</svg>` : `<span class="tag">${LANG_SHORT[l] || ""}</span>`;
 const COND = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
 const eur = (n) => n == null ? "" : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -135,7 +142,7 @@ const GAMES = {
   ygo: { name: "Yu-Gi-Oh", cm: "YuGiOh" },
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u) => `${u}?w=360&fm=webp&accountingTag=RB` },
   // DON!! (no code, artwork only): pictures kept on the site, app/op-don (tools/import_op_don.py)
-  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },
+  op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "English", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },
   // Pokémon: big database (4 MB), loaded only when the game is used
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lazy: true, img: (u) => `${u}/low.jpg` },
   // NARUTO Mythos: recognised by its artwork only (no code reading yet), no Cardmarket prices yet
@@ -318,13 +325,13 @@ function applyCandidate(it, c) {
 function versionRow(it) {
   if (!it.rarity || isSealed(it)) return null;
   const row = (dataFor(gameOf(it))?.prints?.[it.key] || []).find((r) => r[0] === it.card && r[2] === it.rarity);
-  return row && Array.isArray(row[3]) && row[3].length > 1 && Array.isArray(row[5]) ? row : null;
+  return row && Array.isArray(row[3]) && row[3].length > 1 ? row : null;   // without version numbers too: never a silent pick
 }
 /** Two pages far apart in Cardmarket ids: an old print and a much later reprint; otherwise "Version n". */
 function versionLabels(row) {
   const ids = row[3], lo = Math.min(...ids), hi = Math.max(...ids);
   if (ids.length === 2 && hi - lo > 150000) return ids.map((i) => (i === lo ? "Originale" : "Réédition"));
-  return row[5].map((v, i) => (v ? `Version ${v}` : `Version ${i + 1}`));
+  return ids.map((_, i) => (Array.isArray(row[5]) && row[5][i] ? `Version ${row[5][i]}` : `Version ${i + 1}`));
 }
 /** Version still to choose (the export then uses the default edition setting). */
 const versionTodo = (it) => !(typeof it.cm === "number" && it.cm) && !!versionRow(it);
@@ -337,6 +344,12 @@ function versionChips(it) {
   }).join("")}</div>`;
 }
 let scanFoil = false; // Riftbound scan button "Foil": off by default, on = scanned cards count as Foil
+// Language of the scanned cards, chosen on the scan page (games whose code does not print it): kept per game
+const LANG_BTN_GAMES = ["pk", "op", "rb", "mg"];
+const scanLangOf = (g) => settings.scanLang?.[g] || GAMES[g]?.lang || settings.lang;
+// Yu-Gi-Oh "American" button: adds the word to the comment (location) of the scanned cards, for this session
+let scanUS = false;
+const withUS = (c) => [String(c || "").trim(), "American"].filter(Boolean).join(" ");
 /** Build an item from a matched code {key, code, region}. */
 function makeItem(m, extra = {}) {
   const g = GAMES[m.game] ? m.game : "ygo";
@@ -353,7 +366,9 @@ function makeItem(m, extra = {}) {
   const it = {
     id: uid(), createdAt: Date.now(), key: m.key, code: m.code, prefix: m.key.split("-")[0], cn: m.key.split("-")[1],
     // Riftbound cards are printed in English unless the code line says otherwise
-    lang: REGION[m.region] || GAMES[g].lang || settings.lang, firstEd: false, condition: settings.cond, comment: settings.comment,
+    // language chosen with the FR / EN button of the scan page (games whose code does not print it)
+    lang: LANG_BTN_GAMES.includes(g) ? (scanLangOf(g) === "English" ? "English" : "French") : REGION[m.region] || GAMES[g].lang || settings.lang, firstEd: false, condition: settings.cond,
+    comment: g === "ygo" && scanUS ? withUS(settings.comment) : settings.comment,
     qty: 1, price: "", cands, ...(g !== "ygo" ? { game: g } : {}), ...(FOIL_GAMES.includes(g) && scanFoil ? { foil: true } : {}), ...extra,
   };
   applyCandidate(it, pick || cands[0]);
@@ -3043,7 +3058,7 @@ function visibleItems(list) {
     if (filter.startsWith("game:")) return gameOf(it) === filter.slice(5);
     if (filter === "notstock") return !stockOf(it);
     if (filter.startsWith("rarity:")) { const [, g, ...r] = filter.split(":"); return gameOf(it) === g && !!it.rarity && !it.sealed && rarKey(it.rarity) === r.join(":"); }
-    if (filter.startsWith("lang:")) return it.lang === filter.slice(5);
+    if (filter.startsWith("lang:")) return langView(it) === filter.slice(5);
     return true;
   });
   const by = {
@@ -3135,7 +3150,7 @@ function renderList() {
         </span>
         <span class="row-side">
           ${priceHtml(it)}
-          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}${listMode === "sale" ? `${flagSvg(it.lang)}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}${saleTag(it)}` : `<span class="tag">${LANG_SHORT[it.lang] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}`}</span>
+          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}${listMode === "sale" ? `${flagSvg(langView(it))}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}${saleTag(it)}` : `<span class="tag">${LANG_SHORT[langView(it)] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}`}</span>
         </span>
       </button>
       ${open && !coll ? editPanel(it) : ""}
@@ -5187,6 +5202,7 @@ $("photoClearBtn").addEventListener("click", async (e) => {
   for (const s of sessions) {
     let touched = false;
     for (const it of s.items || []) if (it.photos?.some((id) => gone.has(id))) { it.photos = it.photos.filter((id) => !gone.has(id)); touched = true; }
+  renderLangBtns();
     if (touched) saveSession(s);
   }
   photoSel.clear(); photoSelecting = false; renderPhotos(); renderLast();
@@ -5194,6 +5210,30 @@ $("photoClearBtn").addEventListener("click", async (e) => {
 });
 let photoDelArmed = 0;
 $("photoActions").addEventListener("click", async (e) => {
+const US_FLAG = `<svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><path fill="#b22234" d="M0 0h19v10H0z"/><path stroke="#fff" stroke-width=".77" d="M0 1.15h19M0 2.7h19M0 4.23h19M0 5.77h19M0 7.3h19M0 8.85h19"/><path fill="#3c3b6e" d="M0 0h7.6v5.38H0z"/></svg>`;
+function renderLangBtns() {
+  const lb = $("langBtn"), us = $("usBtn");
+  lb.hidden = !LANG_BTN_GAMES.includes(game);
+  if (!lb.hidden) {
+    const l = scanLangOf(game) === "English" ? "English" : "French";
+    lb.innerHTML = `<span class="fin-btn on">${flagSvg(l)}</span>${l === "English" ? "EN" : "FR"}`;
+    lb.setAttribute("aria-label", `Langue des cartes scannées : ${l === "English" ? "anglais" : "français"} (changer)`);
+    lb.title = "Langue des cartes scannées";
+  }
+  us.hidden = game !== "ygo";
+  us.innerHTML = `<span class="fin-btn ${scanUS ? "on" : ""}">${US_FLAG}</span>US`;
+  us.classList.toggle("on", scanUS); us.setAttribute("aria-pressed", scanUS);
+}
+$("langBtn").addEventListener("click", () => {
+  const l = scanLangOf(game) === "English" ? "French" : "English";
+  settings.scanLang = { ...(settings.scanLang || {}), [game]: l }; store.set("cs-settings", settings);
+  renderLangBtns();
+  toast(`Cartes ${GAME_NAME[game] || ""} scannées en ${l === "English" ? "anglais" : "français"}`);
+});
+$("usBtn").addEventListener("click", () => {
+  scanUS = !scanUS; renderLangBtns();
+  toast(scanUS ? `American activé : commentaire « ${withUS(settings.comment)} »` : "American désactivé");
+});
   const b = e.target.closest("[data-pa]"); if (!b) return;
   if (b.dataset.pa === "all") { if (photoSel.size === photoCache.length) photoSel.clear(); else photoCache.forEach((p) => photoSel.add(p.id)); renderPhotos(); return; }
   const list = photoCache.filter((p) => photoSel.has(p.id)); if (!list.length) return;

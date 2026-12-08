@@ -4,7 +4,7 @@
    eBay (ebaysell.js) : « Synchroniser eBay » publie, met à jour ou retire les annonces selon la collection ;
    les ventes eBay sont notées seules à l'ouverture de la page. Vinted : plus tard. */
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, imgTag, imgHd, cote, patch, insertRows, changed, GAMES, ask, nameIn } from "./store.js";
-import { LANG_SHORT } from "../core/games.js";
+import { LANG_SHORT, langView } from "../core/games.js";
 import { fetchReleve, releveError, analyse, applySales, autoApply, askExtension, PAID_URL, horsCollection, fetchAdresses, adresses, askEtiquette, lines as relLines, fetchSuivis, suivis, suivisErreurs, syncSuivis, donnerSuivis, veilleEtat } from "./releve.js";
 import { parseComment, isBinder, binderStats } from "./binders.js";
 import { ebayStatus, sellerReady } from "./ebay.js";
@@ -108,7 +108,7 @@ function saleTab() {
     ${shown.map((it) => { const dbl = d.some((l) => l.includes(it));
       return `<tr data-id="${esc(it.id)}"><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
         <td><div class="cname"><b>${esc(nameIn(it))}${dbl ? '<span class="dup">aussi ailleurs</span>' : ""}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}</small></div></td>
-        <td>${condBadge(it.condition)} <span class="faint">${esc(LANG_SHORT[it.lang] || it.lang || "")}</span></td>
+        <td>${condBadge(it.condition)} <span class="faint">${esc(LANG_SHORT[langView(it)] || langView(it) || "")}</span></td>
         <td><select class="tsel" data-move>${["cm", "ebay", "vinted", "avendre"].map((k) => `<option value="${k}"${it.status === k ? " selected" : ""}>${PF[k]}</option>`).join("")}<option value="collection">Retirer de la vente</option></select>${ebCell(it)}</td>
         <td class="r">${it.qty}</td><td class="r">${eur(cote(it))}</td><td class="r">${it.price != null ? eur(it.price) : '<span class="faint">—</span>'}</td>
         ${pf === "ebay" ? `<td class="r"><input class="in2 ebprice" data-ebprice inputmode="decimal" size="6" value="${it.extra?.ebay_price != null ? String(it.extra.ebay_price).replace(".", ",") : ""}" placeholder="${(() => { const b = basePrice(it); return b == null ? "—" : b.toFixed(2).replace(".", ","); })()}"${ebOf(it)?.listing && ebOf(it).price != null ? ` title="En ligne à ${eur(ebOf(it).price)}"` : ""}></td>` : ""}
@@ -203,7 +203,8 @@ const FLAGS = { French: ["Français", bands(["#0055a4", "#fff", "#ef4135"], true
   English: ["Anglais", '<rect width="3" height="2" fill="#012169"/><path d="M0 0l3 2M3 0L0 2" stroke="#fff" stroke-width=".45"/><path d="M0 0l3 2M3 0L0 2" stroke="#c8102e" stroke-width=".18"/><path d="M1.5 0v2M0 1h3" stroke="#fff" stroke-width=".7"/><path d="M1.5 0v2M0 1h3" stroke="#c8102e" stroke-width=".4"/>'],
   German: ["Allemand", bands(["#000", "#dd0000", "#ffce00"])], Italian: ["Italien", bands(["#008c45", "#fff", "#cd212a"], true)],
   Spanish: ["Espagnol", '<rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/>'],
-  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'] };
+  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'],
+  American: ["Américain", '<rect width="3" height="2" fill="#b22234"/><rect y="0.154" width="3" height="0.154" fill="#fff"/><rect y="0.462" width="3" height="0.154" fill="#fff"/><rect y="0.769" width="3" height="0.154" fill="#fff"/><rect y="1.077" width="3" height="0.154" fill="#fff"/><rect y="1.385" width="3" height="0.154" fill="#fff"/><rect y="1.692" width="3" height="0.154" fill="#fff"/><rect width="1.2" height="1.077" fill="#3c3b6e"/>'] };
 const flag = (l) => FLAGS[l] ? `<svg class="flag" viewBox="0 0 3 2" preserveAspectRatio="none" role="img" aria-label="${FLAGS[l][0]}"><title>${FLAGS[l][0]}</title>${FLAGS[l][1]}</svg>` : `<em>${esc(LANG_SHORT[l] || l || "")}</em>`;
 function picking(a, orders, st) {
   const all = orders.flat(), keys = new Set(all.map((l) => l.key)), pk = picked();
@@ -222,7 +223,7 @@ function picking(a, orders, st) {
       ${(() => { const c = it || { game: l.game || "ygo", cm_id: l.pid, card_key: "", name: l.name, extra: { nameEN: l.nameOther } }; return `<span class="mini" data-hd="${esc(imgHd(c))}">${imgTag(c, "")}`; })()}<b class="qty${l.qty > 1 ? " many" : ""}" title="Quantité : ${l.qty}">×${l.qty}</b></span>
       <span class="loc">${esc(l.comment || "—")}</span>
       <span class="ext" title="${esc(l.set)}"><b>${esc(code || l.set)}</b>${l.cn ? ` #${esc(l.cn)}` : ""}</span>
-      <span class="tags">${l.rarity ? rarIcon(l.rarity, l.game) : ""}${l.cond ? condBadge(l.cond) : ""}${flag(l.lang)}${l.first ? '<em title="1re édition">1re</em>' : ""}</span>
+      <span class="tags">${l.rarity ? rarIcon(l.rarity, l.game) : ""}${l.cond ? condBadge(l.cond) : ""}${flag(langView(l))}${l.first ? '<em title="1re édition">1re</em>' : ""}</span>
       <span class="card"><b>${esc(l.name)}${l.version ? ` <small class="faint">${esc(l.version)}</small>` : ""}${note}</b>${(() => { const en = it?.extra?.nameEN || (l.nameOther !== l.name ? l.nameOther : ""); return en && en !== l.name ? `<i>${esc(en)}</i>` : ""; })()}</span>
       <span class="r">${eur(l.price)}</span></label>`;
   };

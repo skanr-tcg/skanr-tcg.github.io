@@ -1,6 +1,6 @@
 /* SkanR sur ordinateur — page Collection : tableau, filtres, sélection et actions groupées, fiche carte,
    rangement des sessions de scan de l'appli (copiées, jamais modifiées). */
-import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, cardImageAlt, LANG_SHORT } from "../core/games.js";
+import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, cardImageAlt, LANG_SHORT, langView } from "../core/games.js";
 import { CONDS, LANGS, cmIdOf } from "../core/csv.js";
 import * as CI from "../core/collection.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
@@ -54,7 +54,7 @@ export function visible() {
     && (!q || `${it.name} ${it.extra?.nameEN || ""} ${it.extra?.nameFR || ""} ${it.code} ${it.card_key} ${it.set_name} ${it.comment}`.toLowerCase().includes(q))
     && (!cq || it.comment.toLowerCase().includes(cq))
     && (!F.sets.size || F.sets.has(it.set_name)) && (!F.rar.size || F.rar.has(it.rarity)) && (!F.cond.size || F.cond.has(it.condition || "—"))
-    && (!F.lang.size || F.lang.has(it.lang)) && (!F.loc.size || F.loc.has(it.location_id || "—"))
+    && (!F.lang.size || F.lang.has(langView(it))) && (!F.loc.size || F.loc.has(it.location_id || "—"))
     && (isNaN(mn) || (cote(it) ?? -1) >= mn) && (isNaN(mx) || (cote(it) ?? Infinity) <= mx));
   const by = { add: (a, b) => b.created_at.localeCompare(a.created_at), trend: (a, b) => (cote(b) ?? -1) - (cote(a) ?? -1), name: (a, b) => nat.compare(a.name, b.name),
     set: (a, b) => nat.compare(a.set_name, b.set_name) || nat.compare(a.card_key, b.card_key), com: (a, b) => (!a.comment) - (!b.comment) || nat.compare(a.comment, b.comment) || nat.compare(a.card_key, b.card_key) };
@@ -66,7 +66,7 @@ function filtersHtml() {
   return `<div class="fg"><h5>Extension ${F.sets.size ? '<a data-clear="sets">Effacer</a>' : ""}</h5><div class="sets">${count((i) => i.set_name).map(([s, n]) => `<label class="chk"><input type="checkbox" data-f="sets" data-v="${esc(s)}"${F.sets.has(s) ? " checked" : ""}><span class="t">${esc(s || "—")}</span><span class="k">${n}</span></label>`).join("")}</div></div>
     <div class="fg"><h5>Rareté</h5><div class="chips">${chips("rar", count((i) => i.rarity).filter(([r]) => r), (v) => rarIcon(v, F.game || S.items.find((i) => i.rarity === v)?.game))}</div></div>
     <div class="fg"><h5>État</h5><div class="chips">${chips("cond", count((i) => i.condition || "—"), (v) => v === "—" ? "Aucun" : condBadge(v))}</div></div>
-    <div class="fg"><h5>Langue</h5><div class="chips">${chips("lang", count((i) => i.lang), (v) => LANG_SHORT[v] || esc(v))}</div></div>
+    <div class="fg"><h5>Langue</h5><div class="chips">${chips("lang", count((i) => langView(i)), (v) => LANG_SHORT[v] || esc(v))}</div></div>
     <div class="fg"><h5>Cote (€)</h5><div class="range"><input id="fmin" placeholder="Min" value="${esc(F.min)}"><input id="fmax" placeholder="Max" value="${esc(F.max)}"></div></div>
     ${S.locations.length ? `<div class="fg"><h5>Emplacement</h5>${count((i) => i.location_id || "—").map(([l, n]) => `<label class="chk"><input type="checkbox" data-f="loc" data-v="${esc(l)}"${F.loc.has(l) ? " checked" : ""}><span class="t">${esc(l === "—" ? "Sans emplacement" : locName(l))}</span><span class="k">${n}</span></label>`).join("")}</div>` : ""}`;
 }
@@ -110,7 +110,7 @@ function renderList() {
       return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
       <td><div class="cname"><b data-open title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
       <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || "Non rangée")}</span>${it.comment ? `<small class="comm">Comm. « ${esc(it.comment)} »</small>` : ""}</div></td>
-      <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[it.lang] || esc(it.lang)}</span></td>
+      <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[langView(it)] || esc(langView(it))}</span></td>
       <td class="r"><span class="qty"><button data-q="-1">−</button><span>${it.qty}</span><button data-q="1">+</button></span></td>
       <td class="r">${c != null ? `<span class="trend">${eur(c)}</span>` : '<span class="faint">—</span>'}</td>
       <td class="r"><input class="pin" data-price value="${it.price != null ? Number(it.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 }) : ""}" placeholder="—"></td>
@@ -130,7 +130,7 @@ function gridHtml(rows) {
   return `<div class="grid">${vis.map((it) => { const c = cote(it), p = it.price != null ? Number(it.price) : c;
     return `<div class="tile${sel.has(it.id) ? " sel" : ""}" data-id="${esc(it.id)}"><div class="im" data-open>${imgTag(it, "", true)}
       <label class="ck" onclick="event.stopPropagation()"><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></label>${it.qty > 1 ? `<span class="qb">×${it.qty}</span>` : ""}
-      <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[it.lang] || esc(it.lang)}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
+      <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[langView(it)] || esc(langView(it))}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
       <div class="in"><b title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}${camIco(it)}</small>
       <div class="pr"><strong title="${it.price != null ? "Mon prix" : "Cote"}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
     <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes<div class="pager">${pageButtons(pages)}</div></div>`;
