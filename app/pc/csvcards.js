@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — « Cartes du CSV » : la grille des cartes d'un fichier importé ou exporté,
    comme le menu du même nom de l'extension BetterCardMarket (grille paginée 24/48/96, filtres extension / état /
    langue / statut / prix / commentaire, tris, lien vers la fiche Cardmarket déjà filtrée). Consultation seule. */
-import { $, esc, eur, condBadge, rarIcon, imgTag, nameIn } from "./store.js";
+import { $, esc, eur, condBadge, rarIcon, foilIcon, imgTag, nameIn } from "./store.js";
 import { LANG_SHORT, langView } from "../core/games.js";
 import { cmLink } from "./collection.js";
 
@@ -60,7 +60,7 @@ const tile = ({ it, tags = [] }) => `<div class="cv-t">
     <span class="b b3">${condBadge(it.condition)}<i>${esc(LANG_SHORT[langView(it)] || langView(it) || "")}</i></span>
     <span class="b b4${it.price > 0 ? "" : " np"}">${it.price > 0 ? eur(it.price) : "sans prix"}</span>${tags.filter((t) => t !== "Sans prix").length ? `<span class="b5s">${tags.filter((t) => t !== "Sans prix").map((t) => `<span class="b5" title="${esc(t)}">${esc(SHORT[t] || t)}</span>`).join("")}</span>` : ""}</a>
   <div class="cv-ft"><b title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b>
-    <small>${esc(it.set_name || "")} ${rarIcon(it.rarity, it.game)}${it.first_ed ? " · 1re éd." : ""}${it.foil ? " · foil" : ""}${it.signed ? " · signée" : ""}</small>
+    <small>${esc(it.set_name || "")} ${rarIcon(it.rarity, it.game)}${it.first_ed ? " · 1re éd." : ""}${foilIcon(it)}${it.signed ? " · signée" : ""}</small>
     ${it.comment ? `<span class="cv-com" title="${esc(it.comment)}">${esc(it.comment)}</span>` : ""}
     ${tags.length > 1 ? `<small class="cv-tags">${tags.map(esc).join(" · ")}</small>` : ""}</div></div>`;
 function draw() {

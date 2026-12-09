@@ -6,7 +6,7 @@ import * as CI from "../core/collection.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
 import { openShare, rowOf } from "./partage.js";
-import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb, ask, nameIn } from "./store.js";
+import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, foilIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb, ask, nameIn } from "./store.js";
 
 const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
 const sel = new Set(); let drawerId = null;
@@ -107,7 +107,7 @@ function renderList() {
   const vis = rows.slice((F.page - 1) * PER, F.page * PER), allOn = vis.length && vis.every((i) => sel.has(i.id));
   $("list").innerHTML = `<div class="tablewrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selAll"${allOn ? " checked" : ""} title="Tout cocher sur cette page"></th><th></th><th>Carte</th><th>Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th>Statut</th></tr></thead><tbody>
     ${vis.map((it) => { const c = cote(it);
-      return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
+      return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${foilIcon(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
       <td><div class="cname"><b data-open title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
       <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || "Non rangée")}</span>${it.comment ? `<small class="comm">Comm. « ${esc(it.comment)} »</small>` : ""}</div></td>
       <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[langView(it)] || esc(langView(it))}</span></td>
@@ -130,7 +130,7 @@ function gridHtml(rows) {
   return `<div class="grid">${vis.map((it) => { const c = cote(it), p = it.price != null ? Number(it.price) : c;
     return `<div class="tile${sel.has(it.id) ? " sel" : ""}" data-id="${esc(it.id)}"><div class="im" data-open>${imgTag(it, "", true)}
       <label class="ck" onclick="event.stopPropagation()"><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></label>${it.qty > 1 ? `<span class="qb">×${it.qty}</span>` : ""}
-      <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[langView(it)] || esc(langView(it))}</span>${it.first_ed ? "<span>1re</span>" : ""}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
+      <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[langView(it)] || esc(langView(it))}</span>${it.first_ed ? "<span>1re</span>" : ""}${foilIcon(it)}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
       <div class="in"><b title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}${camIco(it)}</small>
       <div class="pr"><strong title="${it.price != null ? "Mon prix" : "Cote"}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
     <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes<div class="pager">${pageButtons(pages)}</div></div>`;
@@ -207,7 +207,7 @@ function versionPick(slot) {
     m.addEventListener("click", (e) => { const b = e.target.closest("[data-vid]"); if (b) { m.hidden = true; drawer(b.dataset.vid); } });
     document.addEventListener("pointerdown", (e) => { if (!m.hidden && !m.contains(e.target) && !e.target.closest(".slot.multi")) m.hidden = true; });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") m.hidden = true; }); }
-  m.innerHTML = `<small>Quelle version ?</small>` + its.map((it) => `<button data-vid="${esc(it.id)}"><b>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)} <i>${esc(it.comment || "Sans commentaire")}</i></b><span>${condBadge(it.condition)} ${esc(LANG_SHORT[it.lang] || it.lang || "")} · ×${it.qty}${it.first_ed ? " · 1re" : ""} · ${ST[it.status]}</span></button>`).join("");
+  m.innerHTML = `<small>Quelle version ?</small>` + its.map((it) => `<button data-vid="${esc(it.id)}"><b>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)} <i>${esc(it.comment || "Sans commentaire")}</i></b><span>${condBadge(it.condition)} ${esc(LANG_SHORT[it.lang] || it.lang || "")} · ×${it.qty}${it.first_ed ? " · 1re" : ""} · ${ST[it.status]}</span></button>`).join("");
   m.hidden = false; const r = slot.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z")) || 1;
   m.style.left = Math.min(r.right / z + 6, innerWidth / z - 270) + "px"; m.style.top = Math.max(8, Math.min(r.top / z, innerHeight / z - m.offsetHeight - 8)) + "px";
 }
@@ -282,6 +282,7 @@ async function bulk(act, v) {
   if (act === "status") { patchMany(cs, { status: v }); toast(`${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} : ${ST[v]}`); }
   if (act === "cond") { patchMany(cs, { condition: v === "-" ? null : v }); toast(`État appliqué à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
   if (act === "lang") { patchMany(cs, { lang: v }); toast(`Langue appliquée à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
+  if (act === "foil") { patchMany(cs, { foil: v === "1" }); toast(`${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} : ${v === "1" ? "foil" : "pas foil"}`); }
   if (act === "loc") { patchMany(cs, { location_id: v === "-" ? null : v }); toast(`Emplacement appliqué à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
   if (act === "comment") { const c = await ask("Commentaire Cardmarket pour les lignes sélectionnées (vide = effacer) :", { input: cs[0].comment || "", ok: "Enregistrer" }); if (c === null) return; patchMany(cs, { comment: c.trim() }); toast("Commentaire appliqué"); }
   if (act === "delete") {
@@ -309,7 +310,7 @@ function drawer(id) {
   const name = nameIn(it), other = nameIn(it, it.lang !== "French");
   $("dBody").innerHTML = `<div class="top2">${imgTag(it, "dimg", true)}
       <div><h2>${esc(name || it.card_key)}</h2>${other && other !== name ? `<div class="en">${esc(other)}</div>` : ""}
-        <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity, it.game)}</span>` : ""}${it.first_ed ? '<span class="pill">1re édition</span>' : ""}</div>
+        <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity, it.game)}</span>` : ""}${it.first_ed ? '<span class="pill">1re édition</span>' : ""}${it.foil ? `<span class="pill pill-r">${foilIcon(it)}</span>` : ""}</div>
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
       </div></div>
@@ -327,6 +328,7 @@ function drawer(id) {
       <div class="fld"><label>Emplacement</label><select data-k="location_id"><option value="">Aucun</option>${S.locations.map((l) => `<option value="${esc(l.id)}"${it.location_id === l.id ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></div>
       <div class="fld"><label>Commentaire Cardmarket</label><input data-k="comment" class="mono" value="${esc(it.comment)}"></div>
       <label class="chk2"><input type="checkbox" data-k="first_ed"${it.first_ed ? " checked" : ""}> 1re édition</label>
+      <label class="chk2"><input type="checkbox" data-k="foil"${it.foil ? " checked" : ""}> Foil ${foilIcon({ foil: 1 })}</label>
       <label class="chk2"><input type="checkbox" data-k="signed"${it.signed ? " checked" : ""}> Signée</label>
     </div></div>
     <div class="sec"><h4>Ailleurs</h4><div class="links2">
@@ -414,7 +416,8 @@ export function mountCollection() {
     if (k === "qty") v = Math.max(0, parseInt(v, 10) || 0);
     if (k === "condition" || k === "location_id") v = v || null;
     if (k === "comment") v = String(v).trim();
-    const list = visible(); patch(it, { [k]: v }); render(); nextFix(list, it.id);
+    const list = visible(); patch(it, { [k]: v }); render();
+    if (F.issue) nextFix(list, it.id); else if (k === "foil") drawer(it.id);   // remet à jour le badge foil en haut de la fiche
   });
   $("dBody").addEventListener("click", async (e) => {
     const it = S.items.find((x) => x.id === drawerId); if (!it) return;

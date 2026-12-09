@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — Accueil : valeur de la collection (et son évolution, notée à chaque visite),
    par jeu, ce qu'il reste à faire, cotes du jour de tes cartes (moyenne d'hier contre moyenne 7 jours),
    statuts de vente et activité récente. Tout vient des données déjà chargées (store.js). */
-import { $, esc, eur, S, ST, imgTag, rarIcon, cote, GAMES, toast, nameIn, sb } from "./store.js";
+import { $, esc, eur, S, ST, imgTag, rarIcon, foilIcon, cote, GAMES, toast, nameIn, sb } from "./store.js";
 import { priceRow, onCardmarket } from "../core/games.js";
 import { cmIdOf } from "../core/csv.js";
 import { doneSessions, showIssue, openSessions, ISSUES } from "./collection.js";
@@ -38,7 +38,7 @@ function movers(items) {
   const l = [...by.values()].filter((m) => Math.abs(m.pct) >= 5);
   return { up: l.filter((m) => m.pct > 0).sort((a, b) => b.pct - a.pct).slice(0, 7), dn: l.filter((m) => m.pct < 0).sort((a, b) => a.pct - b.pct).slice(0, 7) };
 }
-const mvRow = (m) => `<div class="mv" data-open-id="${esc(m.it.id)}">${imgTag(m.it, "")}<div class="nm"><b title="${esc(m.it.name)}">${esc(m.it.name)}</b><small>${esc(m.it.code || m.it.card_key)} ${rarIcon(m.it.rarity, m.it.game)}</small></div>
+const mvRow = (m) => `<div class="mv" data-open-id="${esc(m.it.id)}">${imgTag(m.it, "")}<div class="nm"><b title="${esc(m.it.name)}">${esc(m.it.name)}</b><small>${esc(m.it.code || m.it.card_key)} ${rarIcon(m.it.rarity, m.it.game)}${foilIcon(m.it)}</small></div>
   <div class="ch"><b>${eur(m.avg1)}</b><span class="${m.pct > 0 ? "up" : "dn"}">${m.pct > 0 ? "▲ +" : "▼ "}${Math.round(m.pct)} %</span></div></div>`;
 
 /* ---- actions rapides : ce qu'on fait le plus souvent, en un clic depuis l'Accueil ---- */
@@ -101,7 +101,7 @@ const W = {
       `<div id="mvList">${(c.mv[moveTab].map(mvRow).join("")) || '<p class="faint" style="font-size:12.5px">Aucun écart de plus de 5 % entre hier et la moyenne sur 7 jours.</p>'}</div>
       <p class="faint" style="font-size:11.5px;margin:8px 0 0">Prix moyen d'hier comparé à la moyenne sur 7 jours, cartes à plus de 1 €.</p>`) },
   top: { t: "Mes cartes les plus chères", d: "Les 7 cartes de ta collection à la plus forte cote.", sizes: ["s", "m"],
-    r: (c) => box("Mes cartes les plus chères", c.top.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${it.qty > 1 ? " · ×" + it.qty : ""}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("")) },
+    r: (c) => box("Mes cartes les plus chères", c.top.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)}${it.qty > 1 ? " · ×" + it.qty : ""}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("")) },
   status: { t: "Statuts", d: "Nombre de cartes par statut (collection, à vendre, en vente, vendues).", sizes: ["m", "l", "f", "s"],
     r: (c) => box(`Statuts <a href="#collection">Voir la collection ›</a>`, `<div class="stt-grid">${c.st.map(([k, n]) => `<button class="stc" data-st="${k}"><b>${n.toLocaleString("fr-FR")}</b><span class="stt st-${k}">${ST[k]}</span></button>`).join("")}</div>`) },
   activity: { t: "Activité récente", d: "Dernières sessions de scan et derniers imports.", sizes: ["m", "s", "l"],
@@ -115,7 +115,7 @@ const W = {
   forsale: { t: "En vente", d: "Cartes à vendre et en vente sur chaque plateforme, avec leur valeur.", sizes: ["s", "m"],
     r: (c) => box(`En vente <a href="#collection?tab=sale">Voir ›</a>`, `<div class="kvl">${c.forsale.map(([k, n, v]) => `<div><span class="stt st-${k}">${ST[k]}</span><b>${eur(v)}</b><small>${n.toLocaleString("fr-FR")}</small></div>`).join("")}</div>`) },
   recent: { t: "Dernières cartes ajoutées", d: "Les 7 dernières cartes entrées dans ta collection.", sizes: ["s", "m"],
-    r: (c) => box("Dernières cartes ajoutées", c.recent.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)} · ${new Date(it.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("") || '<p class="faint">Rien pour l\'instant.</p>') },
+    r: (c) => box("Dernières cartes ajoutées", c.recent.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)} · ${new Date(it.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("") || '<p class="faint">Rien pour l\'instant.</p>') },
 };
 const DEFAULT = { order: ["quick", "value", "games", "todo", "movers", "top", "status", "activity"], size: {} };
 const PF_NAME = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", autre: "Autre" };

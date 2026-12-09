@@ -1,7 +1,7 @@
 /* SkanR sur ordinateur — Sessions de scan : les sessions de l'appli (table scan_sessions, en lecture seule),
    suivies en direct pendant que le téléphone scanne, rangées dans la collection ou exportées en CSV Cardmarket.
    Les corrections se font dans l'appli, ou dans la collection une fois la session rangée. */
-import { $, esc, eur, toast, S, sb, condBadge, rarIcon, imgTag, cote, GAMES } from "./store.js";
+import { $, esc, eur, toast, S, sb, condBadge, rarIcon, foilIcon, imgTag, cote, GAMES } from "./store.js";
 import { fromSession, storeSessions } from "./collection.js";
 import { LANG_SHORT, langView, loadGame, dataFor, onCardmarket } from "../core/games.js";
 import { buildCardmarketCsv, DEFAULT_RULE } from "../core/csv.js";
@@ -50,7 +50,7 @@ function detail(keep) {
       <span class="spacer"></span><span class="faint" style="font-size:12px">Ce que l'appli a lu et la carte retenue · les plus récentes en haut</span></div>
     <div class="tablewrap"><table><thead><tr><th></th><th>Code lu</th><th>Carte</th><th title="Commentaire Cardmarket">Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th></tr></thead><tbody>
     ${rows.map((r) => { const d = doubt(r), isNew = !seen.has(r.id), cands = Array.isArray(r._raw.cands) ? r._raw.cands : [];
-      return `<tr class="${isNew && keep ? "new" : ""}${d ? " doubt" : ""}"><td><span class="thw">${imgTag(r)}${r.rarity ? `<span class="rarb">${rarIcon(r.rarity, r.game)}</span>` : ""}</span></td>
+      return `<tr class="${isNew && keep ? "new" : ""}${d ? " doubt" : ""}"><td><span class="thw">${imgTag(r)}${foilIcon(r)}${r.rarity ? `<span class="rarb">${rarIcon(r.rarity, r.game)}</span>` : ""}</span></td>
         <td><span class="codeR">${esc(r.code || r.card_key)}</span>${d ? `<span class="conf q" title="${esc(cands.map((c) => c.rarity + (c.set ? " · " + c.set : "")).join(" / "))}">${r._raw.edGuess ? "édition à vérifier" : cands.length + " versions possibles"}</span>` : ""}</td>
         <td><div class="cname"><b title="${esc(r.name)}">${esc(r.name || r.card_key)}</b><small><span class="setc" title="${esc(r.set_name)}">${esc(r.set_name)}</span>${r.first_ed ? '<span class="ed">1re</span>' : ""}</small></div></td>
         <td>${r.comment ? `<span class="mono" style="color:var(--o)">${esc(r.comment)}</span>` : '<span class="faint">—</span>'}</td>

@@ -38,6 +38,12 @@ export const condBadge = (k) => k ? `<span class="cmc cmc-${k}" title="${COND_N[
 /* badges de rareté : code partagé avec l'appli téléphone (core/rarity.js) */
 export { rarIcon } from "../core/rarity.js";
 
+/* badge foil : une grande et une petite étoile qui scintillent (dégradé holo défini une fois dans la page) */
+if (typeof document !== "undefined" && !document.getElementById("foilG")) document.documentElement.insertAdjacentHTML("beforeend",
+  '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="foilG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff0ff"/><stop offset=".45" stop-color="#b9a2ff"/><stop offset="1" stop-color="#ff9ad5"/></linearGradient></defs></svg>');
+const SPARK = "M12 0C12.9 7.4 16.6 11.1 24 12C16.6 12.9 12.9 16.6 12 24C11.1 16.6 7.4 12.9 0 12C7.4 11.1 11.1 7.4 12 0Z";
+export const foilIcon = (it) => it?.foil ? `<span class="foilb" title="Foil"><svg class="foil-ico" viewBox="0 0 24 24"><g transform="translate(0.5 5) scale(.78)"><path class="s1" fill="url(#foilG)" d="${SPARK}"/></g><g transform="translate(14 0.5) scale(.4)"><path class="s2" fill="#fff" d="${SPARK}"/></g></svg></span>` : "";
+
 /* ---------- état partagé ---------- */
 export const S = { user: null, items: [], locations: [], sessions: [] };
 const subs = new Set();
