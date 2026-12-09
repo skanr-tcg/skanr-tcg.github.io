@@ -4,7 +4,7 @@
 import { $, esc, eur, toast, S, sb, condBadge, rarIcon, foilIcon, imgTag, cote, GAMES } from "./store.js";
 import { fromSession, storeSessions } from "./collection.js";
 import { LANG_SHORT, langView, loadGame, dataFor, onCardmarket } from "../core/games.js";
-import { buildCardmarketCsv, DEFAULT_RULE } from "../core/csv.js";
+import { buildCardmarketCsv, savedRule } from "../core/csv.js";
 
 const LIVE_MS = 3 * 60 * 1000;          // modifiée depuis moins de 3 min : le téléphone scanne sans doute encore
 let SES = [], cur = null, flt = "all", fq = "", timer = null, seen = new Set(), loaded = 0;
@@ -85,7 +85,7 @@ export async function renderSessions() {
 
 function csv(g) {
   const s = SES.find((x) => x.id === cur); if (!s) return;
-  const rule = Object.assign(structuredClone(DEFAULT_RULE), JSON.parse(localStorage.getItem("pc-rule") || "{}"));
+  const rule = savedRule(localStorage.getItem("pc-rule"));
   const list = rowsOf(s).filter((r) => r.game === g), { csv, lines, missing } = buildCardmarketCsv(list, rule);
   const name = `cardmarket-${(s.name || "session").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}.csv`;
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: name });

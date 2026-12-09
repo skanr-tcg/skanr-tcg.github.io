@@ -5,13 +5,13 @@ import { GAMES, loadGame, dataFor, onCardmarket, LANG_SHORT, langView } from "..
 import { openCsvCards } from "./csvcards.js";
 import { planSync, applySync, lastSync, undoSync } from "./stocksync.js";
 import { showIssue } from "./collection.js";
-import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, DEFAULT_RULE } from "../core/csv.js";
+import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, savedRule } from "../core/csv.js";
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, foilIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll, ask, nameIn } from "./store.js";
 import { visible, selection } from "./collection.js";
 
 let sub = "export", scope = "", imp = null, intent = "";   // intent : "stock" (mettre à jour le stock Cardmarket) ou "" (importer dans la collection)
-const RULE = Object.assign(structuredClone(DEFAULT_RULE), JSON.parse(localStorage.getItem("pc-rule") || "{}"));
-const saveRule = () => localStorage.setItem("pc-rule", JSON.stringify(RULE));
+const RULE = savedRule(localStorage.getItem("pc-rule"));
+const saveRule = () => { const { _t, ...r } = RULE; localStorage.setItem("pc-rule", JSON.stringify(r)); };
 
 /* ================= export ================= */
 function scopes() {
@@ -37,7 +37,7 @@ function renderExport() {
   const fix = (k) => ` <button class="lnk" data-issue="${k}" data-game="${game}">Voir et corriger ›</button>`;
   const checks = [
     [missing ? "w" : "ok", missing ? `${missing} ${(missing) > 1 ? "cartes" : "carte"} sans identifiant Cardmarket : version à choisir dans la fiche (sinon refusées par Cardmarket).${fix("noid")}` : "Toutes les cartes ont leur identifiant Cardmarket"],
-    [noPrice ? "w" : "ok", noPrice ? `${noPrice} ${(noPrice) > 1 ? "cartes" : "carte"} sans prix ni cote : à compléter.${fix("noprice")}` : "Toutes les cartes ont un prix"],
+    [noPrice ? "w" : "ok", RULE.src === "none" ? "Prix laissés vides (sauf « mon prix ») : l'Auto-Pricing pourra les fixer" : noPrice ? `${noPrice} ${(noPrice) > 1 ? "cartes" : "carte"} sans prix ni cote : à compléter.${fix("noprice")}` : "Toutes les cartes ont un prix"],
     [nocond ? "w" : "ok", nocond ? `${nocond} ${(nocond) > 1 ? "cartes" : "carte"} sans état : exportées en NM.${fix("nocond")}` : "Tous les états sont renseignés"],
     [sold ? "w" : "ok", sold ? `${sold} ${(sold) > 1 ? "cartes" : "carte"} déjà en vente sur eBay / Vinted` : "Aucune carte déjà en vente ailleurs"],
   ];
@@ -48,12 +48,12 @@ function renderExport() {
       <div class="box"><h3>Règle de prix <small>pour les cartes sans « mon prix », ou toutes</small></h3>
         <div class="rule">
           <div class="fld"><label>Si j'ai donné un prix</label><select id="rKeep"><option value="1"${RULE.keep ? " selected" : ""}>Garder mon prix</option><option value="0"${RULE.keep ? "" : " selected"}>Appliquer la règle quand même</option></select></div>
-          <div class="fld"><label>Base</label><select id="rSrc"><option value="trend"${RULE.src === "trend" ? " selected" : ""}>Cote du jour Cardmarket</option><option value="low"${RULE.src === "low" ? " selected" : ""}>Prix « à partir de »</option></select></div>
-          <div class="fld"><label>Ajustement <span>${RULE.pct} %</span></label><input type="range" id="rPct" min="70" max="140" value="${RULE.pct}" style="padding:0;border:0;accent-color:var(--o)"></div>
-          <div class="fld"><label>Arrondi</label><select id="rRound"><option value="cent"${RULE.round === "cent" ? " selected" : ""}>Au centime</option><option value="x9"${RULE.round === "x9" ? " selected" : ""}>Finir en ,x9</option><option value="49"${RULE.round === "49" ? " selected" : ""}>À ,49 ou ,99</option></select></div>
+          <div class="fld"><label>Base</label><select id="rSrc"><option value="none"${RULE.src === "none" ? " selected" : ""}>Laisser vide (Auto-Pricing)</option><option value="trend"${RULE.src === "trend" ? " selected" : ""}>Cote du jour Cardmarket</option><option value="low"${RULE.src === "low" ? " selected" : ""}>Prix « à partir de »</option></select></div>
+          ${RULE.src === "none" ? "" : `<div class="fld"><label>Ajustement <span>${RULE.pct} %</span></label><input type="range" id="rPct" min="70" max="140" value="${RULE.pct}" style="padding:0;border:0;accent-color:var(--o)"></div>
+          <div class="fld"><label>Arrondi</label><select id="rRound"><option value="cent"${RULE.round === "cent" ? " selected" : ""}>Au centime</option><option value="x9"${RULE.round === "x9" ? " selected" : ""}>Finir en ,x9</option><option value="49"${RULE.round === "49" ? " selected" : ""}>À ,49 ou ,99</option></select></div>`}
         </div>
-        <div class="fld" style="margin:4px 0 0"><label>Prix minimum par rareté</label></div>
-        <div class="minp">${Object.entries(RULE.min).map(([r, v]) => `<label title="${esc(r)}"><span>${rarIcon(r)}</span><input data-min="${esc(r)}" value="${String(v).replace(".", ",")}"></label>`).join("")}</div>
+        ${RULE.src === "none" ? `<p class="hint">Les cartes sans « mon prix » partent sans prix : BetterCardMarket ou l'Auto-Pricing de Cardmarket les fixent après l'import.</p>` : `<div class="fld" style="margin:4px 0 0"><label>Prix minimum par rareté</label></div>
+        <div class="minp">${Object.entries(RULE.min).map(([r, v]) => `<label title="${esc(r)}"><span>${rarIcon(r)}</span><input data-min="${esc(r)}" value="${String(v).replace(".", ",")}"></label>`).join("")}</div>`}
       </div>
       <div class="box flat"><h3>Aperçu <small>${list.length ? `15 premières lignes sur ${list.length}` : ""}</small></h3>
         ${list.length ? `<div class="tablewrap" style="border-top:0"><table><thead><tr><th></th><th>Carte</th><th>État</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Exporté à</th></tr></thead><tbody>

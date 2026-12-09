@@ -44,13 +44,22 @@ export function cmIdOf(it) {
 
 /* ---------- règle de prix de l'export ---------- */
 /** Règle de prix : keep = garder « mon prix » quand il existe ; src = cote du jour (trend) ou « à partir de » (low) ;
+    ou none = prix laissé vide (l'Auto-Pricing de Cardmarket / BetterCardMarket s'en charge) ;
     pct = pourcentage appliqué ; round = cent | x9 | 49 ; min = prix minimum par rareté. */
-export const DEFAULT_RULE = { keep: true, src: "trend", pct: 100, round: "cent", min: { "Common": 0.1, "Rare": 0.2, "Super Rare": 0.3, "Ultra Rare": 0.5, "Secret Rare": 1 } };
+export const DEFAULT_RULE = { v: 2, keep: true, src: "none", pct: 100, round: "cent", min: { "Common": 0.1, "Rare": 0.2, "Super Rare": 0.3, "Ultra Rare": 0.5, "Secret Rare": 1 } };
+/** Règle enregistrée (localStorage « pc-rule ») ; les anciennes règles (sans v: 2) repassent en « prix vide » par défaut. */
+export function savedRule(json) {
+  let s = {}; try { s = JSON.parse(json || "{}") || {}; } catch {}
+  if (s.v !== 2) { delete s.src; s.v = 2; }
+  delete s._t;
+  return Object.assign(structuredClone(DEFAULT_RULE), s);
+}
 const roundPrice = (v, m) => m === "x9" ? Math.max(0.09, Math.floor(v * 10) / 10 + 0.09) : m === "49" ? (v - Math.floor(v) <= 0.49 ? Math.floor(v) + 0.49 : Math.floor(v) + 0.99) : Math.round(v * 100) / 100;
 const minFor = (rule, r) => +(rule.min?.[r] ?? (/Secret|Ultimate|Starlight|Quarter|Platinum|Prismatic/.test(r) ? rule.min?.["Secret Rare"] : 0) ?? 0) || 0;
 /** Prix exporté d'une carte : {price, src} — « mon prix » si la règle le garde, sinon la cote × %, arrondie, au moins le minimum de sa rareté. */
 export function priceFor(it, rule = DEFAULT_RULE) {
   if (it.price != null && rule.keep) return { price: Number(it.price), src: "mon prix" };
+  if (rule.src === "none") return { price: null, src: "vide (auto-pricing)" };
   const id = cmIdOf(it), row = id ? priceRow(id) : null;
   const b = rule.src === "low" ? row?.[1] : shownPrice(row) ?? cmPrice(it.extra?.cm)?.lo;
   if (b == null) return { price: null, src: "sans cote" };
@@ -65,7 +74,7 @@ export function buildCardmarketCsv(list, rule = DEFAULT_RULE) {
   const groups = new Map(); let missing = 0, noPrice = 0;
   for (const it of list) {
     const id = cmIdOf(it), { price } = priceFor(it, rule);
-    if (!id) missing += it.qty; if (price == null) noPrice += it.qty;
+    if (!id) missing += it.qty; if (price == null && rule.src !== "none") noPrice += it.qty;
     const k = [id || it.card_key, it.rarity, it.lang, it.first_ed, it.foil, it.condition, price, it.comment].join("|");
     const g = groups.get(k); if (g) g.qty += it.qty; else groups.set(k, { it, id, price, qty: it.qty });
   }
