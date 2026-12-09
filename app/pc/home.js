@@ -69,7 +69,7 @@ async function relever() {
   relBusy = true; renderHome();
   const r = await askExtension().catch(() => null);
   relBusy = false;
-  if (!r || r.ouvrir) { toast(r?.ouvrir ? "La relève se fait depuis Cardmarket : la page des ventes payées s'ouvre, reviens ici ensuite" : "Extension BetterCardMarket injoignable depuis le site : Cardmarket s'ouvre pour faire la relève"); window.open(PAID_URL + "#skanr-releve", "_blank", "noopener"); renderHome(); return; }
+  if (!r || r.ouvrir) { toast(r?.ouvrir ? "La relève se fait depuis Cardmarket : la page des ventes payées s'ouvre, reviens ici ensuite" : "Extension SkanR injoignable depuis le site : Cardmarket s'ouvre pour faire la relève"); window.open(PAID_URL + "#skanr-releve", "_blank", "noopener"); renderHome(); return; }
   toast(r.ok ? `Relève : ${esc(r.message)}` : `Relève arrêtée : ${esc(r.message)}`);
   await new Promise((x) => setTimeout(x, 600)); await autoApply(true); shipN = null; await loadShipCount(true);
 }

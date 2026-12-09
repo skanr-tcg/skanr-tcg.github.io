@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css?v=118">
-<link rel="stylesheet" href="theme-skanr.css?v=12">
+<link rel="stylesheet" href="theme-skanr.css?v=16">
 </head>
 <body>
 
@@ -67,7 +67,7 @@
     <div class="brand">
       <img class="logo" src="icons/logo.png" alt="" width="132" height="132">
       <h1>SkanR TCG</h1>
-      <p class="muted">Scanne tes cartes Yu-Gi-Oh, retrouve tes listes partout.</p>
+      <p class="muted">Scanne tes cartes à collectionner, retrouve tes listes partout.</p>
     </div>
     <form id="loginForm" class="panel auth-form" autocomplete="on">
       <div class="oauth" id="oauthBox" hidden>
@@ -100,7 +100,7 @@
   <section id="view-home" class="view home" hidden>
     <header class="hub-head">
       <img class="logo" src="icons/logo.png" alt="" width="44" height="44">
-      <div class="hub-brand"><strong>SkanR <em>TCG</em></strong><span class="hub-stats"><b id="homeCards">0</b> cartes · <b class="val" id="homeValue">—</b> <span id="homeValueL">de cote</span></span></div>
+      <div class="hub-brand"><strong>SkanR <em>TCG</em></strong><span class="hub-stats" id="homeStats"><b id="homeCards">0</b> <span id="homeCardsL">cartes</span> · <b class="val" id="homeValue">—</b> <span id="homeValueL">de cote</span></span><span class="hub-stats" id="homeStatsEmpty" hidden>Aucune carte pour l'instant</span></div>
       <div class="hub-acts">
       <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications" title="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="notif-n" id="notifN" hidden></span></button>
       <a class="discord-btn" href="https://discord.gg/VTV9D6Bwb3" target="_blank" rel="noopener" aria-label="Discord : bugs, idées et nouveautés" title="Discord : bugs, idées et nouveautés"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-discord"/></svg></a>
@@ -694,7 +694,7 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=157"></script>
+<script type="module" src="app.js?v=158"></script>
   <div class="notif-pop" id="notifPop" hidden><div class="notif-box" role="dialog" aria-modal="true" aria-labelledby="notifTitle">
     <div class="notif-hd"><b id="notifTitle">Notifications</b><button class="notif-close" id="notifClose" type="button" aria-label="Fermer les notifications"><svg class="ico"><use href="#i-x"/></svg></button></div>
     <div class="notif-body" id="notifList"></div>

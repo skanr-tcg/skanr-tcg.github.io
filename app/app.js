@@ -4,7 +4,7 @@ import { pickCard } from "./core/cardpick.js?v=2";
 import { rarIcon } from "./core/rarity.js?v=1";
 import { lines as releveLines } from "./core/releve.js?v=1";
 import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=2";
-const APP_VERSION = "70";
+const APP_VERSION = "70", APP_DATE = "2026-12-09";   // date : à changer avec la version
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -196,7 +196,7 @@ async function loadData() {
     DATA = await r.json();
     for (const l of Object.values(DATA.prints)) for (const e of l) e[2] = fixRar(e[2]);
     PREFIXES = new Set(Object.keys(DATA.prints).map((k) => k.slice(0, k.indexOf("-"))));
-    $("dataInfo").textContent = `Version ${APP_VERSION} · Base : ${DATA.cards.length.toLocaleString("fr-FR")} cartes · cotes Cardmarket du ${new Date(DATA.v).toLocaleDateString("fr-FR")}`;
+    $("dataInfo").textContent = `Version ${APP_VERSION} du ${new Date(APP_DATE).toLocaleDateString("fr-FR")} · Base : ${DATA.cards.length.toLocaleString("fr-FR")} cartes · cotes Cardmarket du ${new Date(DATA.v).toLocaleDateString("fr-FR")}`;
     renderList();
   } catch {
     setStatus("La base de cartes n'a pas pu être chargée. Vérifie ta connexion puis relance l'appli.");
@@ -2973,7 +2973,7 @@ function renderStockInfo() {
   $("stockBtns").hidden = acc; $("stockHelp").hidden = acc;
   if (acc) {
     const S = accOn() && ACC.stock;
-    $("stockInfo").textContent = "Ton stock vient de ta collection SkanR : les cartes « en vente · Cardmarket », tenues à jour par l'extension BetterCardMarket et par « Mettre à jour mon stock » sur le site. "
+    $("stockInfo").textContent = "Ton stock vient de ta collection SkanR : les cartes « en vente · Cardmarket », tenues à jour par l'extension SkanR et par « Mettre à jour mon stock » sur le site. "
       + (S ? `${S.cards.toLocaleString("fr-FR")} carte${S.cards > 1 ? "s" : ""} en stock (${S.lines.toLocaleString("fr-FR")} ligne${S.lines > 1 ? "s" : ""}).` : "Lecture de ta collection…");
     return;
   }
@@ -5049,6 +5049,7 @@ function ordAgo(t) {
 }
 function renderOrders() {
   const box = $("ordersBody"), L = ORD.rel ? releveLines(ORD.rel) : [];
+  $("ordersReload").hidden = !user;   // sans compte : rien à relire
   renderNotifs();
   // badge de l'onglet et sous-titre de l'accueil : commandes à expédier
   const orders = new Map(); for (const l of L) { if (!orders.has(l.orderId)) orders.set(l.orderId, []); orders.get(l.orderId).push(l); }
@@ -5399,7 +5400,8 @@ function renderHome() {
   let cards = 0, val = 0, own = 0;
   if (accOn()) ({ n: cards, v: val } = accTotals());   // collection du compte : mêmes totaux que le site (cote du jour)
   else for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; for (const x of s.items) if (ownPrice(x) != null) own += x.qty; }
-  $("homeCards").textContent = cards; $("homeCollN").textContent = cards;
+  $("homeCards").textContent = cards; $("homeCardsL").textContent = cards > 1 ? "cartes" : "carte"; $("homeCollN").textContent = cards;
+  $("homeStats").hidden = !cards; $("homeStatsEmpty").hidden = !!cards;   // collection vide : une phrase au lieu de « 0 cartes · — »
   $("homeValue").textContent = val ? eur(val) : "—";
   $("homeCollSub").textContent = val ? `${eur(val)} de cote` : "Toutes tes cartes";
   const sale = Object.keys(SALE_PF).map((pf) => [pf, saleSummary(pf).n]);

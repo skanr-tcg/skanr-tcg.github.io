@@ -57,13 +57,19 @@ select option{background:#0e1522;color:var(--ink)}
 .tab{color:var(--faint);position:relative}
 .tab .ico{width:27px;height:27px;stroke-width:1.8}
 .tab.on{color:var(--cyan)}
-.tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.tab .fan{width:34px;height:30px;opacity:.55;transition:opacity .2s}
+.tab{flex:1 1 0;min-width:0;justify-content:center;gap:3px}   /* largeurs égales : Scanner au centre de l'écran */
+.tab .ico,.tab .fan{flex-shrink:0}
+.tab .ico{width:23px;height:23px}
+/* mot sous l'icône (centré avec elle dans la barre) ; le bouton Scanner, bien visible, reste sans mot */
+.tab-label{font:600 10.5px/1.1 inherit;letter-spacing:.01em;white-space:nowrap}
+.tab.tab-scan .tab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}   /* Scanner : sans mot (lu seulement par les lecteurs d'écran) */
+.tabs .badge{top:3px;font-size:10px;padding:1px 5px;min-width:16px}
+.tab .fan{width:27px;height:23px;opacity:.55;transition:opacity .2s}
 .tab.on .fan{opacity:1}
 .tab.tab-scan{color:var(--gold-ink)}
-.tab.tab-scan::before{content:"";position:absolute;left:50%;top:-14px;width:62px;height:54px;margin-left:-31px;background:var(--cyan);border-radius:4px;transform:skewX(-12deg);box-shadow:0 0 0 5px var(--bg);z-index:-1}
+.tab.tab-scan::before{content:"";position:absolute;left:50%;top:-16px;width:62px;height:44px;margin-left:-31px;background:var(--cyan);border-radius:4px;box-shadow:0 0 0 5px var(--bg);z-index:-1}   /* rectangle droit (pas penché comme les autres boutons) */
 .tab.tab-scan{isolation:isolate}
-.tab.tab-scan .ico{width:30px;height:30px;margin-top:-26px;stroke-width:2;color:var(--gold-ink)}
+.tab.tab-scan .ico{width:30px;height:30px;position:relative;top:-19px;stroke-width:2;color:var(--gold-ink)}
 .tab .badge{background:var(--orange);color:#1e0802}
 
 /* ----- bulles et messages ----- */
