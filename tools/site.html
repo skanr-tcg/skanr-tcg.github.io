@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SkanR · aperçu du site en direct</title>
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+:root{--bg:#070a10;--surface:#10131b;--surface-2:#1a1e29;--line:#1d212c;--ink:#eef3fa;--muted:#8a9ab5;--o:#2fd3ff;--ink-o:#03141c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(900px 600px at 80% -10%,#0c1f38,transparent 60%),var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;padding:18px}
+@media (max-width:900px){.wrap{grid-template-columns:1fr;gap:16px;padding:10px}}
+.box{position:relative;justify-self:center}
+/* fenêtre de navigateur : barre de titre avec l'adresse, puis la page */
+.win{position:absolute;left:0;top:0;transform-origin:top left;background:#1b1f29;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px #2a2f3a,0 30px 80px rgba(0,0,0,.6)}
+.bar{height:40px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#1b1f29;border-bottom:1px solid #262b37}
+.lights{display:flex;gap:7px}.lights i{width:12px;height:12px;border-radius:50%;background:#3a4050}
+.url{flex:1;height:26px;border-radius:13px;background:#0f1219;color:var(--muted);font-size:13px;display:flex;align-items:center;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.url b{color:var(--ink);font-weight:500}
+iframe{display:block;border:0;background:#fff}
+aside h1{margin:4px 0 2px;font-size:20px}
+aside p{margin:0 0 14px;color:var(--muted)}
+.grp{background:var(--surface);border-radius:10px;padding:12px;margin-bottom:10px}
+.grp h2{margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.b{border:1px solid transparent;border-radius:8px;background:var(--surface-2);padding:7px 11px;cursor:pointer;font-weight:600}
+.b.on{border-color:var(--o);color:var(--o)}
+.b.pri{background:var(--o);color:var(--ink-o)}
+.st{font-size:12px;color:var(--muted);margin-top:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4fd18b;margin-right:6px}
+.flash{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--o);color:var(--ink-o);padding:6px 14px;border-radius:16px;font-weight:700;display:none;z-index:5}
+.notes{display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow:auto}
+.nt{background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;border-left:3px solid #ff5b3a}
+.nt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.nt .rep{margin-top:6px;color:#4fd18b;font-size:12px}
+.nt.s-vu{border-left-color:#2fd3ff}.nt.s-encours{border-left-color:#b78cff}.nt.s-fait{border-left-color:#4fd18b;opacity:.6}
+.chip{display:inline-block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:8px;background:#26304a;margin-right:6px}
+.s-vu .chip{background:#0c3a4a;color:#2fd3ff}.s-encours .chip{background:#2a1f45;color:#d9c6ff}.s-fait .chip{background:#0f3321;color:#4fd18b}
+.listen{font-size:12px;color:var(--muted);margin-bottom:8px}.listen .dot{background:#5a6375}.listen.on .dot{background:#4fd18b;box-shadow:0 0 0 3px rgba(79,209,139,.25)}
+.how{font-size:12px;color:var(--muted);margin:0}.how b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box" id="box"><div class="win" id="win">
+    <div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="url" id="url"></div></div>
+    <iframe id="f" title="Site SkanR"></iframe>
+  </div></div>
+  <aside>
+    <h1>Aperçu du site</h1>
+    <p>Le vrai site sur ordinateur, dans une fenêtre à la taille d'un écran. Il se recharge seul quand un fichier change. Crayon orange à droite de la page = noter un changement.</p>
+    <div class="grp"><h2>Aller à</h2><div class="btns" id="pages">
+      <button class="b" data-p="/pc/#home">Accueil</button><button class="b" data-p="/pc/#collection">Collection</button><button class="b" data-p="/pc/#io/export">Import / Export</button>
+      <button class="b" data-p="/pc/#ventes">Ventes</button><button class="b" data-p="/pc/#photos">Photos</button><button class="b" data-p="/pc/#listes">Listes</button>
+      <button class="b" data-p="/pc/#sessions">Sessions</button><button class="b" data-p="/pc/#reglages">Réglages</button>
+    </div>
+    <div class="btns" style="margin-top:6px" id="pages2">
+      <button class="b" data-p="/pc/extension.html">Page de l'extension</button><button class="b" data-p="/pc/partage.html">Lien de partage</button><button class="b" data-p="/web/">Maquettes</button>
+    </div>
+    <div class="st">Les pages du compte s'affichent si tu es connecté sur cet aperçu (même connexion que l'aperçu téléphone).</div></div>
+    <div class="grp"><h2>Écran</h2><div class="btns" id="scr">
+      <button class="b" data-s="1366x768">Portable</button><button class="b" data-s="1536x864">Portable 15″</button><button class="b" data-s="1920x1080">Bureau (Full HD)</button><button class="b" data-s="2560x1440">Grand écran</button><button class="b" data-s="1024x768">Tablette</button>
+    </div>
+    <div class="st" id="scale"></div></div>
+    <div class="grp"><div class="btns"><button class="b pri" id="reload">Recharger</button><button class="b" id="auto">Rechargement auto</button><button class="b" id="open">Ouvrir seul</button></div>
+      <div class="st" id="state"><span class="dot"></span>En direct</div></div>
+    <div class="grp"><h2>Notes envoyées à Claude</h2>
+      <div class="listen" id="listen"><span class="dot"></span>Claude n'écoute pas : dis-lui « écoute mes notes »</div>
+      <p class="how">Crayon orange dans la page → <b>Modifier en direct</b> (texte, couleurs, tailles appliqués tout de suite) ou <b>Viser un élément</b> pour une note écrite.</p>
+      <div class="notes" id="notes"></div></div>
+  </aside>
+</div>
+<div class="flash" id="flash">Site mis à jour ✓</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const S = Object.assign({ scr: "1366x768", page: "/pc/#home", auto: true }, JSON.parse(localStorage.getItem("site-preview") || "{}"));
+const save = () => localStorage.setItem("site-preview", JSON.stringify(S));
+const f = $("#f"), BAR = 40;
+// la fenêtre garde la vraie taille de l'écran choisi (la page se met en page comme sur cet écran), réduite pour tenir ici
+function fit() {
+  const [w, h] = S.scr.split("x").map(Number);
+  f.width = w; f.height = h;
+  const narrow = innerWidth <= 900, availW = (narrow ? innerWidth - 20 : innerWidth - 300 - 24 - 36), availH = innerHeight - (narrow ? 20 : 36);
+  const s = Math.min(1, availW / w, availH / (h + BAR));
+  $("#win").style.transform = `scale(${s})`; $("#box").style.width = w * s + "px"; $("#box").style.height = (h + BAR) * s + "px";
+  $("#scale").textContent = `${w} × ${h} px, affiché à ${Math.round(s * 100)} %`;
+}
+// page affichée dans la fenêtre (pour la retrouver après un rechargement)
+function curPage() { try { const l = f.contentWindow.location; return l.pathname + l.search + l.hash; } catch { return S.page; } }
+function showUrl() { const p = curPage(); $("#url").innerHTML = `skanr-tcg.github.io<b>${p.replace(/[&<>]/g, "")}</b>`; }
+function marks() {
+  document.querySelectorAll("#scr .b").forEach((b) => b.classList.toggle("on", b.dataset.s === S.scr));
+  // rubrique : l'adresse sans ses précisions (#collection?view=table → #collection, #io/import → #io)
+  const key = (x) => { const [path, h = ""] = x.split("#"); return path.replace(/index\.html$/, "") + "#" + h.split(/[/?]/)[0]; };
+  const k = key(S.page); document.querySelectorAll("#pages .b,#pages2 .b").forEach((b) => b.classList.toggle("on", key(b.dataset.p) === k));
+  $("#auto").classList.toggle("on", S.auto);
+  $("#state").innerHTML = S.auto ? '<span class="dot"></span>En direct : rechargé à chaque changement' : "Rechargement auto arrêté";
+}
+function load() { f.src = S.page; }
+function go(p) {
+  S.page = p; save(); marks();
+  // même page (le site change de rubrique par l'adresse #…) : pas de rechargement
+  try { const l = f.contentWindow.location, u = new URL(p, location.href); if (l.pathname === u.pathname && u.hash) { l.hash = u.hash; showUrl(); return; } } catch {}
+  load();
+}
+f.addEventListener("load", () => {
+  showUrl();
+  try { f.contentWindow.addEventListener("hashchange", () => { S.page = curPage(); save(); marks(); showUrl(); }); } catch {}
+});
+document.querySelector("aside").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); });
+$("#scr").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; S.scr = b.dataset.s; save(); marks(); fit(); });
+$("#reload").addEventListener("click", () => { S.page = curPage(); save(); load(); });
+$("#auto").addEventListener("click", () => { S.auto = !S.auto; save(); marks(); });
+$("#open").addEventListener("click", () => window.open(curPage(), "_blank"));
+addEventListener("resize", fit);
+// rechargement automatique : un fichier du site a changé (sauf pendant l'écriture d'une note)
+let stamp = null;
+setInterval(() => {
+  if (!S.auto || document.hidden) return;
+  fetch("/__mtime").then((r) => r.json()).then((m) => {
+    if (stamp === null) { stamp = m; return; }
+    if (m === stamp) return;
+    if (f.contentDocument?.querySelector(".an-edit,.an-tune")) return;   // une note est en cours : on attend
+    stamp = m; S.page = curPage(); save(); load();
+    const fl = $("#flash"); fl.style.display = "block"; setTimeout(() => (fl.style.display = "none"), 1600);
+  }).catch(() => {});
+}, 1000);
+// notes en direct : état de chaque note (envoyée → vue par Claude → en cours → faite) et réponse de Claude
+const escH = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const LAB = { "envoyée": "Envoyée", "vu": "Claude l'a vue", "en cours": "Claude modifie", "fait": "Fait ✓" };
+let lastNotes = "";
+function pollNotes() {
+  if (document.hidden) return;
+  fetch("/__notes").then((r) => r.json()).then((ns) => {
+    const key = JSON.stringify(ns); if (key === lastNotes) return; lastNotes = key;
+    const list = ns.slice().reverse().slice(0, 30);
+    $("#notes").innerHTML = list.length ? list.map((n) => {
+      const st = n.status || (n.done ? "fait" : "envoyée"), ed = n.edits || {}, bits = [];
+      if (ed.text) bits.push(`texte « ${escH(ed.text.to)} »`);
+      for (const [k, v] of Object.entries(ed.styles || {})) bits.push(`${escH(k)} ${escH(v.to)}`);
+      return `<div class="nt s-${st.replace(" ", "")}"><span class="chip">${LAB[st] || escH(st)}</span>${escH(n.comment)}
+        <small>${escH(n.viewLabel || "")} · ${escH(n.elText || "toute la page")}${bits.length ? " · " + bits.join(", ") : ""}</small>
+        ${n.reply ? `<div class="rep">Claude : ${escH(n.reply)}</div>` : ""}</div>`;
+    }).join("") : '<p class="how">Pas encore de note.</p>';
+  }).catch(() => {});
+  fetch("/__listen").then((r) => r.json()).then((l) => {
+    $("#listen").classList.toggle("on", l.listening);
+    $("#listen").innerHTML = '<span class="dot"></span>' + (l.listening ? "Claude écoute en direct : chaque note lui arrive tout de suite" : "Claude n'écoute pas : dis-lui « écoute mes notes »");
+  }).catch(() => {});
+}
+setInterval(pollNotes, 1500);
+fit(); marks(); load(); pollNotes();
+</script>
+</body>
+</html>

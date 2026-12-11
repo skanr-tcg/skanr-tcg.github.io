@@ -10,7 +10,8 @@ Sert le dossier app/ comme http.server, avec trois différences :
 - /__notes lit / écrit les notes dans feedback/ui-notes.json (+ feedback/ui-notes.md, lisible) ;
 - /__phone : aperçu téléphone de la vraie appli (tools/phone.html), rechargé à chaque changement, avec une
   fausse caméra (tools/fake_camera.js, ajoutée seulement aux adresses ?phone=1) qui filme une carte sur une table ;
-  /__card/<passcode>.jpg donne l'image de la carte (YGOPRODeck, gardée dans feedback/.cartes/).
+  /__card/<passcode>.jpg donne l'image de la carte (YGOPRODeck, gardée dans feedback/.cartes/) ;
+- /__site : aperçu du site sur ordinateur (tools/site.html), dans une fenêtre à la taille d'un écran, rechargé à chaque changement.
 Rien de tout ça n'est publié : l'appli en ligne ne change pas.
 """
 import argparse
@@ -26,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 ANNOTATE = ROOT / "tools" / "annotate.js"
 PHONE = ROOT / "tools" / "phone.html"
+SITE = ROOT / "tools" / "site.html"
 FAKECAM = ROOT / "tools" / "fake_camera.js"
 CARDS = ROOT / "feedback" / ".cartes"
 # fichiers de l'appli surveillés pour le rechargement automatique (en plus des dossiers web, pc, core)
@@ -103,6 +105,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_bytes(EMPTY_SW, "text/javascript")
         if path == "/__phone":
             return self.send_bytes(PHONE.read_bytes(), "text/html; charset=utf-8")
+        if path == "/__site":
+            return self.send_bytes(SITE.read_bytes(), "text/html; charset=utf-8")
         if path == "/__fakecam.js":
             return self.send_bytes(FAKECAM.read_bytes(), "text/javascript; charset=utf-8")
         m = re.fullmatch(r"/__card/(\d{4,10})\.jpg", path)
@@ -175,4 +179,5 @@ if __name__ == "__main__":
     print(f"Maquettes du site       : http://localhost:{port}/web/  (rechargement automatique)")
     print(f"Site en construction    : http://localhost:{port}/pc/")
     print(f"Aperçu téléphone        : http://localhost:{port}/__phone  (fausse caméra, rechargement automatique)")
+    print(f"Aperçu du site          : http://localhost:{port}/__site  (tailles d'écran, rechargement automatique)")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
