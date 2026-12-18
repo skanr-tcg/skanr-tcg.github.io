@@ -6,6 +6,8 @@ app/img/
 tools/rarity_overrides.json
 # Discord feedback: the bot key (secret) and the testers' messages (private)
 discord-token.txt
+# Jeton de l'API publique PSA (pré-grading, tools/psa_samples.py)
+psa-token.txt
 feedback/
 # Personal test files
 *.csv

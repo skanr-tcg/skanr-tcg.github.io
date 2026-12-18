@@ -4945,7 +4945,7 @@ async function salePublish(list, sess = current) {
 }
 
 /* ----- pages: auth → home → scanner / lists / settings ----- */
-const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card", "orders"];
+const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card", "orders", "grade"];
 let view = null;
 /** keepList: back to the list as it was (from a product page), not to the 3-button "Liste" page. */
 function showView(v, keepList = false) {
@@ -4971,6 +4971,7 @@ function showView(v, keepList = false) {
   }
   if (v === "settings") { offline.summary().then((t) => { $("offlineInfo").textContent = t; }); accLoad(); renderLocSettings(); setOpen(null); }
   if (v === "home") renderHome();
+  if (v === "grade") import("./grade.js?v=1").then((m) => m.open($("view-grade"))).catch((e) => { console.error(e); toast("Pré-grading indisponible : vérifie ta connexion"); });
   if (v === "list") { if (keepList) setListHub(false); else setListHub(true); growTitle(); }
   fitText();
 }
