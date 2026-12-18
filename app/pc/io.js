@@ -143,7 +143,7 @@ async function readFile(f) { try { await readText(await f.text(), f.name); } cat
 /** lit un CSV Cardmarket (fichier déposé ou export de stock de l'extension) ; game : connu d'avance, sinon deviné */
 async function readText(text, name, known) {
   $("ioBody").insertAdjacentHTML("afterbegin", '<p class="faint" id="imWait">Lecture du fichier et des bases de cartes…</p>');
-  const gs = ["ygo", "op", "rb", "pk", "mg"]; await Promise.all((known ? [known] : gs).map((g) => loadGame(g).catch(() => null)));
+  const gs = ["ygo", "op", "rb", "pk", "pj", "mg"]; await Promise.all((known ? [known] : gs).map((g) => loadGame(g).catch(() => null)));
   const game = known || guessGame(text, gs.filter((g) => dataFor(g)));
   const { rows, bad } = readCardmarketCsv(text, game);
   MATCH = null; imp = { rows, bad, file: name, game, mode: intent === "stock" ? "sync" : "merge" }; renderImport(); showImportCards();

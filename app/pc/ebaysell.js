@@ -10,7 +10,7 @@ import { LANG_SHORT } from "../core/games.js";
 export const MK = "EBAY_FR";
 const CAT = "183454", LOC = "SKANR", ALL = [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES" }];
 const INV = "/sell/inventory/v1", ACC = "/sell/account/v1";
-const JEU = { ygo: "Yu-Gi-Oh!", pk: "Pokémon JCC", op: "One Piece (JCC)", rb: "Riftbound: League of Legends TCG", nm: "Naruto (JCC)", mg: "Magic : l'assemblée (MTG)", lo: "Disney Lorcana TCG" };
+const JEU = { ygo: "Yu-Gi-Oh!", pk: "Pokémon JCC", pj: "Pokémon JCC", op: "One Piece (JCC)", rb: "Riftbound: League of Legends TCG", nm: "Naruto (JCC)", mg: "Magic : l'assemblée (MTG)", lo: "Disney Lorcana TCG" };
 const LANGUE = { French: "Français", English: "Anglais", German: "Allemand", Italian: "Italien", Spanish: "Espagnol", Portuguese: "Portugais",
   Japanese: "Japonais", Korean: "Coréen", "Simplified Chinese": "Chinois", "Traditional Chinese": "Chinois", Russian: "Russe", Dutch: "Néerlandais", Polish: "Polonais" };
 /* barème Cardmarket → « État de la carte » d'eBay (Quasi neuf ou mieux, Légers défauts, État moyen, Très abîmée) */

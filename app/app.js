@@ -1,18 +1,18 @@
 /* Card Scanner — reconnaissance du code de set sur le téléphone (PaddleOCR + ONNX Runtime), sans serveur. */
 import { createOfflineGames } from "./offline-games.js?v=2";
 import { pickCard } from "./core/cardpick.js?v=2";
-import { rarIcon } from "./core/rarity.js?v=1";
+import { rarIcon } from "./core/rarity.js?v=2";
 import { lines as releveLines } from "./core/releve.js?v=1";
 import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=2";
-const APP_VERSION = "70", APP_DATE = "2026-12-09";   // date : à changer avec la version
+const APP_VERSION = "71", APP_DATE = "2026-12-18";   // date : à changer avec la version
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const REGION = { FR: "French", F: "French", EN: "English", E: "English", DE: "German", G: "German", D: "German", IT: "Italian", I: "Italian", SP: "Spanish", S: "Spanish", ES: "Spanish", PT: "Portuguese", P: "Portuguese" };
-const LANGS = ["French", "English", "German", "Italian", "Spanish", "Portuguese"];
-const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT", American: "US" };
+const LANGS = ["French", "English", "German", "Italian", "Spanish", "Portuguese", "Japanese"];   // Japanese: Pokémon JP
+const LANG_SHORT = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "ES", Portuguese: "PT", Japanese: "JA", American: "US" };
 /** Langue AFFICHÉE d'une carte (tri, filtres, drapeaux) : « American » (US) pour une carte anglaise dont le commentaire
     ou l'emplacement contient « American ». Purement visuel : la langue enregistrée, les CSV et les envois vers
     Cardmarket / eBay restent « English ». */
@@ -146,11 +146,18 @@ const GAMES = {
   op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "English", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },
   // Pokémon: big database (4 MB), loaded only when the game is used
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lazy: true, img: (u) => `${u}/low.jpg` },
+  // Pokémon JP: Japanese cards as their own game (own database and artwork index, tools/build_pokemon_jp.py), so that
+  // a Pokémon card never asks FR / EN / JP. Same Cardmarket game, language Japanese. Pictures: Limitless ("l:") or TCGdex ("t:")
+  pj: { name: "Pokémon JP", cm: "Pokemon", file: "pokemon_jp.json", lazy: true, lang: "Japanese", img: (u) => pjImg(u) },
   // NARUTO Mythos: recognised by its artwork only (no code reading yet), no Cardmarket prices yet
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lazy: true, img: (u) => u },
   // Magic: big database (10 MB), loaded only when the game is used. Pictures: Scryfall id -> its address
   mg: { name: "Magic", cm: "Magic", file: "magic.json", lazy: true, img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },
 };
+/** Pokémon JP picture key → address ("l:SV4a/SV4a_360" Limitless, "t:ja/SV/SV4a/360" TCGdex). */
+function pjImg(u) { return u.startsWith("l:") ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${u.slice(2)}_R_JP_SM.png` : u.startsWith("p:") ? `https://den-cards.pokellector.com/${u.slice(2)}.thumb.png` : u.startsWith("b:") ? `https://archives.bulbagarden.net/media/upload/${u.slice(2)}` : u.startsWith("g:") ? `https://images.pokemontcg.io/${u.slice(2)}.png` : u.startsWith("t:") ? `https://assets.tcgdex.net/${u.slice(2)}/low.jpg` : u; }
+/** Pokémon, international or Japanese: same card layout, same code reading. */
+const isPokemon = (g) => g === "pk" || g === "pj";
 /* games sold as Foil / non-Foil (a "Foil" button, the "isFoil" column of the export) instead of 1st edition */
 const FOIL_GAMES = ["rb", "mg"];
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
@@ -365,7 +372,7 @@ function makeItem(m, extra = {}) {
     if (main.length === 1) pick = main[0];
   }
   const it = {
-    id: uid(), createdAt: Date.now(), key: m.key, code: m.code, prefix: m.key.split("-")[0], cn: m.key.split("-")[1],
+    id: uid(), createdAt: Date.now(), key: m.key, code: m.code, ...(g === "pj" && m.key.includes("-") ? { prefix: m.key.slice(0, m.key.lastIndexOf("-")), cn: m.key.slice(m.key.lastIndexOf("-") + 1) } : { prefix: m.key.split("-")[0], cn: m.key.split("-")[1] }),   // Pokémon JP: "DP-P-001"
     // Riftbound cards are printed in English unless the code line says otherwise
     // language chosen with the FR / EN button of the scan page (games whose code does not print it)
     lang: LANG_BTN_GAMES.includes(g) ? (scanLangOf(g) === "English" ? "English" : "French") : REGION[m.region] || GAMES[g].lang || settings.lang, firstEd: false, condition: settings.cond,
@@ -521,8 +528,8 @@ function matchOnePiece(text) {
 }
 /* ----- Pokémon: "PBL FR 071/084" (2023 onwards) or "21/149" (older cards: the name tells sets apart) ----- */
 const foldName = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]/g, "");
-function matchPokemon(text) {
-  const D = EXTRA.pk; if (!D) return [];
+function matchPokemon(text, g = "pk") {
+  const D = EXTRA[g]; if (!D) return [];
   const out = [], s = String(text).toUpperCase().replace(/[|]/g, "/");
   for (const nm of s.matchAll(/(?<![0-9])([0-9OIL]{1,3})\s*\/\s*([0-9OIL]{2,4})/g)) {
     // the set code is the word just before the number ("PBLFR", "PBLN", "30C")
@@ -530,25 +537,26 @@ function matchPokemon(text) {
     const fix = (x) => x.replace(/[OI]/g, (c) => (c === "O" ? "0" : "1")).replace(/L/g, "1");
     const num = parseInt(fix(mm[2]), 10), totRaw = fix(mm[3]);
     // set code just before the number ("PBLFR", "PBLR", "30C"): try its first 2 to 4 characters
-    if (mm[1]) for (let k = 4; k >= 2; k--) {
+    // Pokémon JP: the whole code ("SV4A", "SM12A", "S10D"), no language letters after it
+    if (mm[1]) for (let k = g === "pj" ? mm[1].length : 4; k >= 2; k--) {
       const key = `${mm[1].slice(0, k)}-${String(num).padStart(3, "0")}`;
       // a real set code: the number after the slash is that set's size (rejects stray words read before the number)
       const same = [totRaw, totRaw.slice(0, 3), totRaw.slice(0, 2)].some((t) => (D.prints[`${num}/${parseInt(t, 10)}`] || []).some((e) => (D.prints[key] || []).some((x) => x[0] === e[0])));
-      if (D.prints[key] && same) { const lang = (mm[1].slice(k).match(/^(FR|EN|DE|IT|ES|PT)/) || [])[1] || ""; out.push({ key, code: `${mm[1].slice(0, k)} ${String(num).padStart(3, "0")}`, region: lang, game: "pk", exact: true, unsure: false }); break; }
+      if (D.prints[key] && same) { const lang = g === "pj" ? "" : (mm[1].slice(k).match(/^(FR|EN|DE|IT|ES|PT)/) || [])[1] || ""; out.push({ key, code: `${mm[1].slice(0, k)} ${String(num).padStart(3, "0")}`, region: lang, game: g, exact: true, unsure: false }); break; }
     }
     if (out.length) break;
     // "27/1240": OCR may add a character after the set size
     for (const tot of [totRaw, totRaw.slice(0, 3), totRaw.slice(0, 2)]) {
       const key = `${num}/${parseInt(tot, 10)}`;
-      if (D.prints[key]) { out.push({ key, code: `${String(num).padStart(tot.length, "0")}/${tot}`, region: "", game: "pk", exact: true, unsure: false, needName: D.prints[key].length > 1 }); break; }
+      if (D.prints[key]) { out.push({ key, code: `${String(num).padStart(tot.length, "0")}/${tot}`, region: "", game: g, exact: true, unsure: false, needName: D.prints[key].length > 1 }); break; }
     }
     if (out.length) break;
   }
   return out;
 }
 /** Several sets share "21/149": keep the ones whose name (French or English) was read on the card. */
-function pickByName(key, texts) {
-  const D = EXTRA.pk, list = D.prints[key] || [];
+function pickByName(key, texts, g = "pk") {
+  const D = EXTRA[g], list = D.prints[key] || [];
   const read = texts.map(foldName).filter((t) => t.length >= 3);
   const score = (e) => { const [en, fr] = D.cards[e[0]]; let best = 0; for (const t of read) for (const n of [foldName(fr), foldName(en)]) if (n && (t.includes(n) || n.includes(t))) best = Math.max(best, Math.min(n.length, t.length)); return best; };
   const sc = list.map(score), top = Math.max(0, ...sc);
@@ -621,8 +629,23 @@ async function readMagicCode(src, r, enhanced = false) {
   return { zone, res, m: res.matches[0] || null };
 }
 
+/** Pokémon: the number line at the bottom of a card found by its artwork (same zone as scanPokemon). */
+async function readPokemonCode(src, r, g) {
+  const zx = Math.max(0, r.x - r.w * 0.03), zy = Math.max(0, r.y + r.h * 0.84);
+  const zw = Math.min((src.videoWidth || src.width) - zx, r.w * 1.06), zh = Math.min((src.videoHeight || src.height) - zy, r.h * 0.2);
+  if (zw <= 0 || zh <= 0) return null;
+  const zone = grab(src, zx, zy, zw, zh, 1280);
+  const prefer = (b) => (b.w / zone.width > 0.4 ? 1 : 0) - ((b.y + b.h) / zone.height) * 0.3;
+  const res = await readCodes(zone, { prefer, maxLines: 5, match: (t) => matchPokemon(t, g) });
+  return res.matches[0] || null;
+}
+
 function matchManual(raw) {
-  if (game === "pk") return matchPokemon(String(raw).toUpperCase().replace(/^([A-Z0-9]{2,4})[- ]+(\d{1,3})$/, (x, a, n) => `${a} ${n}/999`))[0] || matchPokemon(String(raw))[0] || null;
+  if (game === "pj") {   // "SV4a 360", "SV4a-360/190": the key directly
+    const mm = String(raw).toUpperCase().trim().match(/^([A-Z0-9]{2,6})[- ]+0*(\d{1,3})(?:\s*\/\s*\d+)?$/), key = mm && `${mm[1]}-${mm[2].padStart(3, "0")}`;
+    if (key && EXTRA.pj?.prints[key]) return { key, code: `${mm[1]} ${mm[2].padStart(3, "0")}`, region: "", game: "pj", exact: true, unsure: false };
+  }
+  if (isPokemon(game)) return matchPokemon(String(raw).toUpperCase().replace(/^([A-Z0-9]{2,6})[- ]+(\d{1,3})$/, (x, a, n) => `${a} ${n}/999`), game)[0] || matchPokemon(String(raw), game)[0] || null;
   if (game === "op") return matchOnePiece(String(raw))[0] || null;
   if (game === "nm") return matchMythos(raw);
   if (game === "mg") return matchMagicManual(raw);
@@ -1134,7 +1157,7 @@ function showHint(kind) {
   const box = $("scanHint");
   if (!kind) { box.hidden = true; return; }
   const [title, text] = kind === "nocode" && game === "rb" ? ["Code illisible", "Vérifie que le code en bas à gauche de la carte (ex. VEN · 136a/166) est bien visible : pas de doigt ni de reflet dessus."]
-    : kind === "nocode" && game === "pk" ? ["Numéro illisible", "Vérifie que le numéro en bas de la carte (ex. 21/149 ou PBL FR 071/084) est bien visible : pas de doigt ni de reflet dessus."]
+    : kind === "nocode" && isPokemon(game) ? ["Numéro illisible", game === "pj" ? "Vérifie que le numéro en bas à gauche de la carte (ex. SV4a 360/190)" : "Vérifie que le numéro en bas de la carte (ex. 21/149 ou PBL FR 071/084) est bien visible : pas de doigt ni de reflet dessus."]
     : kind === "nocode" && game === "mg" ? ["Code illisible", "Vérifie que le code en bas à gauche de la carte (ex. FDN • EN, sous 0526) est bien visible : pas de doigt ni de reflet dessus. Les cartes d'avant 2019 n'en ont pas : elles sont reconnues par l'illustration."]
     : kind === "nocode" && game === "op" ? ["Code illisible", "Vérifie que le code en bas à droite de la carte (ex. OP12-118) est bien visible : pas de doigt ni de reflet dessus."] : HINTS[kind];
   box.innerHTML = `<span class="hint-ico">${ico(kind === "dark" ? "flash" : kind === "far" || kind === "close" ? "scan" : "card")}</span><div><strong>${esc(title)}</strong><span>${esc(text)}</span></div>`;
@@ -1288,7 +1311,7 @@ const PK_MIN_SCORE = 0.75;
 const NM_MIN_SCORE = 0.65;
 // Magic (51 000 artworks, simulation only): like Pokémon, the bigger index needs the stricter threshold
 const MG_MIN_SCORE = 0.75;
-const ART_GAMES = { rb: { minScore: RB_MIN_SCORE }, op: { minScore: OP_MIN_SCORE }, pk: { minScore: PK_MIN_SCORE }, nm: { minScore: NM_MIN_SCORE }, mg: { minScore: MG_MIN_SCORE } }; // games scanned by their artwork alone
+const ART_GAMES = { rb: { minScore: RB_MIN_SCORE }, op: { minScore: OP_MIN_SCORE }, pk: { minScore: PK_MIN_SCORE }, pj: { minScore: PK_MIN_SCORE }, nm: { minScore: NM_MIN_SCORE }, mg: { minScore: MG_MIN_SCORE } }; // games scanned by their artwork alone
 const artKeyOf = {}; // game -> Map card index -> its print key ("UNL-131", "OP12-118")
 function artKey(g, card) {
   if (g === "mg") return mgArtKeys(card)[0];
@@ -1366,6 +1389,15 @@ async function scanVisualArt() {
       if (row) { key = m.key; card = row[0]; region = m.region; guess = false; }
       else if (++visual.codeTries < 2) { setStatus(`${esc(name)} — lecture de l'extension…`); return true; }
       else { guess = true; key = mgArtKeys(card, true)[0] || key; }   // no code: likely a card from before 2019
+    }
+    // Pokémon JP: the same artwork reprinted in several sets (trainers, energies, decks): the number at the bottom
+    // ("SV9a 059/063") gives the set; read on up to 2 frames, else the likeliest print, to check
+    if (g === "pj" && guess && result.rect) {
+      const m = await readPokemonCode(result.source || cam, result.rect, g);
+      if (stale()) return true;
+      const row = m && D.prints[m.key]?.find((x) => D.cards[x[0]]?.[0] === name);
+      if (row) { key = m.key; card = row[0]; guess = false; }
+      else if (++visual.codeTries < 2) { setStatus(`${esc(name)} — lecture du numéro…`); return true; }
     }
     // cards: the exact print of the artwork (One Piece: base, alternate art and SP share one code)
     // One Piece artwork close to another print of the same card (base / alternate art): no guess, the close
@@ -1572,7 +1604,7 @@ async function scanFrame() {
   if (rec.on) recSnap(r);
   if (game === "rb") return scanRiftbound(r, sig);
   if (game === "op") return scanOnePiece(r, sig);
-  if (game === "pk") return scanPokemon(r, sig);
+  if (isPokemon(game)) return scanPokemon(r, sig);
   if (game === "mg") return scanMagic(r, sig);
   // Naruto Mythos: artwork only for now, no code reading
   if (game === "nm") { if (!EXTRA.nm) { ensureGame("nm"); setStatus("La base Naruto Mythos charge…"); } await sleep(150); return; }
@@ -1736,17 +1768,18 @@ async function scanOnePiece(r, sig) {
 }
 /* ----- Pokémon: number at the bottom (left on recent cards, right on the oldest); name at the top when needed ----- */
 async function scanPokemon(r, sig) {
-  if (!EXTRA.pk) { ensureGame("pk"); setStatus("La base Pokémon charge…"); await sleep(500); return; }
+  const g = game, match = (t) => matchPokemon(t, g);   // "pk" or "pj" (Japanese cards: their own base)
+  if (!EXTRA[g]) { ensureGame(g); setStatus(`La base ${GAME_NAME[g]} charge…`); await sleep(500); return; }
   const zx = Math.max(0, r.x - r.w * 0.03), zy = Math.max(0, r.y + r.h * 0.84);
   const zw = Math.min(cam.videoWidth - zx, r.w * 1.06), zh = Math.min(cam.videoHeight - zy, r.h * 0.2);
   const zone = grab(cam, zx, zy, zw, zh, 1280);
   // the number is a short line: short lines first, effect text (long lines) last
   const prefer = (b) => (b.w / zone.width > 0.4 ? 1 : 0) - ((b.y + b.h) / zone.height) * 0.3;
   const token = loopToken;
-  const res = await readCodes(zone, { prefer, maxLines: 5, match: matchPokemon });
+  const res = await readCodes(zone, { prefer, maxLines: 5, match });
   if (!scanning || token !== loopToken) return;
   if (!res.matches.length && rescueTick++ % 2 === 0) {
-    const extra = await readCodes(enhance(zone), { prefer, maxLines: 5, match: matchPokemon });
+    const extra = await readCodes(enhance(zone), { prefer, maxLines: 5, match });
     if (!scanning || token !== loopToken) return;
     res.matches.push(...extra.matches);
   }
@@ -1768,13 +1801,20 @@ async function scanPokemon(r, sig) {
   if (m.needName) { // the same number exists in several sets: read the name at the top of the card
     const top = grab(cam, r.x, r.y, r.w, r.h * 0.15, 960), texts = [];
     for (const b of (await detectText(top)).filter((b) => b.w > b.h * 1.5).slice(0, 4)) texts.push(await recognize(top, b));
-    m.cards = pickByName(m.key, texts);
+    m.cards = pickByName(m.key, texts, g);
   }
-  if (!m.region) m.region = REGION_OF[settings.lang] || "";
+  // Pokémon JP: names are not read (Japanese); the card the artwork scanner sees (even unsure) tells the sets apart
+  if (g === "pj" && m.needName && !m.cards && visual.card != null) {
+    const D = EXTRA[g], nm = D.cards[visual.card]?.[0], f = (D.prints[m.key] || []).filter((x) => D.cards[x[0]]?.[0] === nm).map((x) => x[0]);
+    if (f.length) m.cards = f;
+  }
+  // Pokémon JP: one card found under "59/63": its set code key ("SV9A-059"), as printed, for the list and the export
+  if (g === "pj" && !m.key.includes("-") && m.cards?.length === 1) { const k = artKey(g, m.cards[0]); if (k?.includes("-")) { m.readKey = m.key; m.key = k; m.code = k.replace("-", " "); } }
+  if (!m.region && g !== "pj") m.region = REGION_OF[settings.lang] || "";
   const it = makeItem(m);
   commit(it, "scan");
   if (shot) attachPhoto(shot, it, lastAdded?.id);
-  last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
+  last = { sig, key: m.readKey || m.key, itemId: lastAdded?.id, edPending: 0 };   // the key as read (next frames)
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
   setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
@@ -2698,7 +2738,7 @@ function setRarity(it, rarity) {
   if (twin) { twin.qty += it.qty; mergePhotos(twin, it); items = items.filter((x) => x !== it); if (lastAdded?.id === it.id) lastAdded = { id: twin.id, merged: true }; }
 }
 /** eBay search on the printed set code (MP20-FR167): finds that exact print and language. */
-const ebayQuery = (it) => isSealed(it) ? `${gameOf(it) === "pk" ? "Pokemon" : "One Piece"} ${(it.lang === "French" ? it.nameFR : it.nameEN) || it.nameEN || ""}`.replace(/\s*\((?:V\.\d+|\d+ (?:Boosters?|Cards?|cartes|boosters))\)/gi, "").trim() : gameOf(it) === "rb" ? `Riftbound ${it.nameEN || ""}` : gameOf(it) === "mg" ? `MTG ${it.nameEN || ""} ${it.set || ""}`.trim() : gameOf(it) === "op" ? `One Piece ${it.code || ""} ${LANG_WORD[it.lang] || ""}`.trim() : gameOf(it) === "pk" ? `Pokemon ${(it.lang === "English" ? it.nameEN : it.nameFR) || it.nameEN || ""} ${it.code || ""}` : it.code || it.nameEN || "";
+const ebayQuery = (it) => isSealed(it) ? `${gameOf(it) === "pk" ? "Pokemon" : "One Piece"} ${(it.lang === "French" ? it.nameFR : it.nameEN) || it.nameEN || ""}`.replace(/\s*\((?:V\.\d+|\d+ (?:Boosters?|Cards?|cartes|boosters))\)/gi, "").trim() : gameOf(it) === "rb" ? `Riftbound ${it.nameEN || ""}` : gameOf(it) === "mg" ? `MTG ${it.nameEN || ""} ${it.set || ""}`.trim() : gameOf(it) === "op" ? `One Piece ${it.code || ""} ${LANG_WORD[it.lang] || ""}`.trim() : gameOf(it) === "pk" ? `Pokemon ${(it.lang === "English" ? it.nameEN : it.nameFR) || it.nameEN || ""} ${it.code || ""}` : gameOf(it) === "pj" ? `Pokemon japanese ${it.code || ""} ${it.nameEN || ""}`.trim() : it.code || it.nameEN || "";
 /** eBay site matching the card's language (no eBay Portugal: ebay.com); unknown language → ebay.fr. */
 const EBAY_HOST = { French: "www.ebay.fr", English: "www.ebay.com", German: "www.ebay.de", Italian: "www.ebay.it", Spanish: "www.ebay.es", Portuguese: "www.ebay.com" };
 const ebayHost = (it) => EBAY_HOST[it.lang] || "www.ebay.fr";
@@ -2748,7 +2788,7 @@ const vintedLink = (it) => {
   return `https://www.vinted.fr/catalog?search_text=${encodeURIComponent(q)}`;
 };
 // Cardmarket language ids (offer filter "language=").
-const CM_LANG = { English: 1, French: 2, German: 3, Spanish: 4, Italian: 5, Portuguese: 8 };
+const CM_LANG = { English: 1, French: 2, German: 3, Spanish: 4, Italian: 5, Japanese: 7, Portuguese: 8 };
 /** Product page with offers filtered on the card's language; a name search when the exact product is unknown.
     One Piece codes sold in several expansions (e.g. Sabo P-105 in "Promos" and in "Adventure on Kami's Island"):
     a search on name + code ("Sabo P-105"), which lists every version whatever its expansion. */
@@ -2814,7 +2854,7 @@ const itemPhoto = (it) => { if (!it.photos?.length || !photoCache) return null; 
 /** Naruto Mythos: some English pictures are missing on the official site; the French one (cards[i][5]) replaces it. */
 // Pokémon: when TCGdex has no picture (trainer kits, galleries, promos…), the pokemontcg.io or TCGplayer one (cards[i][3])
 const pkAlt = (a) => (a.startsWith("tcg:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${a.slice(4)}_200w.jpg` : `https://images.pokemontcg.io/${a}.png`);
-const altImgOf = (g, c) => (g === "nm" && c?.[5] ? GAMES[g].img(dataFor(g).img + c[5]) : g === "pk" && c?.[3] ? pkAlt(c[3]) : "");
+const altImgOf = (g, c) => (g === "nm" && c?.[5] ? GAMES[g].img(dataFor(g).img + c[5]) : g === "pk" && c?.[3] ? pkAlt(c[3]) : g === "pj" && c?.[3] ? pjImg(c[3]) : "");
 /** Pokémon en français : l'image française de TCGdex (même chemin, « fr/ » au lieu de « en/ ») ; puis l'anglaise, puis
     celle de pokemontcg.io / TCGplayer (toutes les extensions n'ont pas leurs images françaises). */
 const pkFrPath = (g, c, lang) => (g === "pk" && lang === "French" && c?.[2] && c[2].startsWith("en/") ? "fr/" + c[2].slice(3) : "");
@@ -4198,6 +4238,7 @@ function cmIdOf(it) {
   // version not chosen (original / reprint, alternate artworks): the default edition setting
   if (versionRow(it)) {
     const ids = row[3];
+    if (Array.isArray(row[5]) && row[5][0] === "normale") return ids[0];   // Pokémon JP: the normal card, not a Poké Ball / Master Ball pattern
     if (settings.edition === "cheapest") { const lo = (i) => cmPrice(i)?.lo ?? Infinity; return ids.reduce((a, b) => (lo(b) < lo(a) ? b : a)); }
     return Math.max(...ids);
   }
@@ -4682,7 +4723,7 @@ async function renderEbayLive(it) {
   $("ebLiveAt").textContent = `relu à ${new Date(r.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
 }
 /* publication : même annonce que le site (catégorie 183454, état « Non gradée » + état de la carte, SKU SKANR-<id>) */
-const EB_JEU = { ygo: "Yu-Gi-Oh!", pk: "Pokémon JCC", op: "One Piece (JCC)", rb: "Riftbound: League of Legends TCG", nm: "Naruto (JCC)", mg: "Magic : l'assemblée (MTG)" };
+const EB_JEU = { ygo: "Yu-Gi-Oh!", pk: "Pokémon JCC", pj: "Pokémon JCC", op: "One Piece (JCC)", rb: "Riftbound: League of Legends TCG", nm: "Naruto (JCC)", mg: "Magic : l'assemblée (MTG)" };
 const EB_COND = { MT: "400010", NM: "400010", EX: "400015", GD: "400016", LP: "400016", PL: "400017", PO: "400017" };
 async function ebSeller() {
   const st = await ebayCall("status", undefined, "GET");
@@ -5541,7 +5582,7 @@ $("status").addEventListener("click", () => { if (!scanning && !starting && view
 /* ================= photo mode: pictures of cards for listings ================= */
 function renderGame() {
   $("gameMode").querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b.dataset.game === game));
-  $("manualCode").placeholder = game === "rb" ? "Code, ex. VEN-136a" : game === "op" ? "Code, ex. OP12-118" : game === "pk" ? "Numéro, ex. 21/149 ou PBL 071" : game === "nm" ? "Numéro, ex. 108/130" : game === "mg" ? "Code, ex. FDN 0526 ou M21-123" : "Code ou nom de carte";
+  $("manualCode").placeholder = game === "rb" ? "Code, ex. VEN-136a" : game === "op" ? "Code, ex. OP12-118" : game === "pk" ? "Numéro, ex. 21/149 ou PBL 071" : game === "pj" ? "Numéro, ex. SV4a 360 ou 021/100" : game === "nm" ? "Numéro, ex. 108/130" : game === "mg" ? "Code, ex. FDN 0526 ou M21-123" : "Code ou nom de carte";
   $("sealedWrap").hidden = !SEALED_GAMES.includes(game);
   $("binderBtn").hidden = game !== "ygo";
   $("foilBtn").hidden = !FOIL_GAMES.includes(game);
@@ -5620,7 +5661,7 @@ $("camMode").addEventListener("click", (e) => {
   else setStatus(scanning ? "Place une carte dans le cadre" : "Touche ici pour lancer la caméra");
 });
 /* ===== Scanner « rail + tiroir » : menu des jeux, rail à droite, tiroir en bas (replié / déplié) ===== */
-const GAME_LOGO = { ygo: "icons/games/yugioh-cut.png", rb: "icons/games/riftbound.svg", op: "icons/games/onepiece-cut.png", pk: "icons/games/pokemon.png", nm: "icons/games/mythos.png", mg: "icons/games/magic.svg" };
+const GAME_LOGO = { ygo: "icons/games/yugioh-cut.png", rb: "icons/games/riftbound.svg", op: "icons/games/onepiece-cut.png", pk: "icons/games/pokemon.png", pj: "icons/games/pokemon-jp.png", nm: "icons/games/mythos.png", mg: "icons/games/magic.svg" };
 const drawerIsOpen = () => $("drawer").classList.contains("open");
 function setGamePop(open) { $("gamePop").hidden = !open; $("gameBtn").setAttribute("aria-expanded", String(open)); }
 $("gameBtn").addEventListener("click", () => setGamePop($("gamePop").hidden));
@@ -5973,6 +6014,7 @@ $("manualForm").addEventListener("submit", (e) => {
   if (game === "rb") { toast("Code Riftbound non reconnu. Exemple : VEN-136a ou SFD 087/221"); return; }
   if (game === "op") { toast("Code One Piece non reconnu. Exemple : OP12-118 ou ST01-001"); return; }
   if (game === "pk") { toast("Numéro Pokémon non reconnu. Exemple : 21/149 ou PBL 071"); return; }
+  if (game === "pj") { toast("Numéro Pokémon JP non reconnu. Exemple : SV4a 360 ou 021/100"); return; }
   if (game === "nm") { toast("Numéro Naruto Mythos non reconnu. Exemple : 108/130 ou S2-045"); return; }
   if (game === "mg") { toast("Code Magic non reconnu. Exemple : FDN 0526 ou M21-123 (pour un nom : « + Singles » dans la liste)"); return; }
   const hits = looksLikeCode(v) ? [] : searchNames(v);
@@ -6025,7 +6067,7 @@ $("bulkBody").addEventListener("click", (e) => {
 });
 /* "+ Singles" in the list: add a card by hand, without scanning (set code or name, any game). It goes to the
    current session and its detail panel opens, to set language, condition, price, Cardmarket comment… */
-const SINGLE_GAMES = ["ygo", "pk", "op", "rb", "nm", "mg"];
+const SINGLE_GAMES = ["ygo", "pk", "pj", "op", "rb", "nm", "mg"];
 let singleGame = "ygo", singleT, singleHits = [], singleGroups = [];
 const singleIdx = {};
 /** Per game: names grouped (same name = one result) and every version of each card. */
@@ -6039,7 +6081,7 @@ function singleIndex(g) {
     gr.cards.push(i);
   });
   const keys = Object.keys(D.prints);
-  if (g === "pk") keys.sort((a, b) => b.includes("-") - a.includes("-")); // "PBL-071" before "21/149"
+  if (isPokemon(g)) keys.sort((a, b) => b.includes("-") - a.includes("-")); // "PBL-071" before "21/149"
   for (const key of keys) for (const e of D.prints[key]) {
     const id = `${e[0]}|${e[1]}|${e[2]}|${e[3]}`; if (seen.has(id)) continue; seen.add(id);
     if (!prints.has(e[0])) prints.set(e[0], []);
@@ -6049,9 +6091,9 @@ function singleIndex(g) {
 }
 /** Code printed on the card, from a database key. */
 function singleCode(g, key) {
-  const [pre, num] = key.split("-");
+  const [pre, num] = g === "pj" && key.includes("-") ? [key.slice(0, key.lastIndexOf("-")), key.slice(key.lastIndexOf("-") + 1)] : key.split("-");
   if (g === "ygo") return `${pre}-${REGION_OF[settings.lang] || "FR"}${num}`;
-  if (g === "pk") { if (num) return `${pre} ${num}`; const [n, t] = key.split("/"); return `${n.padStart(t.length, "0")}/${t}`; }
+  if (isPokemon(g)) { if (num) return `${pre} ${num}`; const [n, t] = key.split("/"); return `${n.padStart(t.length, "0")}/${t}`; }
   if (g === "rb") return `${pre}-${(num || "").toLowerCase().replace(/^(sp|r|t)/, (x) => x.toUpperCase())}`;
   return key;
 }
@@ -6120,7 +6162,7 @@ async function singleSearch() {
       <span class="muted small">${nv} version${nv > 1 ? "s" : ""}</span></button>`;
   }).join("") : `<p class="muted small sug-empty">Aucune carte trouvée pour « ${esc(q)} ».</p>`);
 }
-const SINGLE_PH = { ygo: "Ex. MP20-FR167 ou Galant Granite", pk: "Ex. PBL 071, 21/149 ou Pikachu", op: "Ex. OP05-119 ou Luffy", rb: "Ex. VEN-136 ou Jinx", nm: "Ex. 108/130 ou Naruto" };
+const SINGLE_PH = { ygo: "Ex. MP20-FR167 ou Galant Granite", pk: "Ex. PBL 071, 21/149 ou Pikachu", pj: "Ex. SV4a 360, 021/100 ou Pikachu", op: "Ex. OP05-119 ou Luffy", rb: "Ex. VEN-136 ou Jinx", nm: "Ex. 108/130 ou Naruto" };
 function openSinglesSheet() {
   singleGame = SINGLE_GAMES.includes(listGame) ? listGame : SINGLE_GAMES.includes(game) ? game : "ygo";
   openBulk("Ajouter des cartes à l'unité", `

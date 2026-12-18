@@ -99,7 +99,7 @@ const GR = {
     Shinobi: ["SHI", "gold"], L: ["L", "gold"], POP: ["POP", "pr"] }
 };
 const gameBadge = (r, g) => {
-  const T = GR[g]; if (!T) return null;
+  const T = GR[g === "pj" ? "pk" : g];   // Pokémon JP : mêmes raretés if (!T) return null;
   if (T[r]) { const [t, k] = T[r]; return [t, ...TIER[k]]; }
   if (g !== "op") return null;
   // One Piece : « Version · Promos n°2 » = promo ; « SR Parallèle », « SEC Manga n°1 »… = rareté de base + marque de la version
@@ -111,7 +111,7 @@ const gameBadge = (r, g) => {
 };
 export const rarIcon = (r, g) => { if (!r) return ""; const mg = (g === "mg" || (!g && MG_ONLY.has(r))) && MG_KEY[r];
   // badges Yu-Gi-Oh seulement pour Yu-Gi-Oh (un « Rare » Pokémon ou One Piece n'a pas ce badge sur Cardmarket)
-  if (g === "pk" && PKB[r]) return svgIcon(r, PKS[PKB[r]], true);
+  if ((g === "pk" || g === "pj") && PKB[r]) return svgIcon(r, PKS[PKB[r]], true);
   if (g === "rb" && RBG[r]) return svgIcon(r, RBG[r]);
   if (g === "op") { const t = opBadge(r); if (t) return `<span class="rari rpb rpo${t === "TR" ? " inv" : ""}" role="img" aria-label="${esc(r)}" title="${esc(r)}">${t}</span>`; }
   const k = mg ? "mg:" + mg : g && g !== "ygo" ? "" : RAR_KEY[r] ? RAR_KEY[r] : /Parallel Rare/.test(r) ? "Parallel Rare" : r, d = RB[k] || (g && gameBadge(r, g));

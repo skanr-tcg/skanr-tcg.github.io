@@ -7,9 +7,14 @@ export const GAMES = {
   rb: { name: "Riftbound", cm: "Riftbound", file: "riftbound.json", lang: "English", img: (u, hd) => `${u}?w=${hd ? 744 : 360}&fm=webp&accountingTag=RB` },   // 744 px = taille d'origine
   op: { name: "One Piece", cm: "OnePiece", file: "onepiece.json", lang: "English", img: (u) => u.replace(/^.*@don\//, "/op-don/").replace(/^.*@alt\//, "/op-alt/") },   // DON!! : app/op-don
   pk: { name: "Pokémon", cm: "Pokemon", file: "pokemon.json", lang: "French", img: (u) => `${u}/low.jpg` },
+  // Pokémon JP : cartes japonaises, jeu à part (sa base, son index d'illustrations) ; images Limitless (« l: ») ou TCGdex (« t: »)
+  pj: { name: "Pokémon JP", cm: "Pokemon", file: "pokemon_jp.json", lang: "Japanese", img: (u) => pjImg(u) },
   nm: { name: "Naruto Mythos", cm: "NarutoMythos", file: "mythos.json", lang: "French", img: (u) => u, offCardmarket: true },   // pas (encore) vendu sur Cardmarket
   mg: { name: "Magic", cm: "Magic", file: "magic.json", lang: "French", img: (u) => u.replace(/([0-9a-f])([0-9a-f])([0-9a-f-]{34})$/, "front/$1/$2/$1$2$3.jpg") },
 };
+
+/** Image Pokémon JP : « l:SV4a/SV4a_360 » (Limitless), « p:… » (Pokellector, extensions anciennes) ou « t:ja/SV/SV4a/360 » (TCGdex). */
+export function pjImg(u) { return u.startsWith("l:") ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${u.slice(2)}_R_JP_SM.png` : u.startsWith("p:") ? `https://den-cards.pokellector.com/${u.slice(2)}.thumb.png` : u.startsWith("b:") ? `https://archives.bulbagarden.net/media/upload/${u.slice(2)}` : u.startsWith("g:") ? `https://images.pokemontcg.io/${u.slice(2)}.png` : u.startsWith("t:") ? `https://assets.tcgdex.net/${u.slice(2)}/low.jpg` : u; }
 
 /** Le jeu se vend-il sur Cardmarket ? Sinon : pas d'identifiant Cardmarket ni de CSV à exiger (Naruto Mythos pour l'instant). */
 export const onCardmarket = (g) => !GAMES[g]?.offCardmarket;
@@ -79,6 +84,7 @@ export function cardImageAlt(g, card, lang = "") {
   if (pkFr(g, c, lang)) return GAMES[g].img((D.img || "") + c[2]);   // l'image anglaise, si la française manque
   if (g === "pk" && c?.[3])   // pas d'image chez TCGdex : celle de pokemontcg.io ou de TCGplayer (même règle que l'appli)
     return c[3].startsWith("tcg:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${c[3].slice(4)}_200w.jpg` : `https://images.pokemontcg.io/${c[3]}.png`;
+  if (g === "pj" && c?.[3]) return pjImg(c[3]);   // Pokémon JP : l'autre image (TCGdex)
   const f = g === "nm" && c?.[5];
   return f ? GAMES[g].img((D.img || "") + f) : "";
 }

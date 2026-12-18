@@ -84,6 +84,14 @@ jobs:
           mkdir -p app/img
           cp imgrepo/*.webp app/img/ 2>/dev/null || true
           echo "$(ls app/img | wc -l) vignettes publiées"
+      # après la branche card-images (imgrepo) : les pages des extensions Limitless y sont gardées (pj-pages/), seules les
+      # extensions récentes sont relues chaque nuit ; elles sont poussées avec les illustrations à l'étape suivante
+      - name: Construire la base Pokémon JP
+        run: |
+          mkdir -p imgrepo/pj-pages
+          python tools/build_pokemon_jp.py --out app/data/pokemon_jp.json --pages imgrepo/pj-pages || \
+            curl -fsSL "https://skanr-tcg.github.io/data/pokemon_jp.json" -o app/data/pokemon_jp.json || \
+            echo "Base Pokémon JP indisponible ce soir"
 
       # Les cartes ajoutées à la base depuis la construction de l'index d'illustrations y sont ajoutées, pour
       # que le scanner par l'image les reconnaisse aussi. Leurs illustrations sont gardées sur la branche
@@ -95,8 +103,8 @@ jobs:
           python tools/build_visual_index.py --data app/data/cards.json --models app/models --art imgrepo/art --thumbs imgrepo || \
             { git checkout -- app/models/index-ygo.*; echo "Index d'illustrations non complété ce soir"; }
           # Riftbound, One Piece, Pokémon, Naruto Mythos, Magic : une nouvelle extension décale les numéros des cartes de la base ; l'index est
-          # remis en face de la base de ce soir et complété avec les nouvelles cartes (illustrations gardées dans art-rb/, art-op/, art-pk/, art-nm/)
-          for g in rb:riftbound op:onepiece pk:pokemon nm:mythos mg:magic; do
+          # remis en face de la base de ce soir et complété avec les nouvelles cartes (illustrations gardées dans art-rb/, art-op/, art-pk/, art-pj/, art-nm/)
+          for g in rb:riftbound op:onepiece pk:pokemon pj:pokemon_jp nm:mythos mg:magic; do
             python tools/build_art_index.py --game ${g%%:*} --data app/data/${g#*:}.json --models app/models --art imgrepo/art-${g%%:*} || \
               python tools/build_art_index.py --game ${g%%:*} --data app/data/${g#*:}.json --models app/models --art imgrepo/art-${g%%:*} --no-download || \
               { git checkout -- app/models/index-${g%%:*}.*; echo "Index d'illustrations ${g#*:} non complété ce soir"; }

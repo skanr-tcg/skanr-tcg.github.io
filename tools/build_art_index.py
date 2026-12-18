@@ -1,4 +1,4 @@
-"""Keep an artwork index (app/models/index-<game>.*) in step with the game's card base, for Riftbound, One Piece, Pokémon, Naruto Mythos, Magic.
+"""Keep an artwork index (app/models/index-<game>.*) in step with the game's card base, for Riftbound, One Piece, Pokémon (and Pokémon JP), Naruto Mythos, Magic.
 (Yu-Gi-Oh has its own script, build_visual_index.py: its index is keyed by card id, not by image.)
 
 The app looks a recognised artwork up by its card index in the base ("ids"). The base is rebuilt each night and
@@ -12,11 +12,11 @@ With no index yet (or another art box) the whole index is built: run it once on 
 The index carries a short hash in index-<game>.json: phones download index-<game>.bin again only when it changed.
 If an image cannot be downloaded, the card is left out and tried again on the next run.
 
-Usage: python tools/build_art_index.py --game rb|op|pk|nm|mg --data app/data/riftbound.json --models app/models --art imgrepo/art-rb
+Usage: python tools/build_art_index.py --game rb|op|pk|pj|nm|mg --data app/data/riftbound.json --models app/models --art imgrepo/art-rb
        [--no-download] [--max N] [--full DIR (also keep the whole card images, for tests)]
 Needs: numpy, pillow, onnxruntime.
 """
-import argparse, base64, hashlib, io, json, os, re, sys, time, urllib.error, urllib.request
+import argparse, base64, hashlib, io, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -28,6 +28,15 @@ GAMES = {
     # One Piece: the images carry a big "SAMPLE" across 40–58 % of the height: the box stays above it
     "op": {"art": [0.05, 0.08, 0.88, 0.32], "query": "", "threads": 3},
     "pk": {"art": [0.10, 0.12, 0.80, 0.38], "query": "/high.jpg", "threads": 4, "rotate": True},   # image keys are paths: en/base/base4/1
+    # Pokémon JP (tools/build_pokemon_jp.py): same card layout; keys "l:SV4a/SV4a_360" (Limitless, 274 px picture: enough for
+    # the 224 px model), "p:311/Bulbasaur.EXP.1.37251" (Pokellector, 278 px) or "t:ja/SV/SV4a/360" (TCGdex)
+    # alt: the second picture (Bulbapedia, tools/import_pj_bulbapedia.py) when the first one is missing
+    "pj": {"art": [0.10, 0.12, 0.80, 0.38], "query": "", "threads": 4, "rotate": True, "alt": 3,
+           "url": lambda base, k: f"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/{k[2:]}_R_JP_SM.png" if k.startswith("l:")
+           else f"https://den-cards.pokellector.com/{k[2:]}.thumb.png" if k.startswith("p:")   # oldest sets (Pokellector)
+           else f"https://archives.bulbagarden.net/media/upload/{k[2:]}" if k.startswith("b:")   # Bulbapedia
+           else f"https://images.pokemontcg.io/{k[2:]}.png" if k.startswith("g:")   # international reprint (same artwork)
+           else f"https://assets.tcgdex.net/{k[2:]}/high.jpg"},
     # NARUTO Mythos: a big "SAMPLE" across 44–56 % of the height: the box stays between the name and it.
     # Landscape cards (Missions, some Attachments) do not fit a portrait box: left out for now.
     # alt: column of the card row with another picture of the same card (French), tried when the first one is missing
@@ -46,6 +55,20 @@ def fname(key):
     return re.sub(r"\.(jpe?g|png|webp)$", "", re.sub(r"[^\w.-]", "_", key)) + ".jpg"
 
 
+SLOW = {"archives.bulbagarden.net": 1.0}   # seconds between two downloads from these sites (Bulbapedia asks for a slow pace)
+_slow_lock, _slow_last = threading.Lock(), {}
+
+
+def pace(url):
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if host in SLOW:
+        with _slow_lock:
+            wait = _slow_last.get(host, 0) + SLOW[host] - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            _slow_last[host] = time.time()
+
+
 def fetch(key, url, a, art, alt=None):
     """The card's cut artwork (PIL image) or None. alt: another address of the same card, if the first one is missing."""
     path = os.path.join(a.art, fname(key))
@@ -60,6 +83,7 @@ def fetch(key, url, a, art, alt=None):
         elif not url.startswith("http"):     # picture kept in the repository (One Piece DON!!: app/op-don)
             img = Image.open(url).convert("RGB")
         else:
+            pace(url)
             req = urllib.request.Request(url, headers={"User-Agent": "card-scanner-index/1.0 (one-time download, self-hosted)"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 img = Image.open(io.BytesIO(r.read())).convert("RGB")
@@ -69,10 +93,10 @@ def fetch(key, url, a, art, alt=None):
                 img.save(full, quality=90)
             time.sleep(0.1)
     except urllib.error.HTTPError as e:
-        if e.code == 404 and alt:
+        if e.code in (403, 404) and alt:        # Limitless answers 403 for a picture it does not have
             a.missing.add(key + "|alt")      # the other picture is tried once only
             return fetch(key, alt, a, art)
-        if e.code == 404:                    # no image on the site: not asked again (list kept in --art)
+        if e.code in (403, 404):             # no image on the site: not asked again (list kept in --art)
             a.missing.add(key)
         print("téléchargement impossible", key, e)
         return None
@@ -124,7 +148,7 @@ def main():
     url = lambda base, k: os.path.join(root, "op-don", k[5:]) if k.startswith("@don/") else os.path.join(root, "op-alt", k[5:]) if k.startswith("@alt/") else web(base, k)
     pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
     ac = g.get("alt")
-    alt = {c[2]: data["img"] + c[ac] + g["query"] for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}
+    alt = {c[2]: web(data["img"], c[ac]) for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}   # same address rule
 
     keep = [k for k, key in enumerate(keys) if key in pos]
     gone = len(keys) - len(keep)

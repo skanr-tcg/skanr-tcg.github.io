@@ -12,7 +12,7 @@ const extBanner = () => extensionFound()
   ? `<a class="extban on" href="extension.html" title="Guide de l'extension SkanR"><img src="../icons/icon-192.png" alt=""><span><b>Extension SkanR</b><small>installée ✓ · voir le guide</small></span></a>`
   : `<a class="extban" href="extension.html"><img src="../icons/icon-192.png" alt=""><span><b>Extension SkanR pour Cardmarket</b><small>Installer en 5 min, guidé ›</small></span></a>`;
 
-const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", mg: "magic.svg" };
+const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", pj: "pokemon-jp.png", mg: "magic.svg" };
 let moveTab = "up";
 
 /* une valeur par jour, gardée dans ce navigateur : la courbe se construit au fil des visites */

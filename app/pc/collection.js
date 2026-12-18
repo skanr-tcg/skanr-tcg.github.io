@@ -299,7 +299,7 @@ async function bulk(act, v) {
 const CM_LANG = { English: 1, French: 2, German: 3, Spanish: 4, Italian: 5 }, CM_COND = { MT: 1, NM: 2, EX: 3, GD: 4, LP: 5, PL: 6, PO: 7 };
 export const cmLink = (it) => { const id = cmIdOf(it), g = GAMES[it.game]?.cm || "YuGiOh", f = new URLSearchParams();
   if (CM_LANG[it.lang]) f.set("language", CM_LANG[it.lang]); if (it.condition) f.set("minCondition", CM_COND[it.condition]);
-  if (it.game === "ygo" || it.game === "pk") f.set("isFirstEd", it.first_ed ? "Y" : "N");
+  if (it.game === "ygo" || it.game === "pk" || it.game === "pj") f.set("isFirstEd", it.first_ed ? "Y" : "N");
   return id ? `https://www.cardmarket.com/fr/${g}/Products?idProduct=${id}&${f}` : `https://www.cardmarket.com/fr/${g}/Products/Search?searchString=${encodeURIComponent(it.extra?.nameEN || it.name)}&${f}`; };
 function drawer(id) {
   const it = S.items.find((x) => x.id === id); if (!it) return closeDrawer();

@@ -3,9 +3,9 @@
    Écriture : fichier accepté par « Lister en masse » et par BetterCardMarket. Règles reprises d'app.js (export / import). */
 import { GAMES, dataFor, candidatesFor, cmPrice, priceRow, shownPrice } from "./games.js";
 
-export const LANGS = ["French", "English", "German", "Italian", "Spanish", "Portuguese"];
+export const LANGS = ["French", "English", "German", "Italian", "Spanish", "Portuguese", "Japanese"];   // Japanese : Pokémon JP
 export const CONDS = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
-export const REGION_OF = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "SP", Portuguese: "PT" };
+export const REGION_OF = { French: "FR", English: "EN", German: "DE", Italian: "IT", Spanish: "SP", Portuguese: "PT", Japanese: "JP" };
 const HEAD = ["cardmarketId", "quantity", "name", "set", "setCode", "cn", "condition", "language", "isFirstEd", "isSigned", "price", "comment", "nameDE", "nameES", "nameFR", "nameIT", "rarity", "listedAt", "idExpansion"];
 const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
 
@@ -38,6 +38,7 @@ export function cmIdOf(it) {
   const row = rows.find((r) => r[0] === it.extra?.card && r[2] === it.rarity) || (same.length === 1 ? same[0] : undefined);
   if (row && typeof row[3] === "number" && row[3]) return row[3];
   if (row && Array.isArray(row[3]) && row[3].length === 1) return row[3][0];
+  if (row && Array.isArray(row[3]) && row[3].length > 1 && Array.isArray(row[5]) && row[5][0] === "normale") return row[3][0];   // Pokémon JP : la carte normale, pas un motif
   if (row && Array.isArray(row[3]) && row[3].length > 1) return Math.max(...row[3]);   // version non choisie : la plus récente, comme l'appli par défaut
   return "";
 }
@@ -103,12 +104,14 @@ function keyOfCm(game, cmId) {
 }
 
 /** Lit un CSV Cardmarket / SkanR / PowerTools : lignes prêtes pour la collection (sans id ni source), et les lignes illisibles. */
-export function readCardmarketCsv(text, game = "ygo") {
+export function readCardmarketCsv(text, game0 = "ygo") {
   const rows = parseCsv(text), head = (rows.shift() || []).map((h) => h.trim());
   if (!head.includes("cardmarketId") || !head.includes("quantity")) throw new Error("Ce fichier n'est pas un CSV Cardmarket (colonnes cardmarketId et quantity absentes).");
   const out = [], bad = [];
   rows.forEach((cells, n) => {
     const r = Object.fromEntries(head.map((h, i) => [h, cells[i] ?? ""]));
+    // un export Pokémon de Cardmarket mélange les langues : les cartes japonaises vont dans « Pokémon JP » (sa base), les autres dans « Pokémon »
+    const game = (game0 === "pk" || game0 === "pj") && dataFor("pk") && dataFor("pj") ? (r.language === "Japanese" ? "pj" : "pk") : game0;
     const setCode = String(r.setCode || "").toUpperCase().replace(/-[A-Z]$/, ""), cn = String(r.cn || "").trim(), cmId = parseInt(r.cardmarketId, 10) || 0;
     const qty = parseInt(r.quantity, 10) || 0;
     if (!qty || (!setCode && !cmId)) { bad.push({ line: n + 2, why: !qty ? "quantité vide" : "ni code de set ni identifiant", raw: cells.join(" · ").slice(0, 80) }); return; }
@@ -121,7 +124,7 @@ export function readCardmarketCsv(text, game = "ygo") {
     const nameEN = c ? D.cards[c.card][0] : cleanCmName(r.name), nameFR = (c && D.cards[c.card][1]) || cleanCmName(r.nameFR) || nameEN;
     out.push({
       line: n + 2, known: !!c, ambiguous: !c && cands.length > 1, cands,
-      row: { game, card_key: key, code: setCode ? `${setCode}-${REGION_OF[lang] || "EN"}${cn}` : "", cm_id: cmId || null,
+      row: { game, card_key: key, code: setCode ? (game === "pj" ? `${setCode} ${cn}` : `${setCode}-${REGION_OF[lang] || "EN"}${cn}`) : "", cm_id: cmId || null,
         name: lang === "French" ? nameFR : nameEN, set_name: c?.set || r.set || setCode, rarity: r.rarity || c?.rarity || "",
         lang, condition: CONDS.includes(r.condition) ? r.condition : null, first_ed: !["rb", "mg", "op"].includes(game) && String(r.isFirstEd).toLowerCase() === "true",
         foil: (game === "rb" || game === "mg") && String(r.isFoil ?? (game === "rb" ? r.isFirstEd : "")).toLowerCase() === "true", signed: String(r.isSigned).toLowerCase() === "true",

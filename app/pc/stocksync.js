@@ -6,6 +6,7 @@
    Aperçu avant d'écrire ; la dernière mise à jour peut être annulée (valeurs d'avant gardées dans ce navigateur). */
 import { S, patch, insertRows, softDelete, uid, changed } from "./store.js";
 import { cmIdOf } from "../core/csv.js";
+import { GAMES } from "../core/games.js";
 
 const keyOf = (x, comment = true) => [x.game, +(x.cm_id || 0) || cmIdOf(x) || x.card_key, x.lang, x.condition || "", !!x.first_ed, comment ? (x.comment || "").trim() : ""].join("|");
 const UNDO = "pc-stocksync-undo";
@@ -16,7 +17,8 @@ export function planSync(imp) {
   // fichier regroupé par exemplaire ET par prix : sur Cardmarket, un même exemplaire peut être en vente à plusieurs prix
   const csv = new Map();
   for (const r of imp.rows) { const k = keyOf(r.row), kp = k + "@" + pk(r.row.price); const c = csv.get(kp) || { k, row: r.row, qty: 0, price: r.row.price ?? null }; c.qty += r.row.qty; csv.set(kp, c); }
-  const mine = S.items.filter((i) => i.game === g && i.status !== "vendu"), cm = mine.filter((i) => i.status === "cm");
+  // même jeu Cardmarket : un export Pokémon couvre « Pokémon » et « Pokémon JP » (cartes japonaises)
+  const mine = S.items.filter((i) => (i.game === g || (GAMES[i.game] && GAMES[i.game].cm === GAMES[g]?.cm)) && i.status !== "vendu"), cm = mine.filter((i) => i.status === "cm");
   const group = (list, f) => { const m = new Map(); for (const i of list) { const k = f(i); if (!m.has(k)) m.set(k, []); m.get(k).push(i); } return m; };
   const exact = group(cm, (i) => keyOf(i) + "@" + pk(i.price)), strict = group(cm, (i) => keyOf(i)), loose = group(cm, (i) => keyOf(i, false)), other = group(mine.filter((i) => i.status !== "cm"), (i) => keyOf(i));
   const used = new Set(), plan = { game: g, same: 0, changed: [], added: [], missing: [] }, left = [];

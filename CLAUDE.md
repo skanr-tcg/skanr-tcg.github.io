@@ -16,6 +16,15 @@ il demande « commit » quand il valide.
 - Identifiants Cardmarket Pokémon (vérifie / corrige ceux de TCGdex) : `python tools/import_pk_catalog.py <export-Pokemon.csv>` →
   `tools/pokemon_cm_ids.json` (commité, lu par `build_pokemon.py` ; éditions asiatiques écartées) ; à refaire de temps en temps.
   Images Pokémon de secours : pokemontcg.io (chaque nuit) puis `tools/pokemon_extra_images.json` (produits TCGplayer, kits du dresseur, McDonald's…, liste figée).
+- **Pokémon JP** (jeu `pj`, cartes japonaises, à part de `pk`) : `python tools/build_pokemon_jp.py [--cache <dossier>]` → `app/data/pokemon_jp.json`
+  (Limitless TCG depuis 2010, TCGdex `data-asia` avant, Pokellector pour les images d'avant 2010, noms EN/FR via PokeAPI).
+  Produits Cardmarket : `python tools/import_pj_catalog.py <export-Pokemon.csv>` → `tools/pokemon_jp_cm_ids.json` (commité, tout le catalogue ;
+  à refaire avec un catalogue à jour). Images des cartes que ces sources n'ont pas (1996-2009, promos, decks) :
+  `python tools/import_pj_bulbapedia.py [--cache <dossier>]` après `build_pokemon_jp.py` (API Bulbapedia, ~30 min ; réimpression
+  internationale de même niveau via pokemontcg.io) → `tools/pokemon_jp_pictures.json` (commité, relu par `build_pokemon_jp.py`), puis relancer
+  `build_pokemon_jp.py`. But : toute carte japonaise du catalogue Cardmarket est dans la base, avec une image, dans l'index
+  (les « Additionals » motif Poké Ball / Master Ball = versions « normale / motif 1 / motif 2 » de la carte normale, l'export prend « normale » par défaut). Index d'images : `py -3.12 tools/build_art_index.py --game pj --data app/data/pokemon_jp.json --models app/models --art <dossier> --max 30000`
+  (onnxruntime n'existe pas pour Python 3.15). Import CSV : les lignes « Japanese » d'un export Pokémon vont dans `pj`.
 - Index d'illustrations Riftbound / One Piece : `python tools/build_art_index.py --game rb|op --data app/data/<base>.json --models app/models --art <dossier>`
   (chaque nuit dans le workflow : remet les numéros de cartes en face de la base et ajoute les nouvelles cartes).
 - Serveur local : `python -m http.server 8766 --directory app` (config `card-scanner` de
