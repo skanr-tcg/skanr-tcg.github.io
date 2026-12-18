@@ -106,106 +106,136 @@ function coarseQuad(sm) {
     for (let c = 0; c < 3; c++) lb[c] = plane[c][0] + plane[c][1] * u + plane[c][2] * v;
     const dv = cdist(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], lb); dist[i] = dv; hist[Math.min(255, dv * 0.577) | 0]++;
   }
-  // seuil d'Otsu
+  // deux seuils : Otsu (sépare le gros de la carte du fond) et un seuil bas réglé sur le bruit du fond lui-même
+  // (garde les bordures pâles, jaune clair ou argent sur fond blanc, qu'Otsu range souvent avec le fond)
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
   let wB = 0, sB = 0, best = -1, t = 40;
   for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * hist[i];
     const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; t = i; } }
-  const thr = Math.max(18, (t + 0.5) / 0.577);
-  let m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = dist[i] > thr ? 1 : 0;
-  // fermeture (dilatation puis érosion 3×3, deux fois) : bouche les trous de l'illustration
+  const otsu = Math.max(18, (t + 0.5) / 0.577), bd = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < band || x >= w - band || y < band || y >= h - band) && !((x + y) % 3)) bd.push(dist[y * w + x]);
+  const bm = median(bd), low = Math.min(otsu, Math.max(15, 2.5 * bm + 10)); // fond typique ×2,5 (pas sa dispersion : une ombre la gonfle)
   const morph = (src, dil) => { const o = new Uint8Array(n);
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; let v = dil ? 0 : 1;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const s = src[i + dy * w + dx]; if (dil ? s : !s) { v = dil ? 1 : 0; dy = 2; break; } }
       o[i] = v; } return o; };
-  m = morph(morph(morph(morph(m, true), true), false), false);
-  // plus grande composante connexe
-  const lab = new Int32Array(n), stack = new Int32Array(n); let bestLab = 0, bestN = 0, cur = 0;
-  for (let s = 0; s < n; s++) {
-    if (!m[s] || lab[s]) continue; cur++; let top = 0, cnt = 0; stack[top++] = s; lab[s] = cur;
-    while (top) { const i = stack[--top]; cnt++; const x = i % w;
-      if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = cur; stack[top++] = i - 1; }
-      if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = cur; stack[top++] = i + 1; }
-      if (i >= w && m[i - w] && !lab[i - w]) { lab[i - w] = cur; stack[top++] = i - w; }
-      if (i < n - w && m[i + w] && !lab[i + w]) { lab[i + w] = cur; stack[top++] = i + w; } }
-    if (cnt > bestN) { bestN = cnt; bestLab = cur; }
-  }
-  if (bestN < n * 0.04) return { err: "Carte introuvable : pose-la sur un fond uni bien contrasté et prends-la en entier." };
-  // contour → enveloppe convexe
-  const pts = []; let touch = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (lab[i] !== bestLab) continue;
-    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { touch++; pts.push([x, y]); continue; }
-    if (lab[i - 1] !== bestLab || lab[i + 1] !== bestLab || lab[i - w] !== bestLab || lab[i + w] !== bestLab) pts.push([x, y]); }
-  if (touch > (w + h) * 0.15) return { err: "La carte touche le bord de la photo : recule un peu pour laisser une marge autour." };
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], hi = [];
-  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
-  let hull = lo.slice(0, -1).concat(hi.slice(0, -1));
-  if (hull.length > 90) { const st = hull.length / 90; hull = Array.from({ length: 90 }, (_, i) => hull[Math.floor(i * st)]); }
-  // quadrilatère d'aire maximale inscrit dans l'enveloppe
-  const H = hull.length, tri = (a, b, c) => Math.abs(cross(hull[a], hull[b], hull[c])) / 2;
-  let bestA = -1, quad = null;
-  for (let i = 0; i < H; i++) for (let j = i + 2; j < H; j++) {
-    let a1 = -1, k1 = -1, a2 = -1, k2 = -1;
-    for (let k = i + 1; k < j; k++) { const a = tri(i, j, k); if (a > a1) { a1 = a; k1 = k; } }
-    for (let k = j + 1; k < i + H; k++) { const kk = k % H; if (kk === i) continue; const a = tri(i, j, kk); if (a > a2) { a2 = a; k2 = kk; } }
-    if (k1 >= 0 && k2 >= 0 && a1 + a2 > bestA) { bestA = a1 + a2; quad = [hull[i], hull[k1], hull[j], hull[k2]]; }
+  const quads = [];
+  for (const thr of low < otsu - 4 ? [low, otsu] : [otsu]) {
+    let m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = dist[i] > thr ? 1 : 0;
+    m = morph(morph(morph(morph(m, true), true), false), false); // fermeture : bouche les trous de l'illustration
+    const lab = new Int32Array(n), stack = new Int32Array(n), sizes = [0]; let cur = 0;
+    for (let s0 = 0; s0 < n; s0++) {
+      if (!m[s0] || lab[s0]) continue; cur++; let top = 0, cnt = 0; stack[top++] = s0; lab[s0] = cur;
+      while (top) { const i = stack[--top]; cnt++; const x = i % w;
+        if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = cur; stack[top++] = i - 1; }
+        if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = cur; stack[top++] = i + 1; }
+        if (i >= w && m[i - w] && !lab[i - w]) { lab[i - w] = cur; stack[top++] = i - w; }
+        if (i < n - w && m[i + w] && !lab[i + w]) { lab[i + w] = cur; stack[top++] = i + w; } }
+      sizes.push(cnt);
+    }
+    const big = sizes.map((c, l) => [c, l]).filter(([c, l]) => l && c >= n * 0.04).sort((a, b) => b[0] - a[0]).slice(0, 4);
+    for (const [cnt, L] of big) {
+      const pts = []; let touch = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (lab[i] !== L) continue;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { touch++; pts.push([x, y]); continue; }
+        if (lab[i - 1] !== L || lab[i + 1] !== L || lab[i - w] !== L || lab[i + w] !== L) pts.push([x, y]); }
+      if (touch > (w + h) * 0.15) continue;
+      pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const lo = [], hi = [];
+      for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+      let hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+      if (hull.length > 90) { const st = hull.length / 90; hull = Array.from({ length: 90 }, (_, i) => hull[Math.floor(i * st)]); }
+      // quadrilatère d'aire maximale inscrit dans l'enveloppe
+      const H = hull.length, tri = (a, b, c) => Math.abs(cross(hull[a], hull[b], hull[c])) / 2;
+      let bestA = -1, quad = null;
+      for (let i = 0; i < H; i++) for (let j = i + 2; j < H; j++) {
+        let a1 = -1, k1 = -1, a2 = -1, k2 = -1;
+        for (let k = i + 1; k < j; k++) { const a = tri(i, j, k); if (a > a1) { a1 = a; k1 = k; } }
+        for (let k = j + 1; k < i + H; k++) { const kk = k % H; if (kk === i) continue; const a = tri(i, j, kk); if (a > a2) { a2 = a; k2 = kk; } }
+        if (k1 >= 0 && k2 >= 0 && a1 + a2 > bestA) { bestA = a1 + a2; quad = [hull[i], hull[k1], hull[j], hull[k2]]; }
+      }
+      if (!quad || bestA < n * 0.04) continue;
+      // sommets approximatifs : droite ajustée sur les points du contour proches de chaque côté, puis intersections
+      const sideLines = [];
+      for (let k = 0; k < 4; k++) {
+        const a = quad[k], b = quad[(k + 1) % 4], Ls = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / Ls, (b[1] - a[1]) / Ls];
+        const near = pts.filter((p) => { const dx = p[0] - a[0], dy = p[1] - a[1], tt = (dx * u[0] + dy * u[1]) / Ls;
+          return tt > 0.15 && tt < 0.85 && Math.abs(dx * -u[1] + dy * u[0]) < Math.max(4, Ls * 0.03); });
+        sideLines.push(near.length >= 8 ? fitLine(near) : { p: a, u });
+      }
+      const q2 = []; for (let k = 0; k < 4; k++) q2.push(intersect(sideLines[(k + 3) % 4], sideLines[k]));
+      if (q2.every((p) => p && p[0] > -w * 0.1 && p[0] < w * 1.1 && p[1] > -h * 0.1 && p[1] < h * 1.1)) quad = q2;
+      // une carte remplit son quadrilatère (une ombre ou un objet quelconque non)
+      quads.push({ quad, area: bestA, fill: cnt / bestA, thr });
+    }
   }
-  if (!quad || bestA < n * 0.04) return { err: "Carte introuvable : pose-la sur un fond uni bien contrasté." };
-  // les sommets de l'enveloppe échantillonnée sont approximatifs : droite ajustée sur les points du contour
-  // proches de chaque côté (hors coins arrondis), puis intersections
-  const sideLines = [];
-  for (let s = 0; s < 4; s++) {
-    const a = quad[s], b = quad[(s + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
-    const near = pts.filter((p) => { const dx = p[0] - a[0], dy = p[1] - a[1], t = (dx * u[0] + dy * u[1]) / L;
-      return t > 0.15 && t < 0.85 && Math.abs(dx * -u[1] + dy * u[0]) < Math.max(4, L * 0.03); });
-    sideLines.push(near.length >= 8 ? fitLine(near) : { p: a, u });
-  }
-  const q2 = []; for (let s = 0; s < 4; s++) q2.push(intersect(sideLines[(s + 3) % 4], sideLines[s]));
-  if (q2.every((p) => p && p[0] > -w * 0.1 && p[0] < w * 1.1 && p[1] > -h * 0.1 && p[1] < h * 1.1)) quad = q2;
-  return { quad, bg };
+  const rect = quads.filter((q) => q.fill > 0.85).sort((a, b) => b.area - a.area);
+  if (!rect.length) return { plane, bg, err: "Carte introuvable : pose-la sur un fond uni bien contrasté et prends-la en entier." };
+  return { quad: rect[0].quad, quads: rect, bg, plane };
 }
 
-/* ---------- 2. affinage des bords sur la photo pleine résolution ---------- */
+/* ---------- 2. affinage des bords sur la photo pleine résolution ----------
+   Pour chaque côté : le long de 90 profils perpendiculaires, tous les sauts de couleur nets (maxima locaux du
+   gradient) ; puis les droites presque parallèles au côté qui passent par beaucoup de ces sauts (tirage au sort
+   de paires, comme RANSAC). Parmi les droites bien soutenues, la plus à l'extérieur est le bord de la carte
+   (plus à l'intérieur : le cadre imprimé ; dehors, une ombre douce ne fait pas de saut net). */
 function refineQuad(img, quad, radius, minG = 30) {
   const c = [0, 0]; for (const p of quad) { c[0] += p[0] / 4; c[1] += p[1] / 4; }
   const lines = [], tmp = [0, 0, 0];
-  for (let s = 0; s < 4; s++) {
-    const a = quad[s], b = quad[(s + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (let sd = 0; sd < 4; sd++) {
+    const a = quad[sd], b = quad[(sd + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; let nr = [-u[1], u[0]];
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if ((mid[0] - c[0]) * nr[0] + (mid[1] - c[1]) * nr[1] < 0) nr = [-nr[0], -nr[1]]; // normale vers l'extérieur
-    const pts = [], N = 90, step = 0.5, K = Math.ceil(radius / step);
-    const prof = new Float32Array(2 * K + 1), col = new Float32Array((2 * K + 1) * 3);
+    const N = 90, step = 0.5, K = Math.ceil(radius / step), M = 2 * K + 1;
+    const col = new Float32Array(M * 3), gr = new Float32Array(M), cands = []; // cands : [t, décalage, force, indice du profil]
     for (let q = 0; q < N; q++) {
       const t = 0.14 + 0.72 * q / (N - 1), bx = a[0] + (b[0] - a[0]) * t, by = a[1] + (b[1] - a[1]) * t;
       for (let k = -K; k <= K; k++) { // moyenne sur 3 points le long du bord
         let r = 0, g = 0, bl = 0; for (const o of [-1.5, 0, 1.5]) { sample(img, bx + nr[0] * k * step + u[0] * o, by + nr[1] * k * step + u[1] * o, tmp); r += tmp[0]; g += tmp[1]; bl += tmp[2]; }
         const j = (k + K) * 3; col[j] = r / 3; col[j + 1] = g / 3; col[j + 2] = bl / 3;
       }
-      // fond local : moyenne des 4 échantillons les plus à l'extérieur
-      const lb = [0, 0, 0]; for (let k = 2 * K - 3; k <= 2 * K; k++) for (let c = 0; c < 3; c++) lb[c] += col[k * 3 + c] / 4;
-      for (let k = 0; k <= 2 * K; k++) prof[k] = cdist(col[k * 3], col[k * 3 + 1], col[k * 3 + 2], lb);
-      // la carte vers le fond : chute la plus forte (pas la plus à l'extérieur : l'ombre portée en fait une aussi)
-      const g = (k) => (prof[k - 2] + 2 * prof[k - 1]) - (2 * prof[k + 1] + prof[k + 2]);
-      let bi = -1, bv = 0;
-      for (let k = 2; k < 2 * K - 1; k++) { const v = g(k); if (v > bv) { bv = v; bi = k; } }
-      if (bi < 0 || bv < minG) continue;
-      let off = 0; if (bi > 2 && bi < 2 * K - 2) { const gl = g(bi - 1), gr = g(bi + 1), den = gl - 2 * bv + gr; if (den < 0) off = 0.5 * (gl - gr) / den; }
-      const sOff = (bi - K + off) * step;
-      pts.push([bx + nr[0] * sOff, by + nr[1] * sOff, bv]);
+      for (let k = 2; k < M - 2; k++) { const i = (k - 2) * 3, j = (k + 2) * 3; gr[k] = cdist(col[i], col[i + 1], col[i + 2], [col[j], col[j + 1], col[j + 2]]); }
+      for (let k = 3; k < M - 3; k++) {
+        if (gr[k] < minG || gr[k] < gr[k - 1] || gr[k] < gr[k + 1]) continue;
+        const den = gr[k - 1] - 2 * gr[k] + gr[k + 1], off = den < 0 ? 0.5 * (gr[k - 1] - gr[k + 1]) / den : 0;
+        cands.push([t * L, (k - K + off) * step, gr[k], q]);
+      }
     }
-    if (pts.length < 12) return null;
-    const ln = fitLine(pts); ln.found = pts.length / N; ln.strength = median(pts.map((p) => p[2])); lines.push(ln);
+    // droites de soutien : paires de sauts pris sur deux profils éloignés
+    const byQ = Array.from({ length: N }, () => []); for (const cd of cands) byQ[cd[3]].push(cd);
+    const filled = byQ.map((l, q) => q).filter((q) => byQ[q].length);
+    if (filled.length < 12) return null;
+    let found = [], seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x80000000); // tirage reproductible
+    const tol = 1.4, maxSlope = 0.09; // le contour de départ peut être penché de quelques degrés (coins du modèle)
+    for (let it = 0; it < 600; it++) {
+      const q1 = filled[(rnd() * filled.length) | 0], q2 = filled[(rnd() * filled.length) | 0];
+      if (Math.abs(q1 - q2) < N / 4) continue;
+      const p1 = byQ[q1][(rnd() * byQ[q1].length) | 0], p2 = byQ[q2][(rnd() * byQ[q2].length) | 0];
+      const slope = (p2[1] - p1[1]) / (p2[0] - p1[0]); if (Math.abs(slope) > maxSlope) continue;
+      const off0 = p1[1] - slope * p1[0];
+      let sup = 0; const inl = [];
+      for (let q = 0; q < N; q++) { let bestd = tol, bc = null; for (const cd of byQ[q]) { const dd = Math.abs(cd[1] - (off0 + slope * cd[0])); if (dd < bestd) { bestd = dd; bc = cd; } } if (bc) { sup++; inl.push(bc); } }
+      found.push({ sup, inl, mean: off0 + slope * (L / 2) });
+    }
+    if (!found.length) return null;
+    const bestSup = Math.max(...found.map((f) => f.sup));
+    if (bestSup < N * 0.3) return null;
+    // la plus à l'extérieur parmi celles soutenues par au moins 40 % de la meilleure (et 25 % des profils)
+    const good = found.filter((f) => f.sup >= Math.max(N * 0.25, bestSup * 0.4)).sort((x, y) => y.mean - x.mean);
+    const pick = good[0];
+    const pts = pick.inl.map((cd) => [a[0] + u[0] * cd[0] + nr[0] * cd[1], a[1] + u[1] * cd[0] + nr[1] * cd[1], cd[2]]);
+    const ln = fitLine(pts); ln.found = pick.sup / N; ln.strength = median(pts.map((p) => p[2])); lines.push(ln);
   }
-  const q = []; for (let s = 0; s < 4; s++) { const p = intersect(lines[(s + 3) % 4], lines[s]); if (!p) return null; q.push(p); }
+  const q = []; for (let k = 0; k < 4; k++) { const p = intersect(lines[(k + 3) % 4], lines[k]); if (!p) return null; q.push(p); }
   // note du contour : bords trouvés tout du long, droits, et proportions d'une carte (88/63, à la perspective près)
-  const L = (i) => Math.hypot(q[(i + 1) % 4][0] - q[i][0], q[(i + 1) % 4][1] - q[i][1]);
-  const r = (L(0) + L(2)) / (L(1) + L(3)), asp = Math.max(r, 1 / r) / (CARD_H / CARD_W);
-  const score = lines.reduce((s, l) => s + l.found * l.inliers, 0) / 4 - Math.max(0, Math.abs(asp - 1) - 0.06) * 4
-    - lines.reduce((s, l) => s + Math.min(1, l.rms / 3), 0) / 8;
+  const Ls = (i) => Math.hypot(q[(i + 1) % 4][0] - q[i][0], q[(i + 1) % 4][1] - q[i][1]);
+  const r = (Ls(0) + Ls(2)) / (Ls(1) + Ls(3)), asp = Math.max(r, 1 / r) / (CARD_H / CARD_W);
+  const score = lines.reduce((sum, l) => sum + l.found * l.inliers, 0) / 4 - Math.max(0, Math.abs(asp - 1) - 0.06) * 4
+    - lines.reduce((sum, l) => sum + Math.min(1, l.rms / 3), 0) / 8;
   return { quad: q, lines, score, asp };
 }
 
@@ -303,30 +333,71 @@ function poseCorners(img) {
 }
 const refine2 = (img, quad, s, r0 = Math.max(14, 4 * s), minG = 30) => { const a = refineQuad(img, quad, r0, minG); if (!a) return null; const b = refineQuad(img, a.quad, Math.max(5, 1.2 * s), minG); return b && b.score >= a.score - 0.05 ? b : a; };
 
-/* Repère la carte : contour par la couleur et contour du modèle, chacun affiné, le mieux noté gagne. */
+/* Morceau de la photo (zone x0,y0 → x1,y1) réduit à maxSide pixels au plus. */
+function cropDown(img, R, maxSide, poly = null) {
+  const W = R[2] - R[0], H = R[3] - R[1], k = Math.min(1, maxSide / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high";
+  if (poly) { // seulement l'intérieur du polygone ; dehors, la couleur de son bord intérieur (le nouveau fond)
+    const tmp = [0, 0, 0], Rr = [], Gg = [], Bb = [];
+    for (let i = 0; i < 4; i++) for (let t = 0.05; t < 0.96; t += 0.03) { const a = poly[i], b = poly[(i + 1) % 4];
+      sample(img, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, tmp); Rr.push(tmp[0]); Gg.push(tmp[1]); Bb.push(tmp[2]); }
+    ctx.fillStyle = `rgb(${median(Rr)},${median(Gg)},${median(Bb)})`; ctx.fillRect(0, 0, w, h);
+    ctx.beginPath(); poly.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"]((p[0] - R[0]) * k, (p[1] - R[1]) * k)); ctx.closePath(); ctx.clip();
+  }
+  ctx.drawImage(img.canvas, R[0], R[1], W, H, 0, 0, w, h);
+  return { w, h, d: ctx.getImageData(0, 0, w, h).data, k };
+}
+const quadOk = (det) => { const res = measure(det); return { res, ok: det.sure && plausible(res) }; };
+
+/* Repère la carte. Par la couleur, du plus grand au plus petit : si le rectangle trouvé n'a pas des bordures de
+   carte (une enveloppe, un classeur, un tapis sous la carte), on cherche à l'intérieur, son contenu devenant le
+   fond. Puis, si rien n'est sûr, le modèle des coins du scanner. Le premier contour vraisemblable gagne. */
 export async function detect(file, onStep = () => {}) {
   onStep("Lecture de la photo…");
   const img = await loadPhoto(file);
   onStep("Recherche de la carte…");
-  const sm = downscale(img, 640), s = 1 / sm.k, cands = [];
-  const cq = coarseQuad(sm), guesses = [];
-  const bgLum = cq.bg ? 0.3 * cq.bg[0] + 0.59 * cq.bg[1] + 0.11 * cq.bg[2] : null;
-  if (!cq.err) { const g = cq.quad.map((p) => [(p[0] + 0.5) / sm.k - 0.5, (p[1] + 0.5) / sm.k - 0.5]); guesses.push(g); const r = refine2(img, g, s); if (r) cands.push({ ...r, from: "couleur" }); }
-  if (!cands.length || cands[0].score < 0.85) {
-    onStep("Recherche des coins…");
-    const pq = await poseCorners(img);
-    if (pq) { guesses.push(pq); const r = refine2(img, pq, s); if (r) cands.push({ ...r, from: "modèle" }); }
+  const cands = [], guesses = [];
+  let R = [0, 0, img.w, img.h], poly = null, bgAt = null, bgLum = null, s = 1;
+  const pack = (r, from, ctx) => ({ img, s: ctx.s, bgLum: ctx.bgLum, bgAt: ctx.bgAt, quad: orderQuad(r.quad), lines: r.lines, score: r.score, from,
+    sure: r.score > 0.5 && Math.abs(r.asp - 1) < 0.08 }); // le vrai tri : plausible() sur les bordures mesurées
+  for (let level = 0; level < 3; level++) {
+    const sm = cropDown(img, R, 640, poly), cq = coarseQuad(sm), ks = 1 / sm.k;
+    if (cq.plane) { const pl = cq.plane, r0 = R.slice(), W = R[2] - R[0], H = R[3] - R[1];
+      bgAt = (x, y) => { const u = (x - r0[0]) / W, v = (y - r0[1]) / H; return pl.map((c) => c[0] + c[1] * u + c[2] * v); };
+      bgLum = 0.3 * cq.bg[0] + 0.59 * cq.bg[1] + 0.11 * cq.bg[2]; s = ks; }
+    if (cq.err) break;
+    const toFull = (q) => q.map((p) => [R[0] + (p[0] + 0.5) * ks - 0.5, R[1] + (p[1] + 0.5) * ks - 0.5]);
+    const g = toFull(cq.quad); guesses.push(g);
+    for (const cand of cq.quads.slice(0, 4)) {
+      const r = refine2(img, toFull(cand.quad), ks, undefined, 30, bgAt);
+      if (r) { const det = pack(r, "couleur", { s: ks, bgLum, bgAt }), q = quadOk(det); cands.push(det); if (q.ok) return det; }
+    }
+    // on cherche à l'intérieur de ce rectangle (rétréci de 4 % vers son centre)
+    const cx = g.reduce((a, p) => a + p[0] / 4, 0), cy = g.reduce((a, p) => a + p[1] / 4, 0);
+    poly = g.map((p) => [cx + (p[0] - cx) * 0.96, cy + (p[1] - cy) * 0.96]);
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    const nR = [Math.max(0, Math.min(...xs)), Math.max(0, Math.min(...ys)), Math.min(img.w, Math.max(...xs)), Math.min(img.h, Math.max(...ys))];
+    if ((nR[2] - nR[0]) * (nR[3] - nR[1]) < img.w * img.h * 0.06) break;
+    R = nR.map(Math.round);
   }
+  onStep("Recherche des coins…");
+  const pq = await poseCorners(img);
+  if (pq) { guesses.push(pq);
+    // le fond autour de la carte : celui du niveau le plus intérieur où la carte est encore entière
+    for (const ctx of [{ s, bgLum, bgAt }, { s, bgLum, bgAt: null }]) {
+      const r = refine2(img, pq, ctx.s, Math.max(14, 4 * ctx.s, 0.03 * Math.max(img.w, img.h)), 30, ctx.bgAt);
+      if (r) { const det = pack(r, "modèle", ctx), q = quadOk(det); cands.push(det); if (q.ok) return det; }
+    } }
+  // rien de sûr : le mieux noté, à vérifier à la main
   cands.sort((a, b) => b.score - a.score);
-  const best = cands[0];
-  // rien de fiable : point de départ pour placer les coins à la main
-  if (!best) return { img, s, bgLum, err: cq.err || "Carte introuvable automatiquement.", quad: null, guess: guesses[0] ? orderQuad(guesses[0]) : null };
-  return { img, s, bgLum, quad: orderQuad(best.quad), lines: best.lines, score: best.score, from: best.from, sure: best.score > 0.7 && Math.abs(best.asp - 1) < 0.08 };
+  if (cands[0]) return { ...cands[0], sure: false };
+  return { img, s, bgLum, bgAt, err: "Carte introuvable automatiquement.", quad: null, guess: guesses.length ? orderQuad(guesses[guesses.length - 1]) : null };
 }
 
 /* Contour corrigé à la main : on part des coins donnés et on recolle aux bords réels (rayon plus petit). */
 export function snapQuad(det, quad) {
-  const r = refine2(det.img, quad, det.s, Math.max(40, 9 * det.s)); // coins posés au doigt : à ±1-2 mm près
+  const r = refine2(det.img, quad, det.s, Math.max(40, 9 * det.s), 30, det.bgAt); // coins posés au doigt : à ±1-2 mm près
   if (r && r.score > 0.5 && quad.every((p, i) => Math.hypot(p[0] - r.quad[i][0], p[1] - r.quad[i][1]) < 30 * det.s))
     return { ...det, quad: orderQuad(r.quad), lines: r.lines, score: r.score, sure: true, manual: true };
   return { ...det, quad: orderQuad(quad), lines: null, score: 0, sure: true, manual: true };
@@ -356,12 +427,16 @@ export async function analyse(file, onStep = () => {}) {
 }
 
 /* Les bordures mesurées ressemblent-elles à celles d'une carte Pokémon ? (sinon le contour est sans doute faux)
-   Bordures absentes (full art) : pas de verdict sur ce côté. */
+   Au moins 3 bordures trouvées (toute carte Pokémon en a une) ; une bordure absente (full art) : pas de verdict sur ce côté. */
 export function plausible(res, manual = {}) {
   const b = res.borders, w = (s) => manual[s] ?? (b[s].ok ? b[s].mm : null);
+  if (["left", "right", "top", "bottom"].filter((s) => w(s) != null).length < 3) return false; // toute carte Pokémon a une bordure
   for (const s of ["left", "right", "top", "bottom"]) { const v = w(s); if (v != null && (v < 0.25 || v > 7.5)) return false;
     if (manual[s] == null && b[s].ok && Math.abs(b[s].tiltDeg) > 2) return false; } // cadre très penché : contour faux
   const r = ratios(res, manual); if ((r.lr && r.lr.err > 4) || (r.tb && r.tb.err > 4)) return false;
+  // la bordure a la même couleur sur les 4 côtés (jaune, argent, bleu au verso…) : un côté d'une autre couleur = contour rogné
+  const refs = ["left", "right", "top", "bottom"].filter((s) => b[s].ok && manual[s] == null).map((s) => b[s].ref);
+  for (let i = 0; i < refs.length; i++) for (let j = i + 1; j < refs.length; j++) if (cdist(...refs[i], refs[j]) > 70) return false;
   const sum = (a, c) => (w(a) == null || w(c) == null ? null : w(a) + w(c));
   const lr = sum("left", "right"), tb = sum("top", "bottom");
   if (lr != null && (lr < 3.5 || lr > 10.5)) return false;
@@ -383,3 +458,4 @@ export function ratios(res, manual = {}) {
     const tot = A + C, big = Math.max(A, C) / tot * 100; return { a: A, c: C, big, pctA: A / tot * 100, err: 100 * Math.hypot(sig(a), sig(c)) / tot }; };
   return { lr: axis("left", "right"), tb: axis("top", "bottom") };
 }
+export const __dbg = { coarseQuad, downscale, refineQuad, orderQuad }; // tests (console)
