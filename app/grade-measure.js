@@ -256,7 +256,7 @@ function warp(img, quad, P) {
   const out = new ImageData(W, H), o = out.data, tmp = [0, 0, 0];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const X = x + 0.5, Y = y + 0.5, z = h[6] * X + h[7] * Y + 1;
-    sample(img, (h[0] * X + h[1] * Y + h[2]) / z - 0.5, (h[3] * X + h[4] * Y + h[5]) / z - 0.5, tmp);
+    sample(img, (h[0] * X + h[1] * Y + h[2]) / z, (h[3] * X + h[4] * Y + h[5]) / z, tmp); // coins en coordonnées d'échantillonnage : pas de décalage
     const i = (y * W + x) * 4; o[i] = tmp[0]; o[i + 1] = tmp[1]; o[i + 2] = tmp[2]; o[i + 3] = 255;
   }
   return { w: W, h: H, d: o, image: out, P };
@@ -459,3 +459,29 @@ export function ratios(res, manual = {}) {
   return { lr: axis("left", "right"), tb: axis("top", "bottom") };
 }
 export const __dbg = { coarseQuad, downscale, refineQuad, orderQuad }; // tests (console)
+
+/* ---------- loupe : un morceau de la carte redressée, pris directement sur la photo ----------
+   (permet de voir au-delà du bord de la carte, pour placer la ligne de la découpe).
+   side : côté mesuré ; depth d (mm depuis le bord, vers l'intérieur) de d0 à d1 sur un axe, position le long du
+   côté t (mm) centrée sur tc sur l'autre. Gauche / droite : profondeur à l'horizontale ; haut / bas : à la verticale.
+   Le bord de la carte est à gauche (côté gauche), à droite (côté droit), en haut (haut), en bas (bas). */
+export function loupeGeom(side, W, H, d0, d1, tc) {
+  const vert = side === "top" || side === "bottom", k = (vert ? H : W) / (d1 - d0); // pixels par mm
+  const toScreen = (d) => (side === "left" ? (d - d0) * k : side === "right" ? W - (d - d0) * k : side === "top" ? (d - d0) * k : H - (d - d0) * k);
+  const toDepth = (px) => (side === "left" || side === "top" ? px / k + d0 : (((vert ? H : W) - px) / k) + d0);
+  const toMm = (x, y) => { // pixel de la loupe → millimètres sur la carte (repère 63 × 88)
+    const d = vert ? toDepth(y) : toDepth(x), t = tc + ((vert ? x - W / 2 : y - H / 2) / k);
+    return side === "left" ? [d, t] : side === "right" ? [CARD_W - d, t] : side === "top" ? [t, d] : [t, CARD_H - d];
+  };
+  return { k, vert, toScreen, toDepth, toMm };
+}
+export function renderLoupe(det, side, W, H, d0, d1, tc) {
+  const g = loupeGeom(side, W, H, d0, d1, tc), h = homography(det.quad, [[0, 0], [CARD_W, 0], [CARD_W, CARD_H], [0, CARD_H]]);
+  const out = new ImageData(W, H), o = out.data, tmp = [0, 0, 0];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const [X, Y] = g.toMm(x + 0.5, y + 0.5), z = h[6] * X + h[7] * Y + 1;
+    sample(det.img, (h[0] * X + h[1] * Y + h[2]) / z, (h[3] * X + h[4] * Y + h[5]) / z, tmp);
+    const i = (y * W + x) * 4; o[i] = tmp[0]; o[i + 1] = tmp[1]; o[i + 2] = tmp[2]; o[i + 3] = 255;
+  }
+  return out;
+}

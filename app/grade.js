@@ -1,6 +1,7 @@
-/* Page « Pré-grading » : photo HD du recto et du verso → centrage mesuré → note maximale que le centrage
-   permet chez PSA, BGS, CGC et PCA. Indépendante du scanner (aucun modèle chargé). */
-import { detect, measure, snapQuad, ratios, plausible } from "./grade-measure.js";
+/* Page « Pré-grading » : photo HD du recto et du verso → carte repérée et redressée → parcours guidé côté par
+   côté (loupe, ligne A sur la découpe, ligne B sur le début du cadre imprimé, placées d'avance par la mesure
+   automatique) → centrage et note maximale qu'il permet chez PSA, BGS, CGC et PCA. */
+import { detect, measure, snapQuad, ratios, plausible, renderLoupe, loupeGeom, CARD_W, CARD_H } from "./grade-measure.js";
 import { SCALES, capFor } from "./grade-scales.js";
 
 const SIDES = ["left", "right", "top", "bottom"];
@@ -9,12 +10,14 @@ const FACE = { front: "Recto", back: "Verso" };
 const fmt = (v, n = 1) => v.toFixed(n).replace(".", ",");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-let root = null, face = "front", sel = "left", busy = "";
-const S = { front: null, back: null }; // { det, res, manual:{}, base:HTMLCanvasElement, edit:quad|null }
+let root = null, face = "front", busy = "", ab = "b";
+// par face : { det, res, base, lines:{côté:{a,b,adj}}, zone:{côté:mm}, step:0..3 côté en cours, 4 = résumé, edit:quad|null }
+const S = { front: null, back: null };
+const D0 = -1.5, D1 = 7.5; // la loupe montre de 1,5 mm hors de la carte à 7,5 mm à l'intérieur
 
 export function open(el) {
   if (!document.getElementById("gradeCss")) {
-    const l = document.createElement("link"); l.id = "gradeCss"; l.rel = "stylesheet"; l.href = "grade.css?v=2"; document.head.appendChild(l);
+    const l = document.createElement("link"); l.id = "gradeCss"; l.rel = "stylesheet"; l.href = "grade.css?v=3"; document.head.appendChild(l);
   }
   if (root !== el) { root = el; build(); }
   render();
@@ -50,14 +53,22 @@ function build() {
 function onClick(e) {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.face) { face = t.dataset.face; render(); return; }
-  if (t.dataset.side) { sel = t.dataset.side; renderSlot(); return; }
   const st = S[face];
-  if (t.dataset.nudge && st) { const r = st.res.borders[sel]; const cur = st.manual[sel] ?? (r.ok ? r.mm : 3); st.manual[sel] = Math.max(0.05, cur + Number(t.dataset.nudge)); refresh(); return; }
-  if (t.id === "grAuto" && st) { delete st.manual[sel]; refresh(); return; }
   if (t.id === "grRedo") { S[face] = null; render(); return; }
   if (t.id === "grEdit" && st?.det) { st.edit = st.det.quad.map((p) => p.slice()); renderSlot(); return; }
   if (t.id === "grEditCancel" && st) { if (st.res) { st.edit = null; renderSlot(); } else { S[face] = null; render(); } return; }
   if (t.id === "grEditOk" && st?.edit) { applyQuad(st); return; }
+  if (!st?.res) return;
+  const side = SIDES[st.step];
+  if (t.dataset.ab) { ab = t.dataset.ab; drawStep(); return; }
+  if (t.dataset.nudge) { const L = st.lines[side]; L[ab] = clampAB(L, ab, L[ab] + Number(t.dataset.nudge) * 0.02); L.adj = true; drawStep(); return; }
+  if (t.dataset.move) { moveZone(st, side, Number(t.dataset.move)); return; }
+  if (t.id === "grAutoLines") { st.lines[side] = autoLine(st, side); drawStep(); return; }
+  if (t.id === "grPrev") { if (st.step > 0) { st.step--; ab = "b"; renderSlot(); } return; }
+  if (t.id === "grNext") { st.step++; ab = "b"; render(); return; }
+  if (t.id === "grReview") { st.step = 0; ab = "b"; render(); return; }
+  if (t.id === "grToBack") { face = "back"; render(); root.querySelector(".gr-face")?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  if (t.dataset.goside) { st.step = SIDES.indexOf(t.dataset.goside); ab = "b"; render(); return; }
 }
 
 async function run(file) {
@@ -71,7 +82,7 @@ async function run(file) {
       S[f] = { det, manual: {}, edit: det.guess || [[mx, my], [w - mx, my], [w - mx, h - my], [mx, h - my]],
         hint: "Je n'ai pas trouvé la carte avec certitude : place les 4 coins à la main" + (det.bgLum > 140 ? " (un fond sombre aide beaucoup)." : ".") };
     } else {
-      await new Promise(requestAnimationFrame);
+      await new Promise((r) => setTimeout(r, 16));
       S[f] = { det, manual: {} }; setResult(S[f], measure(det, step));
       if (!det.sure || !plausible(S[f].res)) { S[f].edit = det.quad.map((p) => p.slice()); S[f].hint = "Contour incertain : vérifie que les 4 coins bleus sont bien sur les coins de la carte" + (det.bgLum > 140 ? " (un fond sombre aide beaucoup)." : "."); }
     }
@@ -81,11 +92,26 @@ async function run(file) {
 function setResult(st, res) {
   const base = document.createElement("canvas"); base.width = res.card.w; base.height = res.card.h;
   base.getContext("2d").putImageData(res.card.image, 0, 0);
-  st.res = res; st.base = base; st.manual = {};
-  sel = SIDES.find((s) => !res.borders[s].ok) || "left";
+  st.res = res; st.base = base; st.step = 0; st.zone = {}; st.lines = {}; ab = "b";
+  for (const s of SIDES) { st.zone[s] = (s === "left" || s === "right" ? CARD_H : CARD_W) / 2; st.lines[s] = autoLine(st, s); }
 }
+/* lignes proposées par la mesure automatique à l'endroit de la loupe : A sur la découpe (0), B sur le cadre */
+function autoLine(st, s) {
+  const b = st.res.borders[s], P = st.res.card.P;
+  const B = b.ok ? (b.depthAt(st.zone[s] * P) + 0.5) / P : null;
+  return { a: 0, b: B ?? 2.5, adj: false, miss: B == null };
+}
+const clampAB = (L, k, v) => (k === "a" ? Math.max(D0 + 0.1, Math.min(L.b - 0.1, v)) : Math.max(L.a + 0.1, Math.min(D1 - 0.1, v)));
+function moveZone(st, side, dir) {
+  const len = side === "left" || side === "right" ? CARD_H : CARD_W;
+  st.zone[side] = Math.max(9, Math.min(len - 9, st.zone[side] + dir * 8));
+  if (!st.lines[side].adj) st.lines[side] = autoLine(st, side);
+  drawStep(true);
+}
+/* largeurs retenues (B − A) de chaque côté, en mm : c'est ce qui sert au centrage */
+const widths = (st) => Object.fromEntries(SIDES.map((s) => [s, st.lines[s].b - st.lines[s].a]));
 async function applyQuad(st) {
-  busy = "Mesure…"; renderSlot(); await new Promise(requestAnimationFrame); await new Promise((r) => setTimeout(r, 30));
+  busy = "Mesure…"; renderSlot(); await new Promise((r) => setTimeout(r, 16)); await new Promise((r) => setTimeout(r, 30));
   try { st.det = snapQuad(st.det, st.edit); setResult(st, measure(st.det)); st.edit = null; st.hint = null;
     st.warn = st.res.quality.raw || plausible(st.res) ? null : "Les bordures mesurées ne ressemblent pas à celles d'une carte : contour mal placé, ou fond trop proche de la couleur des bordures. Reprends la photo sur un fond sombre."; }
   catch (err) { console.error(err); st.hint = "Mesure impossible avec ce contour."; }
@@ -95,11 +121,10 @@ async function applyQuad(st) {
 function render() {
   root.querySelectorAll("[data-face]").forEach((b) => {
     b.classList.toggle("on", b.dataset.face === face);
-    b.textContent = FACE[b.dataset.face] + (S[b.dataset.face]?.res ? " ✓" : "");
+    b.textContent = FACE[b.dataset.face] + (S[b.dataset.face]?.step === 4 ? " ✓" : "");
   });
   renderSlot(); renderResult();
 }
-function refresh() { drawCard(); drawLoupe(); renderChips(); renderResult(); }
 
 function renderSlot() {
   const slot = root.querySelector("#grSlot"), st = S[face];
@@ -115,24 +140,110 @@ function renderSlot() {
       <p class="gr-hint">« Choisir une photo » garde la pleine résolution de l'appareil photo du téléphone.</p></div>`;
     return;
   }
+  if (st.step < 4) renderStep(slot, st); else renderSummary(slot, st);
+}
+
+/* ---------- parcours guidé : un côté par étape ---------- */
+const HINT = { left: "à gauche", right: "à droite", top: "en haut", bottom: "en bas" };
+function renderStep(slot, st) {
+  const side = SIDES[st.step], b = st.res.borders[side];
+  const warn = !b.ok ? "Bordure non trouvée automatiquement (carte sans bordure ?) : place B toi-même."
+    : Math.abs(b.tiltDeg) > 0.35 ? `Cadre imprimé incliné de ${fmt(Math.abs(b.tiltDeg), 1)}° : la largeur change le long du côté, déplace la zone pour vérifier.`
+    : b.inliers < 0.6 ? "Bordure irrégulière à cet endroit (texte, motif) : vérifie bien la ligne B." : "";
   slot.innerHTML = `
-    <div class="gr-view">
+    <div class="gr-step">
+      <div class="gr-step-head"><h2>Bordure ${LBL[side].toLowerCase()}</h2><span>${FACE[face]} · ${st.step + 1}/4</span></div>
+      <div class="gr-prog">${SIDES.map((s, i) => `<i class="${i < st.step ? "done" : i === st.step ? "on" : ""}"></i>`).join("")}</div>
+      <p class="gr-hint">Le bord de la carte est ${HINT[side]}. Place <b class="gr-a">A</b> sur la découpe de la carte et <b class="gr-b">B</b> au début du cadre imprimé.</p>
+      ${warn ? `<p class="gr-warn">${esc(warn)}</p>` : ""}
+      <canvas class="gr-loupe" id="grLoupe"></canvas>
+      <div class="gr-readout"><span id="grState"></span><b id="grMm"></b></div>
+      <div class="gr-tools">
+        <div class="segmented gr-ab"><button class="seg" type="button" data-ab="a">A · découpe</button><button class="seg" type="button" data-ab="b">B · cadre</button></div>
+        <button class="btn small gr-nudge" type="button" data-nudge="-1" aria-label="Déplacer la ligne vers le bord">−</button>
+        <button class="btn small gr-nudge" type="button" data-nudge="1" aria-label="Déplacer la ligne vers l'intérieur">+</button>
+      </div>
+      <div class="gr-tools gr-zone">
+        <button class="btn small" type="button" data-move="-1" aria-label="Zone précédente">‹</button>
+        <span id="grZone"></span>
+        <button class="btn small" type="button" data-move="1" aria-label="Zone suivante">›</button>
+        <button class="btn small" type="button" id="grAutoLines"><svg class="ico sm"><use href="#i-refresh"/></svg> Auto</button>
+      </div>
+      <div class="gr-nav"><button class="btn" type="button" id="grPrev"${st.step ? "" : " hidden"}>Précédent</button>
+        <button class="btn primary" type="button" id="grNext">${st.step < 3 ? "Suivant" : "Voir le résultat"}</button></div>
+    </div>
+    <div class="gr-acts gr-minor"><button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> Contour de la carte</button>
+      <button class="btn small" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> Autre photo</button></div>`;
+  bindLoupe(); drawStep(true);
+}
+let lp = null; // loupe en cours : { side, img (fond déjà calculé), g (géométrie), W, H, dpr }
+function drawStep(rebuild = false) {
+  const st = S[face], cv = root.querySelector("#grLoupe"); if (!cv || st.step > 3) return;
+  const side = SIDES[st.step], L = st.lines[side], dpr = Math.min(2, devicePixelRatio || 1);
+  const cssW = cv.clientWidth || 320, cssH = Math.round(cssW * 0.72), W = Math.round(cssW * dpr), H = Math.round(cssH * dpr);
+  if (rebuild || !lp || lp.side !== side || lp.W !== W || lp.zone !== st.zone[side]) {
+    cv.width = W; cv.height = H; cv.style.height = cssH + "px";
+    const bg = document.createElement("canvas"); bg.width = W; bg.height = H;
+    bg.getContext("2d").putImageData(renderLoupe(st.det, side, W, H, D0, D1, st.zone[side]), 0, 0);
+    lp = { side, bg, g: loupeGeom(side, W, H, D0, D1, st.zone[side]), W, H, dpr, zone: st.zone[side] };
+  }
+  const ctx = cv.getContext("2d"), { g } = lp;
+  ctx.drawImage(lp.bg, 0, 0);
+  // bande mesurée (entre A et B) légèrement teintée
+  const pa = g.toScreen(L.a), pb = g.toScreen(L.b);
+  ctx.fillStyle = "rgba(47,211,255,.12)";
+  if (g.vert) ctx.fillRect(0, Math.min(pa, pb), W, Math.abs(pb - pa)); else ctx.fillRect(Math.min(pa, pb), 0, Math.abs(pb - pa), H);
+  const line = (p, col, txt, on) => {
+    ctx.strokeStyle = col; ctx.lineWidth = (on ? 2.5 : 1.5) * dpr; ctx.setLineDash(on ? [] : [6 * dpr, 4 * dpr]);
+    ctx.beginPath(); if (g.vert) { ctx.moveTo(0, p); ctx.lineTo(W, p); } else { ctx.moveTo(p, 0); ctx.lineTo(p, H); } ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = `italic 800 ${13 * dpr}px Saira, system-ui`; const tw = ctx.measureText(txt).width + 10 * dpr;
+    const x = g.vert ? 8 * dpr : Math.min(W - tw - 4 * dpr, p + 5 * dpr), y = g.vert ? Math.max(4 * dpr, p - 22 * dpr) : 8 * dpr;
+    ctx.fillStyle = col; ctx.fillRect(x, y, tw, 18 * dpr); ctx.fillStyle = "#03141c"; ctx.fillText(txt, x + 5 * dpr, y + 13.5 * dpr);
+  };
+  line(pa, "#ffffff", "A", ab === "a"); line(pb, "#2fd3ff", "B", ab === "b");
+  root.querySelector("#grMm").textContent = fmt(L.b - L.a, 2) + " mm";
+  root.querySelector("#grState").textContent = L.adj ? "Ajustée à la main" : L.miss ? "À placer" : "Placée automatiquement";
+  root.querySelectorAll("[data-ab]").forEach((x) => x.classList.toggle("on", x.dataset.ab === ab));
+  const len = side === "left" || side === "right" ? CARD_H : CARD_W, z = st.zone[side];
+  root.querySelector("#grZone").textContent = Math.abs(z - len / 2) < 1 ? "Zone : milieu du côté" : `Zone : à ${fmt(z, 0)} mm du coin`;
+}
+function bindLoupe() {
+  const cv = root.querySelector("#grLoupe"); if (!cv) return;
+  let drag = null;
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * lp.dpr, (e.clientY - r.top) * lp.dpr]; };
+  cv.addEventListener("pointerdown", (e) => {
+    const st = S[face], L = st.lines[lp.side], p = pos(e), v = lp.g.vert ? p[1] : p[0];
+    ab = Math.abs(v - lp.g.toScreen(L.a)) < Math.abs(v - lp.g.toScreen(L.b)) ? "a" : "b"; // la ligne la plus proche
+    drag = { v, start: L[ab] }; cv.setPointerCapture(e.pointerId); e.preventDefault(); drawStep();
+  });
+  cv.addEventListener("pointermove", (e) => { if (!drag) return;
+    const st = S[face], L = st.lines[lp.side], p = pos(e), v = lp.g.vert ? p[1] : p[0];
+    // glissement relatif (le doigt ne cache pas la ligne) ; sens : vers l'intérieur de la carte = profondeur qui augmente
+    const sign = lp.side === "left" || lp.side === "top" ? 1 : -1;
+    L[ab] = clampAB(L, ab, drag.start + sign * (v - drag.v) / lp.g.k); L.adj = true; drawStep(); });
+  const end = () => { drag = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+}
+
+/* ---------- résumé d'une face ---------- */
+function renderSummary(slot, st) {
+  const w = widths(st), adj = SIDES.filter((s) => st.lines[s].adj).length;
+  const other = face === "front" ? "back" : "front";
+  slot.innerHTML = `
+    <div class="gr-sum">
       <canvas class="gr-card" id="grCard" width="${st.res.card.w}" height="${st.res.card.h}"></canvas>
-      <div class="gr-side">
-        <div class="gr-chips" id="grChips"></div>
-        <canvas class="gr-loupe" id="grLoupe"></canvas>
-        <div class="gr-adj">
-          <button class="btn small" type="button" data-nudge="-0.05" aria-label="Réduire la bordure">−</button>
-          <button class="btn small" type="button" id="grAuto">Auto</button>
-          <button class="btn small" type="button" data-nudge="0.05" aria-label="Agrandir la bordure">+</button>
-        </div>
-        <p class="gr-hint">Vérifie que l'image de gauche montre la carte droite, sans fond autour ; sinon touche « Contour de la carte ». Glisse la ligne bleue dans la loupe pour la placer sur le début du cadre imprimé.</p>
+      <div class="gr-sum-side">
+        ${SIDES.map((s) => `<button class="gr-chip" type="button" data-goside="${s}"><span>${LBL[s]}</span><b>${fmt(w[s], 2)} mm</b>${st.lines[s].adj ? "<em>ajustée</em>" : ""}</button>`).join("")}
+        <p class="gr-hint">${adj ? `${adj} ligne${adj > 1 ? "s" : ""} ajustée${adj > 1 ? "s" : ""} à la main` : "Lignes de la mesure automatique"} · touche un côté pour le revoir.</p>
       </div>
     </div>
     <ul class="gr-quality" id="grQuality"></ul>
-    <div class="gr-acts"><button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> Contour de la carte</button>
-    <button class="btn small gr-redo" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> Autre photo du ${FACE[face].toLowerCase()}</button></div>`;
-  bindLoupe(); refresh(); renderQuality();
+    <div class="gr-acts">
+      ${!S[other]?.res ? `<button class="btn primary small" type="button" id="grToBack">Passer au ${FACE[other].toLowerCase()}</button>` : ""}
+      <button class="btn small" type="button" id="grReview">Revoir les bordures</button>
+      <button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> Contour</button>
+      <button class="btn small" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> Autre photo</button>
+    </div>`;
+  drawCard(); renderQuality();
 }
 
 /* ---------- contour de la carte, coins déplaçables ---------- */
@@ -180,20 +291,12 @@ function drawEdit() {
   ctx.restore(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5 * u; ctx.strokeRect(lx, ly, L, L);
 }
 
-const width = (st, s) => st.manual[s] ?? (st.res.borders[s].ok ? st.res.borders[s].mm : null);
-
-function renderChips() {
-  const st = S[face], el = root.querySelector("#grChips"); if (!el) return;
-  el.innerHTML = SIDES.map((s) => { const v = width(st, s), man = st.manual[s] != null;
-    return `<button type="button" class="gr-chip${s === sel ? " on" : ""}${v == null ? " miss" : ""}${man ? " man" : ""}" data-side="${s}">${LBL[s]}<b>${v == null ? "?" : fmt(v, 2) + " mm"}</b></button>`; }).join("");
-}
-
 function renderQuality() {
   const st = S[face], q = st.res.quality, el = root.querySelector("#grQuality"), out = [];
   const mp = (q.srcW * q.srcH / 1e6);
   out.push([q.native >= 20 ? "ok" : q.native >= 12 ? "mid" : "bad", `Résolution sur la carte : ${Math.round(q.native)} px/mm (photo ${fmt(mp, 0)} Mpx)` + (q.native < 12 ? " — trop faible : rapproche-toi ou zoome ×2" : q.native < 20 ? " — correcte, mieux avec le zoom ×2" : "")]);
   if (st.warn) out.push(["bad", st.warn]);
-  else if (!q.raw && !plausible(st.res, st.manual)) out.push(["bad", "Bordures peu vraisemblables : vérifie le contour de la carte et les lignes bleues"]);
+  else if (!q.raw && !plausible(st.res, widths(st))) out.push(["bad", "Bordures peu vraisemblables : vérifie le contour de la carte et les lignes bleues"]);
   if (q.bgLum > 140) out.push(["mid", "Fond clair : un fond uni sombre et mat (tapis noir, feuille noire) rend le repérage de la carte plus sûr"]);
   if (q.raw) out.push(["bad", "Bords de la carte trop peu contrastés avec le fond : contour gardé tel que tu l'as placé, précision réduite. Reprends la photo sur un fond sombre."]);
   else if (st.det?.manual) out.push(["ok", "Contour placé à la main puis recollé aux bords"]);
@@ -201,86 +304,37 @@ function renderQuality() {
   if (Math.abs(q.aspect - 1) > 0.07) out.push(["bad", "Proportions inhabituelles : carte pas bien à plat ou bord mal détecté — reprends la photo"]);
   if (q.edgeRms > 1.6) out.push(["mid", "Bords de la carte irréguliers ou flous (mise au point, pochette, coins abîmés ?)"]);
   for (const s of SIDES) { const b = st.res.borders[s];
-    if (!b.ok) out.push(["bad", `Bordure ${LBL[s].toLowerCase()} non trouvée (carte sans bordure, full art ?) : place-la à la main`]);
-    else if (Math.abs(b.tiltDeg) > 0.35) out.push(["mid", `Cadre imprimé incliné de ${fmt(Math.abs(b.tiltDeg), 1)}° côté ${LBL[s].toLowerCase()} (impression ou découpe de travers)`]);
-    else if (b.inliers < 0.6) out.push(["mid", `Bordure ${LBL[s].toLowerCase()} irrégulière (texte, motif) : vérifie la ligne dans la loupe`]); }
+    if (b.ok && Math.abs(b.tiltDeg) > 0.35) out.push(["mid", `Cadre imprimé incliné de ${fmt(Math.abs(b.tiltDeg), 1)}° côté ${LBL[s].toLowerCase()} (impression ou découpe de travers)`]); }
   el.innerHTML = out.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join("");
 }
 
-/* ---------- dessin ---------- */
-function linePts(st, s) { // segment de la limite intérieure d'un côté, en pixels redressés
-  const c = st.res.card, b = st.res.borders[s], m = st.manual[s];
-  const along = s === "left" || s === "right" ? c.h : c.w, t0 = along * 0.04, t1 = along * 0.96;
-  const dep = (t) => (m != null ? m * c.P : b.depthAt(t) + 0.5);
-  const at = { left: (t, d) => [d, t], right: (t, d) => [c.w - d, t], top: (t, d) => [t, d], bottom: (t, d) => [t, c.h - d] }[s];
-  return [at(t0, dep(t0)), at(t1, dep(t1))];
-}
+/* ---------- carte du résumé : les 4 bandes mesurées teintées, avec leur largeur ---------- */
 function drawCard() {
   const st = S[face], cv = root.querySelector("#grCard"); if (!cv) return;
-  const ctx = cv.getContext("2d"), c = st.res.card, k = c.w / 300;
+  const ctx = cv.getContext("2d"), c = st.res.card, P = c.P, k = c.w / 300, w = widths(st);
   ctx.drawImage(st.base, 0, 0);
   for (const s of SIDES) {
-    if (width(st, s) == null) continue;
-    const [a, b] = linePts(st, s);
-    ctx.strokeStyle = st.manual[s] != null ? "#ff8a1f" : "#2ad4ff"; ctx.lineWidth = (s === sel ? 2.2 : 1.2) * k;
-    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    const L = st.lines[s], a = Math.max(0, L.a) * P, b = L.b * P;
+    ctx.fillStyle = L.adj ? "rgba(255,91,58,.35)" : "rgba(47,211,255,.35)";
+    if (s === "left") ctx.fillRect(a, 0, b - a, c.h); else if (s === "right") ctx.fillRect(c.w - b, 0, b - a, c.h);
+    else if (s === "top") ctx.fillRect(0, a, c.w, b - a); else ctx.fillRect(0, c.h - b, c.w, b - a);
   }
-}
-let loupeGeo = null;
-function drawLoupe() {
-  const st = S[face], cv = root.querySelector("#grLoupe"); if (!cv) return;
-  const c = st.res.card, P = c.P, vert = sel === "left" || sel === "right";
-  const cssW = cv.clientWidth || 200, cssH = Math.round(cssW * (vert ? 1.25 : 0.8)), dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(cssW * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); cv.style.height = cssH + "px"; }
-  // zone : 9 mm de profondeur depuis le bord, ±(9×ratio)/2 mm le long du côté, au milieu
-  const depMm = 9, alongMm = depMm * 1.25; // même rapport que la loupe (5:4)
-  const midT = (vert ? c.h : c.w) / 2;
-  let sx, sy, sw, sh;
-  if (vert) { sw = depMm * P; sh = alongMm * P; sy = midT - sh / 2; sx = sel === "left" ? 0 : c.w - sw; }
-  else { sh = depMm * P; sw = alongMm * P; sx = midT - sw / 2; sy = sel === "top" ? 0 : c.h - sh; }
-  const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = true;
-  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(st.base, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-  const sc = cv.width / sw; loupeGeo = { sc, dpr, vert };
-  const v = width(st, sel);
-  if (v != null) {
-    const d = v * P * sc;
-    ctx.strokeStyle = st.manual[sel] != null ? "#ff8a1f" : "#2ad4ff"; ctx.lineWidth = 2 * dpr;
-    ctx.beginPath();
-    if (sel === "left") { ctx.moveTo(d, 0); ctx.lineTo(d, cv.height); }
-    else if (sel === "right") { ctx.moveTo(cv.width - d, 0); ctx.lineTo(cv.width - d, cv.height); }
-    else if (sel === "top") { ctx.moveTo(0, d); ctx.lineTo(cv.width, d); }
-    else { ctx.moveTo(0, cv.height - d); ctx.lineTo(cv.width, cv.height - d); }
-    ctx.stroke();
-    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(6 * dpr, 6 * dpr, 92 * dpr, 22 * dpr);
-    ctx.fillStyle = "#fff"; ctx.font = `600 ${13 * dpr}px system-ui`; ctx.fillText(fmt(v, 2) + " mm", 12 * dpr, 22 * dpr);
-  }
-}
-function bindLoupe() {
-  const cv = root.querySelector("#grLoupe"); if (!cv) return;
-  let last = null;
-  const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * loupeGeo.dpr, (e.clientY - r.top) * loupeGeo.dpr]; };
-  const setFrom = (p) => { // la ligne suit le doigt
-    const st = S[face], c = st.res.card, g = loupeGeo;
-    let d = sel === "left" ? p[0] : sel === "right" ? cv.width - p[0] : sel === "top" ? p[1] : cv.height - p[1];
-    st.manual[sel] = Math.max(0.05, d / g.sc / c.P); refresh();
-  };
-  cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); last = pos(e); setFrom(last); e.preventDefault(); });
-  cv.addEventListener("pointermove", (e) => { if (last) { last = pos(e); setFrom(last); } });
-  const end = () => { last = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  ctx.font = `italic 800 ${15 * k}px Saira, system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const lab = (txt, x, y) => { const tw = ctx.measureText(txt).width + 10 * k; ctx.fillStyle = "rgba(6,10,18,.85)"; ctx.fillRect(x - tw / 2, y - 11 * k, tw, 22 * k); ctx.fillStyle = "#fff"; ctx.fillText(txt, x, y); };
+  lab(fmt(w.left, 2), 34 * k, c.h / 2); lab(fmt(w.right, 2), c.w - 34 * k, c.h / 2); lab(fmt(w.top, 2), c.w / 2, 26 * k); lab(fmt(w.bottom, 2), c.w / 2, c.h - 26 * k);
 }
 
 /* ---------- résultat ---------- */
 function faceSummary(f) {
-  const st = S[f]; if (!st?.res) return null;
-  const r = ratios(st.res, st.manual); if (!r.lr || !r.tb) return { st, r, worst: null };
+  const st = S[f]; if (!st?.res || st.step !== 4) return null;
+  const r = ratios(st.res, widths(st)); if (!r.lr || !r.tb) return { st, r, worst: null };
   return { st, r, worst: Math.max(r.lr.big, r.tb.big), err: Math.max(r.lr.err, r.tb.err) };
 }
 const pair = (ax, a, c) => `${fmt(ax.pctA)} / ${fmt(100 - ax.pctA)}`;
 function renderResult() {
   const el = root.querySelector("#grResult"), F = faceSummary("front"), B = faceSummary("back");
   if (!F && !B) { el.innerHTML = ""; return; }
-  const line = (f, s) => !s ? `<div class="gr-ax"><span>${FACE[f]}</span><em>pas encore de photo</em></div>` : !s.worst ? `<div class="gr-ax"><span>${FACE[f]}</span><em>bordure manquante : place-la à la main</em></div>` :
+  const line = (f, s) => !s ? `<div class="gr-ax"><span>${FACE[f]}</span><em>${S[f]?.res ? "bordures à valider" : "pas encore de photo"}</em></div>` : !s.worst ? `<div class="gr-ax"><span>${FACE[f]}</span><em>bordure manquante : place-la à la main</em></div>` :
     `<div class="gr-ax"><span>${FACE[f]}</span><b>G/D ${pair(s.r.lr)}</b><b>H/B ${pair(s.r.tb)}</b><small>± ${fmt(s.err)}</small></div>`;
   let table = "";
   if (F?.worst) {
