@@ -9,6 +9,7 @@ import { showIssue } from "./collection.js";
 import { buildCardmarketCsv, readCardmarketCsv, guessGame, priceFor, cmIdOf, savedRule } from "../core/csv.js";
 import { $, esc, eur, toast, uid, S, ST, SALE, condBadge, rarIcon, foilIcon, changed, onChange, patch, patchMany, insertRows, softDelete, cote, imgTag, loadAll, ask, nameIn } from "./store.js";
 import { visible, selection } from "./collection.js";
+import { envoyerCsvExtension, stockExtension } from "./releve.js";
 
 let sub = "export", scope = "", imp = null, intent = "";   // intent : "stock" (mettre à jour le stock Cardmarket) ou "" (importer dans la collection)
 const RULE = savedRule(localStorage.getItem("pc-rule"));
@@ -68,6 +69,7 @@ function renderExport() {
         <div class="fld" style="margin-top:12px"><label>${_t("pc.apresExport")}</label><select id="exAfter"><option value="cm">${_t("pc.passerEnEnVenteCardmarket")}</option><option value="">${_t("pc.neRienChanger")}</option></select></div>
         <button class="btn export" id="exGo" style="width:100%;justify-content:center"${lines ? "" : " disabled"}>${_t("pc.telechargerLeCsvLigne", lines, lines > 1 ? "s" : "")}</button>
         <button class="btn ghost" id="exCards" style="width:100%;justify-content:center;margin-top:6px"${lines ? "" : " disabled"}>${_t("pc.voirLesCartesDuCsv")}</button>
+        <button class="btn" id="exSend" style="width:100%;justify-content:center;margin-top:6px" title="${esc(_t("pc.envoyerExtensionAide"))}"${lines ? "" : " disabled"}>${_t("pc.envoyerExtension")}</button>
         <p class="hint">${_t("pc.ensuiteBettercardmarketListerEnMasse")}</p></div>
     </div></div>`;
 }
@@ -81,6 +83,20 @@ function download() {
   const after = $("exAfter").value;
   if (after) patchMany(list.filter((i) => i.status !== after), { status: after });
   toast(_t("pc.telecharge", esc(name), lines, (lines) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne"), after ? _t("pc.passeesEnVente") : "")); changed();
+}
+
+/** Pont site → extension : le CSV part directement à l'extension, qui ouvre « Lister en masse » déjà chargé. */
+async function envoyerExtension() {
+  const { list, game } = exportList();
+  const { csv, lines } = buildCardmarketCsv(list, RULE);
+  const name = `cardmarket-${(GAMES[game]?.name || game).normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+  const r = await envoyerCsvExtension({ nom: name, texte: csv, jeu: GAMES[game]?.cm || "YuGiOh" });
+  if (!r || r.raison === "extension") return toast(_t("pc.extensionAbsenteEnvoi"));
+  if (!r.ok) return toast(_t("pc.envoiExtensionEchec", esc(r.message || "?")));
+  showExportCards(name);
+  const after = $("exAfter").value;
+  if (after) patchMany(list.filter((i) => i.status !== after), { status: after });
+  toast(_t("pc.envoyeExtension", lines, lines > 1 ? "s" : "")); changed();
 }
 
 /* ================= import ================= */
@@ -153,9 +169,12 @@ async function readText(text, name, known) {
 /* exports de stock faits par l'extension BetterCardMarket (« Export du stock »), gardés par son programme local */
 const CM_GAME = { YuGiOh: "ygo", Pokemon: "pk", OnePiece: "op", Riftbound: "rb", Magic: "mg" };
 let STOCKS = null;
+let EXT_STOCK = {};   // exports de stock gardés par l'extension (quand le programme local ne répond pas)
 async function loadStocks() {
   try { const r = await fetch("http://127.0.0.1:8790/api/stock", { headers: { "X-SkanR": "1" }, cache: "no-store", signal: AbortSignal.timeout(2500) }); STOCKS = r.ok ? (await r.json()).exports || [] : []; }
   catch { STOCKS = []; }
+  // sans programme local : le dernier export gardé par l'extension elle-même (pont site ↔ extension)
+  if (!STOCKS.length) { const e = await stockExtension(); EXT_STOCK = (e && e.ok && e.jeux) || {}; STOCKS = Object.entries(EXT_STOCK).map(([jeu, x]) => ({ jeu, at: x.at, nom: x.nom, lignes: x.lignes })); }
   if (sub === "import" && !imp) renderImport();
 }
 function stocksBox() {
@@ -166,8 +185,8 @@ function stocksBox() {
 }
 async function useStock(jeu) {
   try {
-    const r = await fetch(`http://127.0.0.1:8790/api/stock?jeu=${encodeURIComponent(jeu)}`, { headers: { "X-SkanR": "1" }, cache: "no-store" });
-    const x = (await r.json()).export; if (!x?.texte) throw new Error("export introuvable");
+    const x = EXT_STOCK[jeu] || (await (await fetch(`http://127.0.0.1:8790/api/stock?jeu=${encodeURIComponent(jeu)}`, { headers: { "X-SkanR": "1" }, cache: "no-store" })).json()).export;
+    if (!x?.texte) throw new Error("export introuvable");
     await readText(x.texte, _t("pc.exportDuStock", GAMES[CM_GAME[jeu]]?.name || jeu, new Date(x.at).toLocaleDateString(LOCALE)), CM_GAME[jeu]);
   } catch (e) { $("imWait")?.remove(); toast(_t("pc.exportDeStockIllisible") + esc(e.message || e)); }
 }
@@ -228,6 +247,7 @@ export function mountIO() {
   body.addEventListener("click", async (e) => {
     const iss = e.target.closest("[data-issue]"); if (iss) { showIssue(iss.dataset.issue, iss.dataset.game); return; }
     if (e.target.id === "exGo") download();
+    if (e.target.id === "exSend") envoyerExtension();
     if (e.target.id === "exCards") showExportCards();
     if (e.target.id === "imCards") showImportCards();
     if (e.target.id === "imCancel") { imp = null; renderImport(); }

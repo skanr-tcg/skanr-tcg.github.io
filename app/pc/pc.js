@@ -14,6 +14,7 @@ import { mountPhotos, renderPhotos, loadPhotoIndex } from "./photos.js";
 import { startPresence } from "./releve.js";
 import { startRelevePrix } from "./releve-prix.js";
 import { renderCompta, renderCompte, isPro } from "./compta.js";
+import { openHistorique } from "./historique.js";
 import { startAlerts, mountAlertes, renderAlertes, titleBadge } from "./alertes.js";
 import { renderShares, mountShares } from "./partage.js";
 import "./langue.js";   // langue du site (FR / EN)
@@ -23,12 +24,12 @@ import "./annonce.js";   // « Préparer une annonce » (fiche carte)
 function route() {
   if (!S.user) return;
   const [h, qs] = (location.hash.slice(1) || "home").split("?"), [page, ...rest] = h.split("/");
-  const v = page === "compta" && !isPro() ? "reglages" : ["io", "reglages", "sessions", "home", "ventes", "listes", "photos", "compta"].includes(page) ? page : "collection";
+  const v = page === "compta" && !isPro() ? "reglages" : ["io", "reglages", "sessions", "home", "ventes", "listes", "photos", "compta", "historique"].includes(page) ? page : "collection";
   $("navCompta").hidden = !isPro();
-  for (const x of ["home", "collection", "io", "reglages", "sessions", "ventes", "listes", "photos", "compta"]) $("view-" + x).hidden = v !== x;
+  for (const x of ["home", "collection", "io", "reglages", "sessions", "ventes", "listes", "photos", "compta", "historique"]) $("view-" + x).hidden = v !== x;
   document.querySelectorAll(".nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
-  document.title = _t("pc.skanr") + { home: _t("pc.accueil"), ventes: _t("pc.ventes"), listes: _t("pc.listes"), photos: _t("pc.photos"), io: _t("pc.importExport"), reglages: _t("pc.reglages"), compta: _t("pc.comptabilite"), sessions: _t("pc.sessionsDeScan"), collection: _t("pc.maCollection") }[v]; titleBadge();
-  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); renderCompte(); } else if (v === "compta") renderCompta(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
+  document.title = _t("pc.skanr") + { home: _t("pc.accueil"), ventes: _t("pc.ventes"), listes: _t("pc.listes"), photos: _t("pc.photos"), io: _t("pc.importExport"), reglages: _t("pc.reglages"), compta: _t("pc.comptabilite"), historique: _t("core.histTitre"), sessions: _t("pc.sessionsDeScan"), collection: _t("pc.maCollection") }[v]; titleBadge();
+  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); renderCompte(); } else if (v === "compta") renderCompta(); else if (v === "historique") openHistorique(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
   renderGames();
   const c = $("content"); c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
 }

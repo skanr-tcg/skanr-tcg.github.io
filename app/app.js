@@ -5,6 +5,7 @@ import { pickCard } from "./core/cardpick.js?v=2";
 import { rarIcon } from "./core/rarity.js?v=2";
 import { lines as releveLines } from "./core/releve.js?v=1";
 import { autoPricing, grilleEtats, offresDepuisReleve, ageTexte, RELEVE_MAX_JOURS, REGLES_DEFAUT } from "./core/prix.js?v=3";
+import { creerJournal, lister as histLister, annuler as histAnnuler, nbCartes as histN } from "./core/historique.js?v=1";
 import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=3";
 const APP_VERSION = "71", APP_DATE = "2026-12-18";   // date : à changer avec la version
 const $ = (id) => document.getElementById(id);
@@ -3165,10 +3166,29 @@ function accTotals(list = accItems()) {
   return { n, v, priced };
 }
 const accRowOf = (id) => ACC.rows?.find((r) => r.id === id);
+/* ---- historique des actions sur la collection (core/historique.js), commun avec le site ---- */
+let journalApp = null;
+const jApp = () => journalApp || (sb ? (journalApp = creerJournal(sb, "appli")) : null);
+async function ciInsert(CI, rows, o) { const r = await CI.insertRows(sb, rows, o); jApp()?.ajout(r); return r; }
+let histListe = null;
+async function renderHistApp(recharger = true) {
+  const el = $("histApp"); if (!el) return;
+  if (recharger) { el.innerHTML = `<p class="muted small">…</p>`; try { await jApp()?.fermer(); histListe = user ? await histLister(sb, 80) : []; } catch (e) { el.innerHTML = `<p class="muted small">${esc(_t("core.histIndispo", e.message || e))}</p>`; return; } }
+  const quand = (t) => new Date(t).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  el.innerHTML = `<p class="muted small">${_t("core.histAide")}</p>` + (histListe.length ? histListe.map((e) => `<div class="hist-row${e.annule_at ? " done" : ""}"><span><b>${esc(e.label)}</b><small>${quand(e.at)} · ${esc(e.source === "site" ? _t("core.histSite") : _t("core.histAppli"))}${e.annule_at ? " · " + _t("core.histAnnulee") : ""}</small></span>${e.annule_at ? "" : `<button class="chip" type="button" data-hist="${esc(e.id)}">${_t("core.histAnnuler")}</button>`}</div>`).join("") : `<p class="muted small">${_t("core.histVide")}</p>`);
+}
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("#histApp [data-hist]"); if (!b) return;
+  const e = histListe?.find((x) => x.id === b.dataset.hist); if (!e || !confirm(_t("core.histConfirmer", e.label, histN(e)))) return;
+  b.disabled = true;
+  try { const n = await histAnnuler(sb, e, "appli"); toast(_t("core.histFait", n)); accLoad(true); } catch (err) { toast(_t("core.histErreur", err.message || err)); }
+  renderHistApp();
+});
 /** Modifie une ligne (comme pc/store.js › patch) : changements groupés, envoyés une demi-seconde après le dernier. */
 let accFlushT;
 function accPatch(r, ch) {
   const now = new Date().toISOString();
+  jApp()?.avant(r, ch);   // historique des actions (annulable, Réglages › Historique)
   Object.assign(r, ch, { updated_at: now });
   ACC.pending.set(r.id, { ...(ACC.pending.get(r.id) || {}), ...ch, updated_at: now });
   clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 500);
@@ -3219,7 +3239,7 @@ async function rangerSessions() {
     await accLoad(true);
     const CI = await accMod(), left = CI.sessionsLeft(ACC.sessions || [], ACC.rows || []);
     if (!left.length) { toast(_t("app.toutEstDejaRange")); return; }
-    const ids = left.map((s) => s.id), n = await CI.storeSessions(sb, ids, (rows) => CI.insertRows(sb, rows, { uid }));
+    const ids = left.map((s) => s.id), n = await CI.storeSessions(sb, ids, (rows) => ciInsert(CI, rows, { uid }));
     const fresh = ids.includes(current.id) && items.length > 0;
     if (fresh) { const s = newSession(); sessions.unshift(s); switchSession(s); renderSessionBar(); }
     ACC.fetched = 0; await accLoad(true);
@@ -3617,7 +3637,7 @@ async function classToColl(list) {
   if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(_t("app.demoDansTaCollection", nCards(rows.length))); return; }
   for (const { it } of list) it.classed = "coll";
   persist(); renderTidy();
-  try { await CI.insertRows(sb, rows, { uid }); toast(_t("app.dansTaCollection", nCards(rows.reduce((t, r) => t + r.qty, 0)))); }
+  try { await ciInsert(CI, rows, { uid }); toast(_t("app.dansTaCollection", nCards(rows.reduce((t, r) => t + r.qty, 0)))); }
   catch (e) { for (const { it } of list) delete it.classed; persist(); toast(_t("app.nonEnregistre") + (e.message || e)); }
   ACC.fetched = 0; await accLoad(true); renderTidy();
 }
@@ -3846,7 +3866,7 @@ function setOpen(k) {
   const v = $("view-settings"), panel = k && v.querySelector(`section.panel[data-set="${k}"]`);
   v.classList.toggle("set-open", !!panel);
   v.querySelectorAll("section.panel").forEach((p) => p.classList.toggle("on", p === panel));
-  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || _t("app.reglages"); if (k === "loc") renderLocSettings(); }
+  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || _t("app.reglages"); if (k === "loc") renderLocSettings(); if (k === "hist") renderHistApp(); }
   else $("setSubAccount").textContent = user ? ($("accTitle").textContent || _t("app.compte")) + " · " + ($("homeSyncTxt").textContent === _t("app.sansCompte") ? _t("app.connecte2") : _t("app.synchronise3")) : _t("app.pasConnecteTesCartesRestent");
   v.scrollTop = 0;
 }
@@ -4870,7 +4890,7 @@ async function saleLink(list, pf, sess = current) {
     n++;
   }
   if (fresh.length) {
-    const rows = await CI.insertRows(sb, fresh, { ignoreDuplicates: false });
+    const rows = await ciInsert(CI, fresh, { ignoreDuplicates: false });
     ACC.rows = [...rows, ...ACC.rows.filter((r) => !rows.some((x) => x.id === r.id))]; accSave(); accChanged();
   }
   saveSession(sess);
@@ -4943,7 +4963,7 @@ async function saleEbaySales(force = false) {
     try {
       if (q < r.qty) {   // vente partielle : eBay a déjà baissé la quantité en ligne
         const { id, created_at, updated_at, ...rest } = r;
-        const [row] = await CI.insertRows(sb, [{ ...rest, ...ch, id: uid(), qty: q }], { ignoreDuplicates: false }); ACC.rows.unshift(row);
+        const [row] = await ciInsert(CI, [{ ...rest, ...ch, id: uid(), qty: q }], { ignoreDuplicates: false }); ACC.rows.unshift(row);
         accPatch(r, { qty: r.qty - q, extra: { ...(r.extra || {}), ebay: r.extra?.ebay && { ...r.extra.ebay, qty: r.qty - q } } });
         if (it) { it.qty = Math.max(1, it.qty - q); it.soldN = (it.soldN || 0) + q; if (it.ebay) it.ebay.qty = it.qty; }
       } else accPatch(r, ch);

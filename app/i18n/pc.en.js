@@ -1200,5 +1200,13 @@ export default {
   "pc.aucuneCarteAPartager": "no cards to share",
   "pc.photoIntrouvableStockage": "photo not found in the website storage",
   "pc.photoRefuseeEbay": "photo rejected by eBay: ",
-  "pc.ebayPasDeLienPhoto": "eBay returned no link for the photo"
+  "pc.ebayPasDeLienPhoto": "eBay returned no link for the photo",
+  "pc.envoyerExtension": "Send to the extension (Bulk listing)",
+  "pc.envoyerExtensionAide": "The extension opens “Bulk listing” on Cardmarket with this CSV already loaded: nothing to download.",
+  "pc.envoyeExtension": "CSV sent to the extension: {0} line{1}. “Bulk listing” opens on Cardmarket.",
+  "pc.extensionAbsenteEnvoi": "SkanR extension not found in this browser: download the CSV instead.",
+  "pc.envoiExtensionEchec": "The extension did not take the CSV: {0}",
+  "pc.stockDeLExtension": "Use the last stock read by the extension",
+  "pc.stockDeLExtensionAide": "Stock export made by the extension on Cardmarket ({0}, {1} lines), no file needed.",
+  "pc.stockExtensionAucun": "The extension has not read any stock yet: on Cardmarket › Stock, run the extension's “Export stock”."
 };

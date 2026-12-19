@@ -724,3 +724,7 @@ mark{background:rgba(47,211,255,.25);color:var(--ink);padding:0 1px}
 .cpbar{margin:10px 0}.cpbar-h{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}.cpbar-h b{color:var(--ink)}
 .cpbar-t{height:8px;background:var(--surface-2);margin-top:5px}.cpbar-t i{display:block;height:100%;background:var(--o)}.cpbar-t i.warn{background:var(--warn)}.cpbar-t i.bad{background:var(--bad)}
 .cptag{font:700 11px var(--f);padding:2px 6px;border:1.5px solid var(--line-2);color:var(--muted)}.cptag.bad{border-color:var(--warn);color:var(--warn)}
+
+/* --- Historique (historique.js) --- */
+#view-historique .hrow.hdone{opacity:.55}
+#view-historique .box{margin-top:12px}

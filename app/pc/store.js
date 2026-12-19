@@ -3,6 +3,7 @@ import { _t, LOCALE } from "../i18n/i18n.js?v=1";
    Tables : collection_items et locations (supabase/schema-site.sql) ; scan_sessions de l'appli en lecture seule. */
 import { pickCard } from "../core/cardpick.js";
 import * as CI from "../core/collection.js";   // lectures / écritures de collection_items, communes avec l'appli
+import { creerJournal } from "../core/historique.js";   // historique des actions, annulable (page Historique)
 import { GAMES, loadGame, dataFor, candidatesFor, cmPrice, cardImage, cardImageAlt } from "../core/games.js";
 
 const SUPA_URL = "https://rolyrskjpqlbsiirskko.supabase.co";
@@ -10,6 +11,7 @@ const SUPA_KEY = "sb_publishable_k30We2l_8JEPLvNjlxihgg_8lt2vdAd";   // clé pub
 export const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit", storageKey: "cs-auth" },   // même session que l'appli
 });
+export const journal = creerJournal(sb, "site");
 
 /* ---------- petits outils communs ---------- */
 export const $ = (id) => document.getElementById(id);
@@ -117,11 +119,13 @@ async function doLoad(full) {
 const pending = new Map(); let saveT;
 export function patch(it, ch) {
   const now = new Date().toISOString();
+  journal?.avant(it, ch);
   Object.assign(it, ch, { updated_at: now });
   pending.set(it.id, { ...(pending.get(it.id) || {}), ...ch, updated_at: now });
   clearTimeout(saveT); saveT = setTimeout(flush, 500); setSync(_t("pc.enregistrement"));
 }
-export function patchMany(list, ch) { list.forEach((it) => patch(it, ch)); }
+/** label : nom de l'action dans l'historique (sinon un nom automatique, ex. « État : NM → EX (24 cartes) »). */
+export function patchMany(list, ch, label) { if (label && journal) journal.nommer(label); list.forEach((it) => patch(it, ch)); }
 async function flush() {
   const todo = [...pending]; pending.clear();
   // mêmes changements groupés en une requête (actions sur une sélection)
@@ -135,9 +139,9 @@ async function flush() {
   setSync(_t("pc.enregistreSynchronise"));
 }
 /** Ajoute des lignes (id créé ici si absent). ignoreDuplicates : une ligne déjà là n'est pas écrasée. */
-export const insertRows = (rows, { ignoreDuplicates = true } = {}) => CI.insertRows(sb, rows, { ignoreDuplicates, uid });
+export const insertRows = (rows, { ignoreDuplicates = true, label } = {}) => CI.insertRows(sb, rows, { ignoreDuplicates, uid }).then((r) => { journal?.ajout(r, label); return r; });
 /** Suppression douce (comme l'appli : la ligne reste, marquée supprimée, pour se propager et pouvoir être annulée). */
-export const softDelete = (ids, on = true) => CI.softDelete(sb, ids, on);
+export const softDelete = (ids, on = true, label) => CI.softDelete(sb, ids, on).then((r) => { journal?.suppression(ids, on, label); return r; });
 export async function saveLocation(loc) {
   const now = new Date().toISOString(), row = { id: loc.id || uid(), name: loc.name, kind: loc.kind || "boite", comment: loc.comment || "", position: loc.position ?? S.locations.length, updated_at: now, deleted: !!loc.deleted };
   const { error } = await sb.from("locations").upsert(row);

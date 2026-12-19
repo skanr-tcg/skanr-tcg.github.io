@@ -222,6 +222,18 @@ export async function ficheOffres(q) {
   if (!presId) return { ok: false, raison: "extension", message: _t("pc.extensionSkanrIntrouvableDansCe") };
   return (await extMsg({ type: "fiche-offres", ...q })) || { ok: false, message: _t("pc.extensionNeRepondPasRecharge") };
 }
+/** Pont site → extension : un CSV Cardmarket pour « Lister en masse » (l'extension ouvre la page, CSV déjà chargé). */
+export async function envoyerCsvExtension(q) {
+  if (!presId) await present();
+  if (!presId) return { ok: false, raison: "extension" };
+  return (await extMsg({ type: "csv-lister", ...q })) || { ok: false, message: "pas de réponse" };
+}
+/** Dernier export de stock fait par l'extension (sans fichier) : { ok, jeux: { YuGiOh: { at, nom, lignes, texte } } }. */
+export async function stockExtension() {
+  if (!presId) await present();
+  if (!presId) return { ok: false, raison: "extension" };
+  return (await extMsg({ type: "stock-dernier" })) || { ok: false };
+}
 export const extensionFound = () => !!presId;   // l'extension SkanR répond (bandeau de l'Accueil)
 export function startPresence() { present(); setInterval(present, 30000); }
 

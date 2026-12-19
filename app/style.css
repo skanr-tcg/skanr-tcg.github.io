@@ -1657,3 +1657,9 @@ select optgroup option{color:var(--ink)}
 .apm-age{color:var(--faint)}
 .apm-offs{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:11px;color:var(--faint)}
 .apm-offs b{color:var(--muted);font-family:var(--f-mono)}
+
+/* --- Réglages › Historique (app.js › renderHistApp) --- */
+#histApp{padding:4px 2px}
+.hist-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist-row span{flex:1;min-width:0}.hist-row b{display:block;font-size:14px}.hist-row small{color:var(--muted);font-size:12px}
+.hist-row.done{opacity:.5}

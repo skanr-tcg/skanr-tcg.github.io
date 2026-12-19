@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=121">
+<link rel="stylesheet" href="style.css?v=122">
 <link rel="stylesheet" href="theme-skanr.css?v=16">
 </head>
 <body>
@@ -461,6 +461,7 @@
       <button class="set-row" type="button" data-set="offline"><svg class="ico"><use href="#i-download"/></svg><span><b data-i18n="html.jeuxHorsConnexion">Jeux hors connexion</b><small data-i18n="html.basesGardeesSurLeTelephone">Bases gardées sur le téléphone</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
       <button class="set-row" type="button" data-set="loc"><svg class="ico"><use href="#i-box"/></svg><span><b data-i18n="html.emplacements">Emplacements</b><small data-i18n="html.classeursBoitesEtCodesDes">Classeurs, boîtes et codes des commentaires</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
       <button class="set-row" type="button" data-set="scan"><svg class="ico"><use href="#i-scan"/></svg><span><b data-i18n="html.scanEtExport">Scan et export</b><small data-i18n="html.pepiteSonsPrixPhotosDiagnostic">Pépite, sons, prix, photos, diagnostic</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="hist"><svg class="ico"><use href="#i-clock"/></svg><span><b data-i18n="core.histTitre">Historique</b><small data-i18n="html.histSous">Annuler une action, ici ou sur l'ordinateur</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
       <label class="set-row set-lang"><svg class="ico"><use href="#i-globe"/></svg><span><b>Langue · Language</b><small data-i18n="html.langueDeInterface">Langue de l'interface</small></span><select id="setUiLang" aria-label="Langue · Language"><option value="fr">Français</option><option value="en">English</option></select></label>
     </nav>
     <div class="list-back set-back" id="setBack"><button class="btn small icon-only" type="button" id="setBackBtn" aria-label="Retour aux réglages" title="Retour" data-i18n-attr="aria-label:html.retourAuxReglages;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" id="setBackTitle" data-i18n="html.reglages">Réglages</span></div>
@@ -524,6 +525,7 @@
       <div id="locBody"></div>
     </section>
 
+    <section class="panel" data-set="hist"><div id="histApp"></div></section>
     <section class="panel" data-set="scan">
       <h2 class="panel-title" data-i18n="html.scanEtExport">Scan et export</h2>
       <label class="field" data-i18n="html.alertePepitePartirDe0">Alerte « pépite » à partir de (€, 0 = désactivée)
@@ -704,7 +706,7 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=164"></script>
+<script type="module" src="app.js?v=165"></script>
   <div class="notif-pop" id="notifPop" hidden><div class="notif-box" role="dialog" aria-modal="true" aria-labelledby="notifTitle">
     <div class="notif-hd"><b id="notifTitle" data-i18n="html.notifications">Notifications</b><button class="notif-close" id="notifClose" type="button" aria-label="Fermer les notifications" data-i18n-attr="aria-label:html.fermerLesNotifications"><svg class="ico"><use href="#i-x"/></svg></button></div>
     <div class="notif-body" id="notifList"></div>

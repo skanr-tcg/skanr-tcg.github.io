@@ -1200,5 +1200,13 @@ export default {
   "pc.aucuneCarteAPartager": "aucune carte à partager",
   "pc.photoIntrouvableStockage": "photo introuvable dans le stockage du site",
   "pc.photoRefuseeEbay": "photo refusée par eBay : ",
-  "pc.ebayPasDeLienPhoto": "eBay n'a pas rendu de lien pour la photo"
+  "pc.ebayPasDeLienPhoto": "eBay n'a pas rendu de lien pour la photo",
+  "pc.envoyerExtension": "Envoyer à l'extension (Lister en masse)",
+  "pc.envoyerExtensionAide": "L'extension ouvre « Lister en masse » sur Cardmarket avec ce CSV déjà chargé : rien à télécharger.",
+  "pc.envoyeExtension": "CSV envoyé à l'extension : {0} ligne{1}. « Lister en masse » s'ouvre sur Cardmarket.",
+  "pc.extensionAbsenteEnvoi": "Extension SkanR introuvable dans ce navigateur : télécharge le CSV à la place.",
+  "pc.envoiExtensionEchec": "L'extension n'a pas pris le CSV : {0}",
+  "pc.stockDeLExtension": "Prendre le dernier stock lu par l'extension",
+  "pc.stockDeLExtensionAide": "Export du stock fait par l'extension sur Cardmarket ({0}, {1} lignes), sans fichier.",
+  "pc.stockExtensionAucun": "L'extension n'a encore lu aucun stock : sur Cardmarket › Stock, lance « Exporter le stock » de l'extension."
 };
