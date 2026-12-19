@@ -62,7 +62,7 @@ async function tour() {
     }
     E.file.unshift(it);   // pas lue : on la reprendra
     E.etat = _t("pc.enPause", rep.message || _t("pc.lectureImpossible"));
-    return planifier(rep.raison === "controle" || rep.raison === "pause" ? 35 * 60e3 : rep.raison === "occupe" ? 3 * 60e3 : rep.raison === "introuvable" || rep.raison === "pas-fiche" ? (E.file.shift(), 30e3) : 5 * 60e3);
+    return planifier(rep.raison === "controle" || rep.raison === "pause" ? 35 * 60e3 : rep.raison === "occupe" ? 3 * 60e3 : rep.raison === "inactif" ? 2 * 60e3 : rep.raison === "introuvable" || rep.raison === "pas-fiche" ? (E.file.shift(), 30e3) : 5 * 60e3);
   } catch (e) { E.etat = "erreur : " + (e.message || e); planifier(10 * 60e3); }
   finally { dessiner(); }
 }

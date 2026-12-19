@@ -1017,7 +1017,7 @@ export default {
   "pc.lesSessionsDeAppliSuivies": "Les sessions de l'appli, suivies en direct pendant que tu scannes",
   "pc.compte": "Compte",
   "pc.prixReleves": "Prix relevés",
-  "pc.lePrixAfficheParAppli": "Le prix affiché par l'appli au scan vient de la dernière lecture de la fiche Cardmarket. Tant que ce site est ouvert (avec un onglet Cardmarket connecté), l'extension relit une à une les cartes de ta collection dont le prix a plus de 48 h, en commençant par celles en vente : une fiche toutes les 25 à 45 s, jamais pendant l'Auto-Pricing, pause au moindre contrôle anti-robot.",
+  "pc.lePrixAfficheParAppli": "Le prix affiché par l'appli au scan vient de la dernière lecture de la fiche Cardmarket. Tant que ce site est ouvert (avec un onglet Cardmarket connecté), l'extension relit une à une les cartes de ta collection dont le prix a plus de 48 h, en commençant par celles en vente : seulement dans les 20 min qui suivent une page Cardmarket que tu as ouverte, une fiche toutes les 25 à 45 s, jamais pendant l'Auto-Pricing, pause au moindre contrôle anti-robot.",
   "pc.emplacements": "Emplacements",
   "pc.tesBoitesClasseursEtRacks": "Tes boîtes, classeurs et racks : proposés dans la fiche de chaque carte, les filtres et la vue Classeur. Le préfixe d'un classeur est celui de tes commentaires Cardmarket (CM5 → pages CM5-01, CM5-02…). Glisse une ligne pour changer l'ordre.",
   "pc.ajouterUnEmplacement": "+ Ajouter un emplacement",

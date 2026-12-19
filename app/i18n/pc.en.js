@@ -1017,7 +1017,7 @@ export default {
   "pc.lesSessionsDeAppliSuivies": "The app's sessions, followed live while you scan",
   "pc.compte": "Account",
   "pc.prixReleves": "Checked prices",
-  "pc.lePrixAfficheParAppli": "The price shown by the app when scanning comes from the last reading of the Cardmarket page. While this website is open (with a signed-in Cardmarket tab), the extension re-reads, one by one, the cards in your collection whose price is more than 48 h old, starting with those for sale: one page every 25 to 45 s, never during Auto-Pricing, pausing at the slightest anti-bot check.",
+  "pc.lePrixAfficheParAppli": "The price shown by the app when scanning comes from the last reading of the Cardmarket page. While this website is open (with a signed-in Cardmarket tab), the extension re-reads, one by one, the cards in your collection whose price is more than 48 h old, starting with those for sale: only within 20 min of a Cardmarket page you opened yourself, one page every 25 to 45 s, never during Auto-Pricing, pausing at the slightest anti-bot check.",
   "pc.emplacements": "Locations",
   "pc.tesBoitesClasseursEtRacks": "Your boxes, binders and racks: offered on each card's page, in the filters and in the Binder view. A binder's prefix is the one in your Cardmarket comments (CM5 → pages CM5-01, CM5-02…). Drag a line to change the order.",
   "pc.ajouterUnEmplacement": "+ Add a location",
