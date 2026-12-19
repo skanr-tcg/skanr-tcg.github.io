@@ -65,6 +65,12 @@ def main():
             continue
         keys = sorted({cards[r[0]][2] for r in rows if cards[r[0]][2] in ivec})
         alts = []                                     # [(vecteur, clé)] des illustrations absentes de la base, pour ce code
+        # celles des passages précédents (déjà dans l'index), comparées sur l'image Cardmarket qui les a créées :
+        # l'index (image recadrée, réduite) note un peu moins haut, et un nouveau passage en ferait des doublons
+        for k in keys:
+            j = int(k[5:].split(".")[0]) if k.startswith("@alt/") else None
+            if j in vec:
+                alts.append((vec[j], k))
         for r in rows:
             i = r[3]
             if i not in vec:
@@ -72,7 +78,10 @@ def main():
             sc = {k: float(vec[i] @ ivec[k]) for k in keys}
             best = max(sc, key=sc.get) if sc else None
             if best and sc[best] >= SAME:
-                links[str(i)] = best; continue
+                links[str(i)] = best
+                if best.startswith("@alt/"):          # illustration ajoutée lors d'un passage précédent : à garder
+                    kept.add(best[5:])
+                continue
             hit = next((k for v, k in alts if float(vec[i] @ v) >= SAME), None)
             if not hit:
                 hit = f"@alt/{i}.webp"; alts.append((vec[i], hit))

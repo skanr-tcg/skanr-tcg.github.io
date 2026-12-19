@@ -101,7 +101,15 @@ def main():
     fr_names = french_names(a.cache)
 
     # Japanese / Asian editions on Cardmarket: their sealed products are marked as such
-    asian = {p["idExpansion"] for p in sealed if re.search(r"Non-English|Asia Region|Japanese", p["name"], re.I)}
+    # Only when most of an expansion's sealed products are: the promo expansions (Special Tournament Promos, Promos,
+    # Tournament Pack…) hold one "(Non-English)" pack among English ones, and dropping them lost ~1500 cards.
+    asian_n, sealed_n = collections.Counter(), collections.Counter()
+    for p in sealed:
+        sealed_n[p["idExpansion"]] += 1
+        asian_n[p["idExpansion"]] += bool(re.search(r"Non-English|Asia Region|Japanese", p["name"], re.I))
+    asian = {x for x, n in asian_n.items() if n * 2 > sealed_n[x]}
+    # the old rule (one asian product is enough), kept only for the DON!! keys below: they must not change
+    asian_any = {x for x, n in asian_n.items() if n}
     # expansion names (not in the singles list): the shortest sealed product name, without "Booster…"; no sealed product: promos
     exp_names = collections.defaultdict(list)
     for p in sealed:
@@ -121,7 +129,8 @@ def main():
             continue
         code = m.group(1)
         cm[code][p["idExpansion"]].append(p)
-        exp_prefix[p["idExpansion"]][code.split("-")[0]] += 1
+        if p["idExpansion"] not in asian_any:   # DON!! keys (DON-P001…) stay as they were
+            exp_prefix[p["idExpansion"]][code.split("-")[0]] += 1
         cm_name.setdefault(code, clean_name(CODE.sub("", p["name"]).strip()))
 
     by_code = collections.defaultdict(list)
