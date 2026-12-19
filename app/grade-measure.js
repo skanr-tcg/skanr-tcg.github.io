@@ -21,7 +21,34 @@ export async function loadPhoto(file) {
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingQuality = "high"; ctx.drawImage(src, 0, 0, W, H); src.close?.();
-  return { w: W, h: H, d: ctx.getImageData(0, 0, W, H).data, srcW: w, srcH: h, canvas: c };
+  return { w: W, h: H, d: ctx.getImageData(0, 0, W, H).data, srcW: w, srcH: h, canvas: c, file, k };
+}
+
+/* Pleine résolution : la photo a été réduite (12 Mpx au plus) pour repérer la carte ; on relit la photo d'origine
+   mais seulement la zone de la carte (+ marge), qui tient dans la limite d'un canvas sur iPhone (16,7 Mpx) presque
+   sans réduction (photo 48 Mpx : ≈ 2 fois plus de pixels par mm). Contour recollé aux bords sur cette image. */
+const MAX_CROP = 15.5e6;
+export async function sharpen(det) {
+  const lo = det.img; if (!lo?.file || lo.crop || !det.quad || lo.k >= 1) return det;
+  const k = lo.k, qs = det.quad.map((p) => [p[0] / k, p[1] / k]);
+  const xs = qs.map((p) => p[0]), ys = qs.map((p) => p[1]), m = 0.05 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const sx = Math.max(0, Math.floor(Math.min(...xs) - m)), sy = Math.max(0, Math.floor(Math.min(...ys) - m));
+  const sw = Math.min(lo.srcW, Math.ceil(Math.max(...xs) + m)) - sx, sh = Math.min(lo.srcH, Math.ceil(Math.max(...ys) + m)) - sy;
+  const k2 = Math.min(1, Math.sqrt(MAX_CROP / (sw * sh)));
+  if (k2 < k * 1.15) return det; // presque pas de gain
+  let bmp;
+  try { bmp = await createImageBitmap(lo.file); } catch { return det; }
+  if (bmp.width !== lo.srcW || bmp.height !== lo.srcH) { bmp.close(); return det; } // orientation différente : on n'y touche pas
+  const w = Math.round(sw * k2), h = Math.round(sh * k2), c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h); bmp.close();
+  const img = { w, h, d: ctx.getImageData(0, 0, w, h).data, srcW: lo.srcW, srcH: lo.srcH, canvas: c, crop: [sx, sy, k2] };
+  const f = k2 / k, q2 = det.quad.map((p) => [(p[0] / k - sx) * k2, (p[1] / k - sy) * k2]);
+  const r = refine2(img, q2, det.s * f, Math.max(8, 4 * f));
+  if (!r || !q2.every((p, i) => Math.hypot(p[0] - r.quad[i][0], p[1] - r.quad[i][1]) < 4 * f)) return det; // le contour fin ne colle pas : on garde l'ancien
+  const bg = det.bgAt;
+  return { ...det, img, quad: orderQuad(r.quad), lines: r.lines, s: det.s * f, sharp: true,
+    bgAt: bg ? (x, y) => bg((x / k2 + sx) * k, (y / k2 + sy) * k) : null };
 }
 
 function downscale(img, maxSide) {
@@ -413,11 +440,11 @@ export function measure(det, onStep = () => {}) {
   const aspect = pxmmH / pxmm; // ≈ 1 si la carte est bien de format 63×88 et vue de face
   const edgeRms = det.lines ? Math.max(...det.lines.map((l) => l.rms)) : 0.4 * native; // coins posés au doigt sans recollage : ≈ 0,4 mm
   onStep("Redressement de la carte…");
-  const P = Math.max(12, Math.min(24, Math.round(native)));
+  const P = Math.max(12, Math.min(32, Math.round(native))); // pixels par mm de la carte redressée
   const card = warp(img, quad, P);
   onStep("Mesure des bordures…");
   const borders = {}; for (const sd of ["left", "right", "top", "bottom"]) borders[sd] = measureBorder(card, sd);
-  return { card, borders, quality: { native, persp, aspect, edgeRms, srcW: img.srcW, srcH: img.srcH, usedW: img.w, usedH: img.h, sure: det.sure, from: det.from, bgLum: det.bgLum, raw: !det.lines }, quad };
+  return { card, borders, quality: { native, persp, aspect, edgeRms, srcW: img.srcW, srcH: img.srcH, usedW: img.w, usedH: img.h, sharp: !!det.sharp, sure: det.sure, from: det.from, bgLum: det.bgLum, raw: !det.lines }, quad };
 }
 
 export async function analyse(file, onStep = () => {}) {
@@ -485,3 +512,10 @@ export function renderLoupe(det, side, W, H, d0, d1, tc) {
   }
   return out;
 }
+
+/* échantillonneur de la photo en millimètres de la carte (repère 63 × 88, hors carte possible) : coins et bords */
+export function photoSampler(det) {
+  const h = homography(det.quad, [[0, 0], [CARD_W, 0], [CARD_W, CARD_H], [0, CARD_H]]), img = det.img;
+  return (X, Y, out) => { const z = h[6] * X + h[7] * Y + 1; return sample(img, (h[0] * X + h[1] * Y + h[2]) / z, (h[3] * X + h[4] * Y + h[5]) / z, out); };
+}
+export { median, cdist };

@@ -1340,7 +1340,7 @@ main > #view-home.home.view{overflow-y:auto;gap:12px}
 .tile.b-sale{--bc:linear-gradient(90deg,#0d3b8a,#1f6fff);color:#fff}.tile.b-sale > .ico{color:#fff}
 .tile.b-tidy{--bc:linear-gradient(90deg,#4a2486,#8f4dff);color:#fff}
 .tile.b-lists{--bc:#1a2740}.tile.b-photos{--bc:#22324f}
-.tile.b-grade{--bc:linear-gradient(90deg,#0b5c55,#14a38f);color:#fff;grid-column:1/-1;height:84px}.tile.b-grade > .ico{color:#fff}
+.tile.b-grade{--bc:linear-gradient(90deg,#0b5c55,#14a38f);color:#fff;grid-column:1/-1}.tile.b-grade > .ico{color:#fff}
 /* Listes › choix */
 #listHub{gap:12px;justify-content:flex-start}
 #listHub .hub-main{display:flex;flex-direction:column;gap:12px}

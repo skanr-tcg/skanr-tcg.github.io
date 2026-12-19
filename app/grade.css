@@ -21,7 +21,7 @@
 .gr-step-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .gr-step-head h2{margin:0;font:800 italic 20px var(--f-title);letter-spacing:-.01em}
 .gr-step-head span{font:800 italic 13px var(--f-title);color:var(--muted)}
-.gr-prog{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.gr-prog{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .gr-prog i{height:4px;background:var(--line-2);transform:skewX(-20deg)}
 .gr-prog i.done{background:rgba(47,211,255,.45)}
 .gr-prog i.on{background:var(--cyan)}
@@ -71,6 +71,34 @@
 .gr-table th{text-align:left;font-size:11.5px;font-weight:600;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line-2)}
 .gr-table td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .gr-table td:first-child b{font:800 italic 15px var(--f-title);color:var(--cyan)}
-.gr-table td:last-child{color:var(--muted);font-size:12px;white-space:nowrap}
+.gr-table td:last-child{color:var(--muted);font-size:12.5px}
 .gr-border{display:block;font-size:11.5px;color:var(--orange)}
 .gr-foot{margin:4px 0 0;font-size:11.5px;color:var(--faint);line-height:1.4}
+
+/* coins et bords */
+.gr-o{color:var(--orange)}
+.gr-sub{margin:6px 0 0;font:800 italic 16px var(--f-title);display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.gr-sub small{font:400 11.5px system-ui,sans-serif;color:var(--faint);text-align:right}
+.gr-corners{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gr-cn,.gr-ed{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gr-cn canvas,.gr-ed canvas{width:100%;display:block;background:#000;border:1px solid var(--line-2);border-radius:var(--r-sm)}
+.gr-ed canvas{cursor:pointer}
+.gr-cn-h{display:flex;flex-direction:column;gap:1px;min-width:0}
+.gr-cn-h span{font-weight:700;font-size:13px}
+.gr-cn-h small{font-size:11.5px;color:var(--muted);line-height:1.3}
+.gr-edges{display:flex;flex-direction:column;gap:12px}
+.gr-sev .seg{min-height:32px;font-size:12px;padding:4px 2px}
+.gr-chip b.gr-w{font:600 12px system-ui,sans-serif;color:var(--ink);text-align:right}
+
+/* surface et note finale */
+.gr-surf{display:flex;flex-direction:column;gap:8px}
+.gr-surf-row{display:flex;flex-direction:column;gap:5px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px}
+.gr-surf-row > span{font-size:13px}
+.gr-none{align-self:flex-start}
+.gr-subs{display:flex;flex-wrap:wrap;gap:6px}
+.gr-subs span{flex:1;min-width:90px;display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 10px}
+.gr-subs b{font:800 italic 18px var(--f-title);color:var(--ink)}
+.gr-subs em{font-style:normal;color:var(--orange);font-weight:700}
+.gr-grade{font:800 italic 16px var(--f-title);color:var(--ink)}
+.gr-lim{display:block;font-size:11.5px;color:var(--muted)}
+.gr-sc{display:block;font-size:11px;color:var(--faint)}

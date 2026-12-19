@@ -38,7 +38,8 @@ il demande « commit » quand il valide.
   Marche aussi sur les maquettes du site : http://localhost:8777/web/ (elles se rechargent seules quand un fichier de `app/web/` change).
   `app/web/` est un **dépôt git privé séparé** (ignoré par le dépôt public, jamais publié) : y commiter les maquettes avec le même git.
 - **Pré-grading** (page « Pré-grading » de l'accueil) : `app/grade.js` (écran), `app/grade-measure.js` (mesure du centrage,
-  sans modèle), `app/grade-scales.js` (barèmes PSA/BGS/CGC/PCA). Échantillons PSA notés : `python tools/psa_samples.py --around <cert récent>`
+  sans modèle), `app/grade-wear.js` (blanchiment et manques des coins / bords), `app/grade-scales.js` (barèmes PSA/BGS/CGC/PCA,
+  sous-notes coins / bords / surface et note finale estimée). Échantillons PSA notés : `python tools/psa_samples.py --around <cert récent>`
   (jeton dans `psa-token.txt`, secret, 100 appels/jour) → `feedback/psa-samples/` (privé). Recherche : `research_notes/pre-grading.md`.
 - Retours des testeurs : `python tools/discord_feedback.py [--since AAAA-MM-JJ]` → `feedback/discord.md`.
 - **Git** n'est pas dans le PATH : utiliser celui de GitHub Desktop

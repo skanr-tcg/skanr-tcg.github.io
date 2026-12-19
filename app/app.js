@@ -4971,7 +4971,7 @@ function showView(v, keepList = false) {
   }
   if (v === "settings") { offline.summary().then((t) => { $("offlineInfo").textContent = t; }); accLoad(); renderLocSettings(); setOpen(null); }
   if (v === "home") renderHome();
-  if (v === "grade") import("./grade.js?v=3").then((m) => m.open($("view-grade"))).catch((e) => { console.error(e); toast("Pré-grading indisponible : vérifie ta connexion"); });
+  if (v === "grade") import("./grade.js?v=5").then((m) => m.open($("view-grade"))).catch((e) => { console.error(e); toast("Pré-grading indisponible : vérifie ta connexion"); });
   if (v === "list") { if (keepList) setListHub(false); else setListHub(true); growTitle(); }
   fitText();
 }
