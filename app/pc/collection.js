@@ -6,6 +6,7 @@ import * as CI from "../core/collection.js";
 import { binderPage, binderStats, isBinder, setBinder, setAllBinders, resetBinders, chosenBinders } from "./binders.js";
 import { photosOf, photoStrip, fillPhotoStrip } from "./photos.js";
 import { openShare, rowOf } from "./partage.js";
+import { encartHtml, remplirEncart } from "./encart-prix.js";
 import { $, esc, eur, toast, S, ST, SALE, COND_N, condBadge, rarIcon, foilIcon, onChange, changed, patch, patchMany, insertRows, softDelete, version, cote, imgTag, cardOf, locName, loadAll, sb, ask, nameIn } from "./store.js";
 
 const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localStorage.getItem("pc-binder") || "set", tab: "all", issue: "", src: "", game: "", q: "", com: "", sets: new Set(), rar: new Set(), cond: new Set(), lang: new Set(), loc: new Set(), min: "", max: "", sort: "add", page: 1, show: false };
@@ -314,6 +315,7 @@ function drawer(id) {
         <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
           <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
       </div></div>
+    ${encartHtml(it)}
     ${photoStrip(it.id)}
     ${!id0 && it.status !== "vendu" && onCardmarket(it.game) ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
     ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
@@ -339,6 +341,7 @@ function drawer(id) {
     <button class="lnk danger2" data-del>Retirer de la collection</button></div>`;
   $("drawer").classList.add("show"); $("scrim").classList.add("show"); syncUrl();
   fillPhotoStrip($("dBody"));
+  remplirEncart(it);
 }
 function closeDrawer() { drawerId = null; $("drawer").classList.remove("show"); $("scrim").classList.remove("show"); syncUrl(); }
 /* liste « à corriger » : une fois la carte corrigée, la suivante s'ouvre toute seule */

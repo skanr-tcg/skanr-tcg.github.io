@@ -99,7 +99,8 @@ const GR = {
     Shinobi: ["SHI", "gold"], L: ["L", "gold"], POP: ["POP", "pr"] }
 };
 const gameBadge = (r, g) => {
-  const T = GR[g === "pj" ? "pk" : g];   // Pokémon JP : mêmes raretés if (!T) return null;
+  const T = GR[g === "pj" ? "pk" : g];   // Pokémon JP : mêmes raretés
+  if (!T) return null;
   if (T[r]) { const [t, k] = T[r]; return [t, ...TIER[k]]; }
   if (g !== "op") return null;
   // One Piece : « Version · Promos n°2 » = promo ; « SR Parallèle », « SEC Manga n°1 »… = rareté de base + marque de la version

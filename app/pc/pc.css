@@ -669,3 +669,41 @@ mark{background:rgba(47,211,255,.25);color:var(--ink);padding:0 1px}
 .rar .rari,.chip .rari,.pill-r .rari,.cand .rari,.minp .rari{width:20px;height:20px;margin:0}
 .pill.pill-r{padding:2px 6px}
 .chip .rari{margin:0}
+
+/* --- encart de prix Auto-Pricing (fiche carte, encart-prix.js ; maquette app/web/maquette-encart-prix.html) --- */
+.apx{margin:18px 0 4px;background:var(--surface);position:relative;padding:14px 16px}
+.apx::before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px;background:var(--o);-webkit-mask:var(--zz-up);mask:var(--zz-up)}
+.apx .aph{display:flex;align-items:center;gap:8px}
+.apx .aph h4{margin:0;font:800 italic 15px var(--ft);text-transform:uppercase}
+.apx .live{margin-left:auto;font:600 11px var(--f);color:var(--ok);display:flex;align-items:center;gap:6px}
+.apx .live i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 20%,transparent)}
+.apx .live.wait{color:var(--muted)} .apx .live.wait i{animation:apPulse 1s infinite alternate}
+.apx .live.off{color:var(--warn)}
+@keyframes apPulse{to{opacity:.25}}
+.apx .refresh{font:600 12px var(--f);color:var(--o);background:transparent;border:1.5px solid var(--line-2);padding:3px 8px;cursor:pointer;white-space:nowrap}
+.apx .aph h4{white-space:nowrap}
+.apx .apres{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin:12px 0 10px}
+.apx .apbig{font:800 italic 36px/1 var(--ft);color:var(--price)}
+.apx .aprule{font-size:12px;color:var(--muted)} .apx .aprule b{color:var(--ink)} .apx .aprule .warn{color:var(--warn)}
+.apx .togs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.apx .tog{font:600 11px var(--f);padding:3px 8px;background:transparent;border:1.5px solid var(--line-2);color:var(--muted);cursor:pointer}
+.apx .tog.on{border-color:var(--o);color:var(--ink);background:var(--o-soft)}
+.apx .acts{display:flex;gap:8px;flex-wrap:wrap}
+.apx .apmsg{margin:10px 0 0;color:var(--muted);font-size:13px}
+.apx .offs{margin-top:12px;border-top:1px solid var(--line)}
+.apx .off{display:grid;grid-template-columns:30px 1fr 34px 30px 34px 70px;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.apx .off .ctry{font:700 10px var(--f);color:var(--muted)}
+.apx .off .apwho{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.apx .off .apwho svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
+.apx .off .apwho.pro{color:var(--ink)}
+.apx .off .q{color:var(--muted);font-size:12px;text-align:right}
+.apx .off .p{text-align:right;font-weight:700}
+.apx .off.used .p{color:var(--price)} .apx .off.out{opacity:.45} .apx .off.me{background:var(--o-soft)} .apx .off.me .apwho{color:var(--o)}
+.apx .lng{font:700 10px var(--f);padding:1px 4px;background:var(--surface-3);color:#cfe0f5;text-align:center}
+.apx .legend{font-size:11px;color:var(--faint);margin-top:8px;display:flex;gap:14px;flex-wrap:wrap} .apx .legend b{color:var(--price)} .apx .legend a{color:var(--o);margin-left:auto}
+.apx .sec{margin-top:16px}
+.apx .grid7{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--line)}
+.apx .grid7>div{background:var(--surface-2);padding:7px 4px;text-align:center}
+.apx .grid7 b{display:block;font:700 13px var(--f);margin-top:4px} .apx .grid7 small{display:block;color:var(--faint);font-size:10px}
+.apx .grid7 .na b{color:var(--faint);font-weight:500}
+.apx .hint{font-size:11px;color:var(--faint);margin:6px 0 0}

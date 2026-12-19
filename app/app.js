@@ -3,6 +3,7 @@ import { createOfflineGames } from "./offline-games.js?v=2";
 import { pickCard } from "./core/cardpick.js?v=2";
 import { rarIcon } from "./core/rarity.js?v=2";
 import { lines as releveLines } from "./core/releve.js?v=1";
+import { autoPricing, grilleEtats, offresDepuisReleve, ageTexte, RELEVE_MAX_JOURS, REGLES_DEFAUT } from "./core/prix.js?v=1";
 import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=2";
 const APP_VERSION = "71", APP_DATE = "2026-12-18";   // date : à changer avec la version
 const $ = (id) => document.getElementById(id);
@@ -2845,7 +2846,44 @@ function marketLine(it) {
     diff = ` <span class="diff ${pct > 0 ? "up" : "down"}">${pct > 0 ? "▲ +" : "▼ "}${pct} %</span>`;
   }
   const low = cmLow(it.cm);
-  return `<p class="full muted small market-line">Cardmarket : ${low != null ? `De <strong>${esc(eur(low))}</strong> · ` : ""}1 jour <strong>${esc(t)}</strong>${o != null ? ` · ton prix : <strong>${esc(eur(o))}</strong>${diff}` : ""}</p>`;
+  return `<p class="full muted small market-line">Cardmarket : ${low != null ? `De <strong>${esc(eur(low))}</strong> · ` : ""}1 jour <strong>${esc(t)}</strong>${o != null ? ` · ton prix : <strong>${esc(eur(o))}</strong>${diff}` : ""}</p>${releveHtml(it, "full")}`;
+}
+
+/* ---- encart de prix : dernier relevé partagé (prix_releves), fait quand une fiche carte est ouverte sur le site PC
+   (l'extension y lit la fiche Cardmarket). Même règle que l'Auto-Pricing (core/prix.js, règles copiées dans prix_regles).
+   Rien n'est affiché au-delà de RELEVE_MAX_JOURS : rien plutôt que faux. */
+const RELEVES = new Map(); let PRIX_REGLES = null, prixReglesP = null;
+const releveKey = (it) => [gameOf(it), it.cm, it.lang || "French", ["ygo", "pk", "pj"].includes(gameOf(it)) ? (it.firstEd ? "Y" : "N") : "", !!it.foil].join("|");
+function chargerReleve(k) {
+  let u = null; try { u = user; } catch { return; }
+  if (!u || RELEVES.has(k)) return;
+  RELEVES.set(k, { wait: true });
+  if (!prixReglesP) prixReglesP = sb.from("prix_regles").select("regles,opts").maybeSingle().then(({ data }) => { PRIX_REGLES = data || {}; }, () => { PRIX_REGLES = {}; });
+  const [g, cm, lang, fe, foil] = k.split("|");
+  Promise.all([sb.from("prix_releves").select("at,offres").eq("game", g).eq("cm_id", +cm).eq("lang", lang).eq("first_ed", fe).eq("foil", foil === "true").maybeSingle(), prixReglesP])
+    .then(([{ data, error }]) => RELEVES.set(k, error ? { err: true } : { row: data }), () => RELEVES.set(k, { err: true }))
+    .then(() => document.querySelectorAll(".apm[data-apm]").forEach((el) => { if (el.dataset.apm === k) el.outerHTML = releveBlock(k, el.dataset.etat, el.dataset.mode); }));
+}
+function releveHtml(it, mode = "") {
+  if (isSealed(it) || typeof it.cm !== "number" || !it.cm || !GAMES[gameOf(it)]?.cm) return "";
+  const k = releveKey(it); chargerReleve(k);
+  return releveBlock(k, it.condition || "NM", mode);
+}
+function releveBlock(k, etat, mode) {
+  const st = RELEVES.get(k), att = `data-apm="${esc(k)}" data-etat="${esc(etat)}" data-mode="${esc(mode)}"`, cls = `apm${mode ? " " + mode : ""}`;
+  if (!st || st.err) return "";
+  if (st.wait) return `<div class="${cls} wait" ${att}><span>Prix relevé…</span></div>`;
+  const row = st.row, lang = k.split("|")[2];
+  if (!row || Date.now() - new Date(row.at).getTime() > RELEVE_MAX_JOURS * 864e5)
+    return `<div class="${cls} none" ${att}><b>Pas encore de prix relevé</b> pour cette version en ${esc(LANG_SHORT[lang] || lang)}${row ? " (le dernier a plus de " + RELEVE_MAX_JOURS + " jours)" : ""}. Il apparaîtra dès que sa fiche aura été ouverte sur le site PC.</div>`;
+  const o = PRIX_REGLES?.opts || {}, offres = offresDepuisReleve(row.offres);
+  const res = autoPricing(offres, { ...REGLES_DEFAUT, ...(PRIX_REGLES?.regles || {}) }, { etatMin: etat, proSeul: o.proSeul, sousPro: o.sousPro });
+  const juste = grilleEtats(offres)[etat]?.juste;
+  const c2 = (c) => c == null ? "—" : eur(c / 100);
+  const bas = offres.filter((x, i) => res.utilises.has(i)).slice(0, 4);
+  return `<div class="${cls}" ${att}><div class="apm-h"><span class="apm-big">${res.prix ? c2(res.prix) : "—"}</span>
+      <span class="apm-t"><b>Auto-Pricing</b> ${esc(LANG_SHORT[lang] || "")} ${esc(etat)}+${juste != null ? ` · juste ${c2(juste)}` : ""}<br><span class="apm-age">Relevé ${ageTexte(row.at)} · ${offres.length} offre${offres.length > 1 ? "s" : ""}${res.raison ? ` · ${esc(res.raison)}` : ""}</span></span></div>
+    ${bas.length ? `<div class="apm-offs">${bas.map((x) => `<span>${esc(x.etat)} ${esc((x.pays || "").slice(0, 3))}${x.pro ? " · pro" : ""} <b>${c2(x.prix)}</b></span>`).join("")}</div>` : ""}</div>`;
 }
 const ico = (id) => `<svg class="ico"><use href="#i-${id}"/></svg>`;
 /** YGOPRODeck id of the item's card (its thumbnail is img/<id>.webp). */
@@ -2924,6 +2962,7 @@ function renderLast() {
     <div class="last-more">
       ${it.cands.length > 1 && !ask ? rarChips : ""}
       ${!ask && versionTodo(it) ? "" : versionChips(it)}
+      ${releveHtml(it)}
       <div class="actions">
         ${pf ? quick : ""}
         ${gameOf(it) !== "ygo" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}" aria-label="1re édition" title="1re édition">1re éd.</button>`}

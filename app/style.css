@@ -1644,3 +1644,15 @@ select optgroup option{color:var(--ink)}
 /* voile en bas des pages qui défilent encore (posé au-dessus de la barre d'onglets) */
 .page-fade{position:fixed;left:0;right:0;bottom:0;height:64px;z-index:9;pointer-events:none;background:linear-gradient(180deg,rgba(6,10,18,0),var(--bg,#060a12) 92%);opacity:0;transition:opacity .2s}
 .page-fade.on{opacity:1}
+
+/* --- prix relevé (encart de prix, core/prix.js ; relevé fait sur le site PC par l'extension) --- */
+.apm{margin:8px 0 2px;padding:9px 11px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.apm.full{grid-column:1/-1}
+.apm.wait{opacity:.7}
+.apm.none b{color:var(--ink)}
+.apm-h{display:flex;align-items:center;gap:12px}
+.apm-big{font:800 22px/1 var(--f-mono);color:var(--ink)}
+.apm-t{font-size:12px;line-height:1.35}.apm-t b{color:var(--ink)}
+.apm-age{color:var(--faint)}
+.apm-offs{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:11px;color:var(--faint)}
+.apm-offs b{color:var(--muted);font-family:var(--f-mono)}
