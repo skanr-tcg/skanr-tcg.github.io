@@ -27,7 +27,11 @@ GAMES = {
     "rb": {"art": [0.08, 0.12, 0.84, 0.40], "query": "?w=512&fm=jpg&q=90", "threads": 4},
     # One Piece: the images carry a big "SAMPLE" across 40–58 % of the height: the box stays above it
     "op": {"art": [0.05, 0.08, 0.88, 0.32], "query": "", "threads": 3},
-    "pk": {"art": [0.10, 0.12, 0.80, 0.38], "query": "/high.jpg", "threads": 4, "rotate": True},   # image keys are paths: en/base/base4/1
+    # alt: when TCGdex has no picture (promos, galleries, trainer kits…), the second one the app shows too (cards[i][3],
+    # tools/build_pokemon.py): pokemontcg.io "base2/20" or TCGplayer "tcg:<product>" (app.js pkAlt); ~1 300 cards had none
+    "pk": {"art": [0.10, 0.12, 0.80, 0.38], "query": "/high.jpg", "threads": 4, "rotate": True,   # image keys are paths: en/base/base4/1
+           "alt": 3, "alt_url": lambda a: f"https://tcgplayer-cdn.tcgplayer.com/product/{a[4:]}_200w.jpg" if a.startswith("tcg:")
+           else f"https://images.pokemontcg.io/{a}.png"},
     # Pokémon JP (tools/build_pokemon_jp.py): same card layout; keys "l:SV4a/SV4a_360" (Limitless, 274 px picture: enough for
     # the 224 px model), "p:311/Bulbasaur.EXP.1.37251" (Pokellector, 278 px) or "t:ja/SV/SV4a/360" (TCGdex)
     # alt: the second picture (Bulbapedia, tools/import_pj_bulbapedia.py) when the first one is missing
@@ -148,7 +152,8 @@ def main():
     url = lambda base, k: os.path.join(root, "op-don", k[5:]) if k.startswith("@don/") else os.path.join(root, "op-alt", k[5:]) if k.startswith("@alt/") else web(base, k)
     pos = {c[2]: i for i, c in enumerate(data["cards"]) if len(c) > 2 and c[2]}
     ac = g.get("alt")
-    alt = {c[2]: web(data["img"], c[ac]) for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}   # same address rule
+    alt_url = g.get("alt_url") or (lambda k: web(data["img"], k))   # same address rule, unless the game has its own
+    alt = {c[2]: alt_url(c[ac]) for c in data["cards"] if ac and len(c) > ac and c[ac] and len(c) > 2 and c[2]}
 
     keep = [k for k, key in enumerate(keys) if key in pos]
     gone = len(keys) - len(keep)
