@@ -2774,7 +2774,13 @@ document.addEventListener("click", (e) => {
   openBulk(`${g.label} sur eBay`, `<p class="muted small">${esc(q)}</p>${ebayModeChips()}<div class="chips big">${g.grades.map((n) => link(`${g.word} ${n}`, `${g.word} ${n}`)).join("")}${link(g.word, "Toutes notes")}</div>`);
 }, true);
 /** Cardmarket and eBay logo buttons. */
-const marketLinks = (it) => `<a class="brand-btn" href="${cmLink(it)}" target="_blank" rel="noopener" aria-label="Voir sur Cardmarket (${LANG_SHORT[it.lang] || "FR"})" title="Voir sur Cardmarket"><img src="icons/brands/cardmarket.png" alt="" width="22" height="22"><span class="brand-lang">${LANG_SHORT[it.lang] || ""}</span></a>`
+/* iPhone, app installée sur l'écran d'accueil : un lien vers un autre site s'ouvre dans un navigateur intégré qui n'a
+   ni la session Cardmarket de Safari ni sa vérification anti-robot déjà passée → page noire « Please login and retry »
+   au bout de quelques fiches. « x-safari-https:// » (iOS 17 et plus) ouvre la fiche dans Safari lui-même. */
+const iosMajor = +(navigator.userAgent.match(/OS (\d+)_/)?.[1] || 0);
+const inSafari = (url) => navigator.standalone === true && /iPhone|iPad|iPod/.test(navigator.userAgent) && iosMajor >= 17
+  ? url.replace(/^https:/, "x-safari-https:") : url;
+const marketLinks = (it) => `<a class="brand-btn" href="${inSafari(cmLink(it))}" target="_blank" rel="noopener" aria-label="Voir sur Cardmarket (${LANG_SHORT[it.lang] || "FR"})" title="Voir sur Cardmarket"><img src="icons/brands/cardmarket.png" alt="" width="22" height="22"><span class="brand-lang">${LANG_SHORT[it.lang] || ""}</span></a>`
   + `<button type="button" class="brand-btn" data-ebay data-q="${esc(ebayQuery(it))}" data-host="${ebayHost(it)}" aria-label="Rechercher ${esc(it.code)} sur eBay" title="Rechercher sur eBay"><svg class="ebay-logo" viewBox="0 0 60 24" aria-hidden="true"><use href="#logo-ebay"/></svg></button>`
   + (isSealed(it) ? "" : gradedBtns(it))
   + `<a class="brand-btn vinted" href="${vintedLink(it)}" target="_blank" rel="noopener" aria-label="Rechercher ${esc(it.nameFR || it.nameEN)} sur Vinted" title="Rechercher sur Vinted"><img src="icons/brands/vinted.png" alt="" width="24" height="24"></a>`;
