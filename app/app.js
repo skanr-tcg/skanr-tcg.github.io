@@ -1,10 +1,11 @@
 /* Card Scanner — reconnaissance du code de set sur le téléphone (PaddleOCR + ONNX Runtime), sans serveur. */
-import { createOfflineGames } from "./offline-games.js?v=2";
+import { _t, LANG, LOCALE, setLang, langChosen } from "./i18n/i18n.js?v=1";
+import { createOfflineGames } from "./offline-games.js?v=3";
 import { pickCard } from "./core/cardpick.js?v=2";
 import { rarIcon } from "./core/rarity.js?v=2";
 import { lines as releveLines } from "./core/releve.js?v=1";
-import { autoPricing, grilleEtats, offresDepuisReleve, ageTexte, RELEVE_MAX_JOURS, REGLES_DEFAUT } from "./core/prix.js?v=1";
-import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=2";
+import { autoPricing, grilleEtats, offresDepuisReleve, ageTexte, RELEVE_MAX_JOURS, REGLES_DEFAUT } from "./core/prix.js?v=3";
+import { readLocation, commentStats, locIndex, potentialList, cleanChoices, parseComment, FORMATS, fmtId, fmtFromExample, formatLoc } from "./core/locations.js?v=3";
 const APP_VERSION = "71", APP_DATE = "2026-12-18";   // date : à changer avec la version
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -22,15 +23,15 @@ const US_WORDS = /\bamerican\b|^\s*(?:us|us print|ami)\s*$/i;   // « American �
 const langView = (it) => it?.lang === "English" && US_WORDS.test(it.comment || "") ? "American" : it?.lang;
 /* drapeaux dessinés (comme le site : les drapeaux emoji ne s'affichent pas partout) */
 const flagBands = (c, v) => c.map((col, i) => v ? `<rect x="${i}" width="1" height="2" fill="${col}"/>` : `<rect y="${i * 2 / 3}" width="3" height=".67" fill="${col}"/>`).join("");
-const FLAGS = { French: ["Français", flagBands(["#0055a4", "#fff", "#ef4135"], true)],
-  English: ["Anglais", '<rect width="3" height="2" fill="#012169"/><path d="M0 0l3 2M3 0L0 2" stroke="#fff" stroke-width=".45"/><path d="M0 0l3 2M3 0L0 2" stroke="#c8102e" stroke-width=".18"/><path d="M1.5 0v2M0 1h3" stroke="#fff" stroke-width=".7"/><path d="M1.5 0v2M0 1h3" stroke="#c8102e" stroke-width=".4"/>'],
-  German: ["Allemand", flagBands(["#000", "#dd0000", "#ffce00"])], Italian: ["Italien", flagBands(["#008c45", "#fff", "#cd212a"], true)],
-  Spanish: ["Espagnol", '<rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/>'],
-  Portuguese: ["Portugais", '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'],
-  American: ["Américain", '<rect width="3" height="2" fill="#b22234"/><rect y="0.154" width="3" height="0.154" fill="#fff"/><rect y="0.462" width="3" height="0.154" fill="#fff"/><rect y="0.769" width="3" height="0.154" fill="#fff"/><rect y="1.077" width="3" height="0.154" fill="#fff"/><rect y="1.385" width="3" height="0.154" fill="#fff"/><rect y="1.692" width="3" height="0.154" fill="#fff"/><rect width="1.2" height="1.077" fill="#3c3b6e"/>'] };
+const FLAGS = { French: [_t("app.francais2"), flagBands(["#0055a4", "#fff", "#ef4135"], true)],
+  English: [_t("app.anglais"), '<rect width="3" height="2" fill="#012169"/><path d="M0 0l3 2M3 0L0 2" stroke="#fff" stroke-width=".45"/><path d="M0 0l3 2M3 0L0 2" stroke="#c8102e" stroke-width=".18"/><path d="M1.5 0v2M0 1h3" stroke="#fff" stroke-width=".7"/><path d="M1.5 0v2M0 1h3" stroke="#c8102e" stroke-width=".4"/>'],
+  German: [_t("app.allemand"), flagBands(["#000", "#dd0000", "#ffce00"])], Italian: [_t("app.italien"), flagBands(["#008c45", "#fff", "#cd212a"], true)],
+  Spanish: [_t("app.espagnol"), '<rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/>'],
+  Portuguese: [_t("app.portugais"), '<rect width="3" height="2" fill="#da291c"/><rect width="1.2" height="2" fill="#046a38"/><circle cx="1.2" cy="1" r=".35" fill="#ffe900"/>'],
+  American: [_t("app.americain"), '<rect width="3" height="2" fill="#b22234"/><rect y="0.154" width="3" height="0.154" fill="#fff"/><rect y="0.462" width="3" height="0.154" fill="#fff"/><rect y="0.769" width="3" height="0.154" fill="#fff"/><rect y="1.077" width="3" height="0.154" fill="#fff"/><rect y="1.385" width="3" height="0.154" fill="#fff"/><rect y="1.692" width="3" height="0.154" fill="#fff"/><rect width="1.2" height="1.077" fill="#3c3b6e"/>'] };
 const flagSvg = (l) => FLAGS[l] ? `<svg class="flag" viewBox="0 0 3 2" preserveAspectRatio="none" role="img" aria-label="${FLAGS[l][0]}">${FLAGS[l][1]}</svg>` : `<span class="tag">${LANG_SHORT[l] || ""}</span>`;
 const COND = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
-const eur = (n) => n == null ? "" : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const eur = (n) => n == null ? "" : n.toLocaleString(LOCALE, { style: "currency", currency: "EUR" });
 
 /* ================= persistence ================= */
 const store = {
@@ -43,7 +44,7 @@ const settings = Object.assign({ cond: "NM", lang: "French", edition: "newest", 
 function newSession(itemsIn = []) {
   const d = new Date();
   return { id: uid(), createdAt: Date.now(), updatedAt: Date.now(), items: itemsIn,
-    name: `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` };
+    name: `${d.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}` };
 }
 // Sessions live in IndexedDB (room for many thousands of cards; localStorage holds about 5 MB).
 // Older versions kept them in localStorage: they are read once from there, then moved.
@@ -120,17 +121,17 @@ function saveSession(s) {
 function updateTabCount() { const n = items.reduce((t, x) => t + x.qty, 0); $("tabCount").textContent = n; $("tabCount").classList.toggle("zero", !n); }
 function persist() {
   if (!isSaleId(current.id)) store.set("cs-current", current.id);   // la session normale à retrouver
-  if (idbBroken) { if (!store.set("cs-sessions", sessions) || !store.set("cs-sale", saleSess)) toast("Impossible d'enregistrer sur ce téléphone. Exporte ta liste."); return; }
+  if (idbBroken) { if (!store.set("cs-sessions", sessions) || !store.set("cs-sale", saleSess)) toast(_t("app.impossibleEnregistrerSurCeTelephone")); return; }
   clearTimeout(persistT);
-  persistT = setTimeout(() => Promise.all([idb.set("sessions", sessions), idb.set("sale", saleSess)]).catch((e) => { console.warn(e); toast("Impossible d'enregistrer sur ce téléphone. Exporte ta liste."); }), 250);
+  persistT = setTimeout(() => Promise.all([idb.set("sessions", sessions), idb.set("sale", saleSess)]).catch((e) => { console.warn(e); toast(_t("app.impossibleEnregistrerSurCeTelephone")); }), 250);
 }
 // write immediately when the app is hidden or closed
 document.addEventListener("visibilitychange", () => { if (document.hidden && persistT && !idbBroken) { clearTimeout(persistT); persistT = null; idb.set("sessions", sessions).catch(() => {}); idb.set("sale", saleSess).catch(() => {}); } });
 function switchSession(s) { current = s; items = s.items; lastAdded = null; saveItems(); renderLast(); }
 function startNewSession() {
-  if (!items.length) { toast("Cette session est encore vide : continue de scanner dedans."); return; }
+  if (!items.length) { toast(_t("app.cetteSessionEstEncoreVide")); return; }
   const s = newSession(); sessions.unshift(s); switchSession(s);
-  toast("Nouvelle session commencée"); bump($("sessionBar"));
+  toast(_t("app.nouvelleSessionCommencee")); bump($("sessionBar"));
 }
 navigator.storage?.persist?.().catch(() => {});
 
@@ -178,7 +179,7 @@ async function offerOffline(g) {
   const asked = store.get("cs-offline-offered", []);
   if (asked.includes(g) || !navigator.onLine || (await offline.isOnPhone(g)) || g !== game) return;
   store.set("cs-offline-offered", [...asked, g]);
-  offline.open(`${GAME_NAME[g]} n'est pas encore sur ton téléphone. Télécharge-le pour le scanner plus vite, même sans réseau. Tu retrouveras cette fenêtre avec le bouton de téléchargement du scanner.`);
+  offline.open(_t("app.estPasEncoreSurTon", GAME_NAME[g]));
 }
 $("offlineClose").addEventListener("click", () => offline.close());
 $("offlineSheet").addEventListener("click", (e) => { if (e.target === $("offlineSheet")) offline.close(); else offline.click(e); });
@@ -204,10 +205,10 @@ async function loadData() {
     DATA = await r.json();
     for (const l of Object.values(DATA.prints)) for (const e of l) e[2] = fixRar(e[2]);
     PREFIXES = new Set(Object.keys(DATA.prints).map((k) => k.slice(0, k.indexOf("-"))));
-    $("dataInfo").textContent = `Version ${APP_VERSION} du ${new Date(APP_DATE).toLocaleDateString("fr-FR")} · Base : ${DATA.cards.length.toLocaleString("fr-FR")} cartes · cotes Cardmarket du ${new Date(DATA.v).toLocaleDateString("fr-FR")}`;
+    $("dataInfo").textContent = _t("app.versionDuBaseCartesCotes", APP_VERSION, new Date(APP_DATE).toLocaleDateString(LOCALE), DATA.cards.length.toLocaleString(LOCALE), new Date(DATA.v).toLocaleDateString(LOCALE));
     renderList();
   } catch {
-    setStatus("La base de cartes n'a pas pu être chargée. Vérifie ta connexion puis relance l'appli.");
+    setStatus(_t("app.laBaseDeCartesPas"));
   }
 }
 /* ----- sealed products (displays, coffrets, boosters…), Pokémon and One Piece: added by a search (data/sealed_<game>.json) -----
@@ -263,7 +264,7 @@ const sealedLogo = (it) => {
   if (it.logo) return `<img class="logo" src="https://assets.tcgdex.net/${it.lang === "French" ? "fr" : "en"}/${esc(it.logo)}/logo.webp" data-alt="https://assets.tcgdex.net/en/${esc(it.logo)}/logo.webp" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt&&this.src!==this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.remove()">`;
   return it.code ? `<span class="set-code">${esc(it.code)}</span>` : "";
 };
-const sealedBadge = (it) => `<span class="rar r-sealed" title="${esc(SEALED_TYPES[it.sealed]?.[0] || "Scellé")}">${esc(SEALED_TYPES[it.sealed]?.[1] || "—")}</span>`;
+const sealedBadge = (it) => `<span class="rar r-sealed" title="${esc(SEALED_TYPES[it.sealed]?.[0] || _t("app.scelle"))}">${esc(SEALED_TYPES[it.sealed]?.[1] || "—")}</span>`;
 function makeSealed(g, i) {
   const D = SEALED[g], [id, en, fr, type, xi] = D.items[i], x = D.exps[xi];
   return {
@@ -275,14 +276,14 @@ function makeSealed(g, i) {
 function suggestSealed(q, g = game, box = $("sealedSuggest")) {
   const D = SEALED[g];
   if (!q.trim()) { box.hidden = true; box.innerHTML = ""; return; }
-  if (!D) { ensureSealed(g)?.then(() => box.isConnected && suggestSealed(q, g, box)); box.innerHTML = `<p class="muted small sug-empty">Chargement des produits…</p>`; box.hidden = false; return; }
+  if (!D) { ensureSealed(g)?.then(() => box.isConnected && suggestSealed(q, g, box)); box.innerHTML = `<p class="muted small sug-empty">${_t("app.chargementDesProduits")}</p>`; box.hidden = false; return; }
   const hits = searchSealed(g, q);
   box.innerHTML = hits.length ? hits.map((i) => {
     const it = makeSealed(g, i), p = cmPrice(it.cm);
     return `<button type="button" class="sug" data-sealed="${i}" data-sg="${g}"><span class="thumb sm sealed-th">${sealedLogo(it)}</span>
       <span class="row-text"><span class="name">${esc(it.nameFR)}</span><span class="meta">${esc(SEALED_TYPES[it.sealed]?.[0] || "")}${it.nameFR !== it.nameEN ? " · " + esc(it.nameEN) : ""}</span></span>
       <span class="muted small">${p ? esc(pricePlain(p)) : ""}</span></button>`;
-  }).join("") : `<p class="muted small sug-empty">Aucun produit trouvé pour « ${esc(q)} ».</p>`;
+  }).join("") : `<p class="muted small sug-empty">${_t("app.aucunProduitTrouvePour", esc(q))}</p>`;
   box.hidden = false;
 }
 
@@ -339,15 +340,15 @@ function versionRow(it) {
 /** Two pages far apart in Cardmarket ids: an old print and a much later reprint; otherwise "Version n". */
 function versionLabels(row) {
   const ids = row[3], lo = Math.min(...ids), hi = Math.max(...ids);
-  if (ids.length === 2 && hi - lo > 150000) return ids.map((i) => (i === lo ? "Originale" : "Réédition"));
-  return ids.map((_, i) => (Array.isArray(row[5]) && row[5][i] ? `Version ${row[5][i]}` : `Version ${i + 1}`));
+  if (ids.length === 2 && hi - lo > 150000) return ids.map((i) => (i === lo ? _t("app.originale") : _t("app.reedition")));
+  return ids.map((_, i) => (Array.isArray(row[5]) && row[5][i] ? _t("app.version3", row[5][i]) : _t("app.version3", i + 1)));
 }
 /** Version still to choose (the export then uses the default edition setting). */
 const versionTodo = (it) => !(typeof it.cm === "number" && it.cm) && !!versionRow(it);
 function versionChips(it) {
   const row = versionRow(it); if (!row) return "";
   const labels = versionLabels(row);
-  return `${versionTodo(it) ? `<span class="ask">Quelle version ?</span>` : ""}<div class="chips">${row[3].map((id, i) => {
+  return `${versionTodo(it) ? `<span class="ask">${_t("app.quelleVersion")}</span>` : ""}<div class="chips">${row[3].map((id, i) => {
     const p = cmPrice(id);
     return `<button class="chip ${it.cm === id ? "on" : ""}" data-ver="${id}">${esc(labels[i])}${p ? ` · ${esc(pricePlain(p))}` : ""}</button>`;
   }).join("")}</div>`;
@@ -847,7 +848,7 @@ async function waitForFrames(ms = 4000) {
   if (!cam.videoWidth) throw Object.assign(new Error("no frames"), { name: "NoFrames" });
 }
 async function startCamera() {
-  if (!DATA) { toast("La base de cartes charge encore…"); return; }
+  if (!DATA) { toast(_t("app.laBaseDeCartesCharge2")); return; }
   if (starting) return;
   starting = true;
   warmVisualScanner();
@@ -869,26 +870,26 @@ async function startCamera() {
     console.warn(e);
     stopCamera(false);
     setStatus(e && e.name === "NotAllowedError"
-      ? "Accès à la caméra refusé. Autorise-le dans Réglages › Safari › Caméra, puis touche ici."
-      : "La caméra ne répond pas. Touche ici pour réessayer.");
+      ? _t("app.accesLaCameraRefuseAutorise")
+      : _t("app.laCameraNeRepondPas3"));
     starting = false; return;
   }
   try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
   $("torchBtn").disabled = false;
   if (settings.torch && !torchOn) setTorch(true, true);
   try {
-    setStatus("Chargement du moteur de lecture (une seule fois)…");
+    setStatus(_t("app.chargementDuMoteurDeLecture"));
     await getEngine();
   } catch (e) {
     console.warn(e); stopCamera(false); starting = false;
-    setStatus("Le moteur de lecture n'a pas pu démarrer. Vérifie ta connexion puis réessaie."); return;
+    setStatus(_t("app.leMoteurDeLecturePas")); return;
   }
   starting = false;
   if (view && view !== "scan") { pauseScan(); return; } // the person left while the camera was starting
   wantScan = true;
   scanning = true; reads = []; changed = true;
   setShutter(true);
-  setStatus("Place une carte dans le cadre");
+  setStatus(_t("app.placeUneCarteDansLe"));
   loop();
 }
 async function openCamera() {
@@ -900,7 +901,7 @@ async function openCamera() {
   const hd = visualOn() ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 3840 }, height: { ideal: 2160 } };
   stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 30, max: 30 }, ...hd } });
   torchOn = false;
-  stream.getVideoTracks()[0]?.addEventListener("ended", () => { if (scanning) { stopCamera(true); setStatus("La caméra a été coupée. Touche ici pour la relancer."); } });
+  stream.getVideoTracks()[0]?.addEventListener("ended", () => { if (scanning) { stopCamera(true); setStatus(_t("app.laCameraEteCoupeeTouche")); } });
   video.srcObject = stream;
   await video.play();
   await waitForFrames();
@@ -919,7 +920,7 @@ function pauseScan() {
 }
 function setShutter(on) {
   const b = $("startBtn"); b.classList.toggle("on", on);
-  b.setAttribute("aria-label", on ? "Mettre le scan en pause" : "Démarrer le scan");
+  b.setAttribute("aria-label", on ? _t("app.mettreLeScanEnPause") : _t("app.demarrerLeScan"));
   $("stage").classList.toggle("live", on);
   if (!on) { failStreak = 0; showHint(null); }
 }
@@ -933,7 +934,7 @@ async function setTorch(on, quiet = false) {
     torchOn = on;
   } catch {
     torchOn = false;
-    if (!quiet) toast("Le flash n'est pas disponible ici (iPhone récent avec iOS 17 ou plus, dans Safari).");
+    if (!quiet) toast(_t("app.leFlashEstPasDisponible"));
   }
   settings.torch = torchOn && on; store.set("cs-settings", settings);
   $("torchBtn").classList.toggle("on", torchOn);
@@ -949,7 +950,7 @@ function stopCamera(keepWanted = false) {
   stream?.getTracks().forEach((t) => t.stop()); stream = null; resetVideo();
   try { wakeLock?.release(); } catch {} wakeLock = null;
   setShutter(false);
-  if (!keepWanted) setStatus("En pause");
+  if (!keepWanted) setStatus(_t("app.enPause"));
 }
 async function loop() {
   const me = ++loopToken; // a newer loop (after a quick pause/resume) replaces this one
@@ -1122,14 +1123,14 @@ function frameStats(zone) {
   return { mean: sum / n, std, glare: hot / n, sharp: s2 / m - (s1 / m) ** 2 };
 }
 const HINTS = {
-  dark: ["Pas assez de lumière", "Active le flash ⚡ ou rapproche-toi d'une source de lumière."],
-  glare: ["Reflet sur la carte", "Incline légèrement la carte ou le téléphone. Si la carte brille beaucoup, coupe le flash."],
-  blur: ["Image floue", "Tiens le téléphone immobile, à 15–25 cm de la carte, le temps que la mise au point se fasse."],
-  far: ["Carte trop loin", "Rapproche le téléphone : la carte doit remplir le cadre doré."],
-  close: ["Carte trop près", "Éloigne un peu le téléphone : toute la carte doit tenir dans le cadre."],
-  empty: ["Aucune carte détectée", "Place une carte face visible dans le cadre doré."],
-  nocode: ["Code de set illisible", "Vérifie que le code (sous l'illustration, à droite, ex. MP20-FR167) est bien visible : pas de doigt, de reflet ou de sleeve opaque dessus."],
-  unsure: ["Code incertain", "Garde la carte immobile une seconde, sans bouger le téléphone."],
+  dark: [_t("app.pasAssezDeLumiere"), _t("app.activeLeFlashOuRapproche")],
+  glare: [_t("app.refletSurLaCarte"), _t("app.inclineLegerementLaCarteOu")],
+  blur: [_t("app.imageFloue"), _t("app.tiensLeTelephoneImmobile15")],
+  far: [_t("app.carteTropLoin"), _t("app.rapprocheLeTelephoneLaCarte")],
+  close: [_t("app.carteTropPres"), _t("app.eloigneUnPeuLeTelephone")],
+  empty: [_t("app.aucuneCarteDetectee"), _t("app.placeUneCarteFaceVisible")],
+  nocode: [_t("app.codeDeSetIllisible"), _t("app.verifieQueLeCodeSous")],
+  unsure: [_t("app.codeIncertain"), _t("app.gardeLaCarteImmobileUne")],
 };
 function diagnose(zone, res, textH) {
   const st = frameStats(zone);
@@ -1157,10 +1158,10 @@ function showHint(kind) {
   hintShown = kind;
   const box = $("scanHint");
   if (!kind) { box.hidden = true; return; }
-  const [title, text] = kind === "nocode" && game === "rb" ? ["Code illisible", "Vérifie que le code en bas à gauche de la carte (ex. VEN · 136a/166) est bien visible : pas de doigt ni de reflet dessus."]
-    : kind === "nocode" && isPokemon(game) ? ["Numéro illisible", game === "pj" ? "Vérifie que le numéro en bas à gauche de la carte (ex. SV4a 360/190)" : "Vérifie que le numéro en bas de la carte (ex. 21/149 ou PBL FR 071/084) est bien visible : pas de doigt ni de reflet dessus."]
-    : kind === "nocode" && game === "mg" ? ["Code illisible", "Vérifie que le code en bas à gauche de la carte (ex. FDN • EN, sous 0526) est bien visible : pas de doigt ni de reflet dessus. Les cartes d'avant 2019 n'en ont pas : elles sont reconnues par l'illustration."]
-    : kind === "nocode" && game === "op" ? ["Code illisible", "Vérifie que le code en bas à droite de la carte (ex. OP12-118) est bien visible : pas de doigt ni de reflet dessus."] : HINTS[kind];
+  const [title, text] = kind === "nocode" && game === "rb" ? [_t("app.codeIllisible"), _t("app.verifieQueLeCodeEn3")]
+    : kind === "nocode" && isPokemon(game) ? [_t("app.numeroIllisible"), game === "pj" ? _t("app.verifieQueLeNumeroEn2") : _t("app.verifieQueLeNumeroEn")]
+    : kind === "nocode" && game === "mg" ? [_t("app.codeIllisible"), _t("app.verifieQueLeCodeEn2")]
+    : kind === "nocode" && game === "op" ? [_t("app.codeIllisible"), _t("app.verifieQueLeCodeEn")] : HINTS[kind];
   box.innerHTML = `<span class="hint-ico">${ico(kind === "dark" ? "flash" : kind === "far" || kind === "close" ? "scan" : "card")}</span><div><strong>${esc(title)}</strong><span>${esc(text)}</span></div>`;
   box.hidden = false;
 }
@@ -1182,9 +1183,9 @@ let visualScanner, visualWarmup, visualGeneration = 0, visualEngaged = false, vi
 const GPU_ENGINE = "12";
 // "cs-gpu-step": the WebGPU engine's preparation step, shown in the diagnostic after a crash
 if (store.get("cs-gpu-live", null)) {
-  const at = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const at = new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
   store.set("cs-gpu-off", GPU_ENGINE);
-  store.set("cs-gpu-crash", `${store.get("cs-gpu-step", "?")} (vu à ${at})`);
+  store.set("cs-gpu-crash", _t("app.vu", store.get("cs-gpu-step", "?"), at));
   localStorage.removeItem("cs-gpu-live");
 }
 ["cs-gpu-test", "cs-gpu-test-choice"].forEach((k) => localStorage.removeItem(k)); // test mode removed
@@ -1230,15 +1231,15 @@ function warmVisualScanner() {
     setTimeout(() => ocrGateOpen?.(), 30_000);
   }
   const openGate = () => { ocrGateOpen?.(); ocrGateOpen = null; };
-  visualWarmup = import("./visual-scan.js?v=39").then(({ createVisualScanner }) => {
+  visualWarmup = import("./visual-scan.js?v=40").then(({ createVisualScanner }) => {
     if (generation !== visualGeneration) return;
     visualScanner = createVisualScanner(readCodeArea, (type, details) => {
       if (type === "visual-error" && generation === visualGeneration) console.warn("Scanner par l'image indisponible", details);
       // marked from the start of its preparation: that is when the page used to close
       if ((type === "visual-gpu-start" || type === "visual-gpu") && generation === visualGeneration) gpuLive(true);
-      if (type === "visual-gpu-start") gpuStep("chargement du moteur WebGPU");
+      if (type === "visual-gpu-start") gpuStep(_t("app.chargementDuMoteurWebgpu"));
       if (type === "visual-gpu-step") gpuStep(details.step);
-      if (type === "visual-gpu") gpuStep("prêt, aucune image analysée");
+      if (type === "visual-gpu") gpuStep(_t("app.pretAucuneImageAnalysee"));
       if (type === "visual-gpu-failed") gpuLive(false);
       if (type === "visual-gpu-ready" || type === "visual-gpu-failed" || type === "visual-ready" || type === "visual-error") openGate();
       if (window.__visualLog) window.__visualLog.push({ type, ...details });
@@ -1291,7 +1292,7 @@ function commitVisualGuess(card, scanner, scanSession) {
   last = { sig: signature(guideInVideo()), key: match.key, code: match.code, itemId: lastAdded?.id, edPending: 0, edFrom: 0.75 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false; passMem = null;
   celebrate(it);
-  setStatus(`Ajoutée : <span class="code">${esc(match.code)}</span> ${esc(cardName(it))} · édition à vérifier${addedPrice(it)}`);
+  setStatus(`${_t("app.ajoutee3")} <span class="code">${esc(match.code)}</span> ${_t("app.editionVerifier3", esc(cardName(it)), addedPrice(it))}`);
   return true;
 }
 /* Riftbound, One Piece and Pokémon by their artwork alone (the code matters less there, and reading it costs ~2× the time per frame):
@@ -1363,7 +1364,7 @@ async function scanVisualArt() {
     if (settings.debug && result.times) {
       const t = result.times, m = visualScanner?.mem;
       $("debug").hidden = false;
-      $("debugText").textContent = `${m ? `Mémoire du moteur : ${m.wasm} Mo${m.gpu ? ` + puce graphique ${m.gpu} Mo` : ""}\n` : ""}Image : ${D.cards[result.card]?.[0] || "—"} (score ${result.best?.toFixed(2)}${result.sure ? ", sûr" : ""})\nCoins ${t.pose} ms · empreinte ${t.embed} ms · total ${t.total} ms (${visualScanner?.engine === "gpu" ? "WebGPU" : "processeur"}) · image seule`;
+      $("debugText").textContent = _t("app.imageScoreCoinsMsEmpreinte2", m ? _t("app.memoireDuMoteurMo", m.wasm, m.gpu ? _t("app.puceGraphiqueMo", m.gpu) : "") : "", D.cards[result.card]?.[0] || "—", result.best?.toFixed(2), result.sure ? _t("app.sur") : "", t.pose, t.embed, t.total, visualScanner?.engine === "gpu" ? "WebGPU" : "processeur");
     }
     drawCardOutline(result.handled ? result.quad : null, visual.done === result.card);
     if (result.handled) visualCardAt = performance.now();
@@ -1375,7 +1376,7 @@ async function scanVisualArt() {
     if (!result.sure) return false; // unsure: the code reading decides
     visual.tries++;
     const name = D.cards[result.card][0];
-    if (visual.done === result.card) { setStatus("Déjà ajoutée — présente la suivante"); return true; }
+    if (visual.done === result.card) { setStatus(_t("app.dejaAjouteePresenteLaSuivante")); return true; }
     if (visual.tries < 2) { setStatus(`${esc(name)} — reconnaissance…`); return true; }
     const same = (result.top || []).filter((t) => D.cards[t.card]?.[0] === name && t.score >= result.best - 0.03).map((t) => t.card);
     let guess = same.length > 1, card = guess ? artPrintOf(g, same) : result.card, region = "";
@@ -1388,7 +1389,7 @@ async function scanVisualArt() {
       if (stale()) return true;
       const row = m && D.prints[m.key]?.find((x) => D.cards[x[0]]?.[0] === name);
       if (row) { key = m.key; card = row[0]; region = m.region; guess = false; }
-      else if (++visual.codeTries < 2) { setStatus(`${esc(name)} — lecture de l'extension…`); return true; }
+      else if (++visual.codeTries < 2) { setStatus(_t("app.lectureDeExtension", esc(name))); return true; }
       else { guess = true; key = mgArtKeys(card, true)[0] || key; }   // no code: likely a card from before 2019
     }
     // Pokémon JP: the same artwork reprinted in several sets (trainers, energies, decks): the number at the bottom
@@ -1398,7 +1399,7 @@ async function scanVisualArt() {
       if (stale()) return true;
       const row = m && D.prints[m.key]?.find((x) => D.cards[x[0]]?.[0] === name);
       if (row) { key = m.key; card = row[0]; guess = false; }
-      else if (++visual.codeTries < 2) { setStatus(`${esc(name)} — lecture du numéro…`); return true; }
+      else if (++visual.codeTries < 2) { setStatus(_t("app.lectureDuNumero", esc(name))); return true; }
     }
     // cards: the exact print of the artwork (One Piece: base, alternate art and SP share one code)
     // One Piece artwork close to another print of the same card (base / alternate art): no guess, the close
@@ -1412,7 +1413,7 @@ async function scanVisualArt() {
     last = { sig: signature(guideInVideo()), key, code: key, itemId: lastAdded?.id, edPending: 0 };
     changed = false; changedHits = 0; reads = []; sawEmpty = false;
     celebrate(it);
-    setStatus(`Ajoutée : <span class="code">${esc(key)}</span> ${esc(cardName(it))}${guess ? " · édition à vérifier" : ""}${addedPrice(it)}`);
+    setStatus(`${_t("app.ajoutee3")} <span class="code">${esc(key)}</span> ${esc(cardName(it))}${guess ? _t("app.editionVerifier2") : ""}${addedPrice(it)}`);
     return true;
   } catch (error) {
     console.warn("Scanner par l'image indisponible", error);
@@ -1425,8 +1426,8 @@ function askVisualCard(cands) {
   const box = $("pick");
   box.dataset.mode = "card"; box.dataset.id = "";
   $("scanHint").hidden = true;
-  box.innerHTML = `<div class="pick-card" role="dialog" aria-label="Choisir la carte">
-    <div class="pick-head"><p class="pick-title">Quelle carte ?</p><button type="button" class="pick-later" data-later="1">Aucune</button></div>
+  box.innerHTML = `<div class="pick-card" role="dialog" aria-label="${_t("app.choisirLaCarte")}">
+    <div class="pick-head"><p class="pick-title">${_t("app.quelleCarte")}</p><button type="button" class="pick-later" data-later="1">${_t("app.aucune")}</button></div>
     <div class="pick-list">${cands.slice(0, 3).map((c) => { const [en, fr, id] = DATA.cards[c]; return `<button type="button" class="pick-opt" data-card="${c}">${id ? `<img class="pick-img" src="img/${id}.webp" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="pick-rar">${esc(fr || en)}</span></button>`; }).join("")}</div></div>`;
   box.hidden = false;
   // never over the scan buttons: the strip stops above the bottom panel, whatever its height
@@ -1491,7 +1492,7 @@ async function scanVisualCard() {
     if (settings.debug && result.times) {
       const t = result.times, [en, fr] = result.card != null ? DATA.cards[result.card] : [];
       $("debug").hidden = false;
-      $("debugText").textContent = `${(() => { const m = visualScanner?.mem; return m ? `Mémoire du moteur : ${m.wasm} Mo${m.gpu ? ` + puce graphique ${m.gpu} Mo` : ""}\n` : ""; })()}Image : ${fr || en || "—"} (score ${result.best?.toFixed(2)}${result.sure ? ", sûr" : ""})\nCoins ${t.pose} ms · empreinte ${t.embed} ms · code ${t.ocr} ms · total ${t.total} ms (${visualScanner?.engine === "gpu" ? "WebGPU" : gpuAllowed() ? "processeur" : `processeur, WebGPU coupé après un plantage pendant : ${store.get("cs-gpu-crash", "?")}`})\nCode lu : ${result.confirmed || "—"} · vidéo ${cam.videoWidth}×${cam.videoHeight}`;
+      $("debugText").textContent = _t("app.imageScoreCoinsMsEmpreinte", (() => { const m = visualScanner?.mem; return m ? _t("app.memoireDuMoteurMo", m.wasm, m.gpu ? _t("app.puceGraphiqueMo", m.gpu) : "") : ""; })(), fr || en || "—", result.best?.toFixed(2), result.sure ? _t("app.sur") : "", t.pose, t.embed, t.ocr, t.total, visualScanner?.engine === "gpu" ? "WebGPU" : gpuAllowed() ? "processeur" : _t("app.processeurWebgpuCoupeApresUn", store.get("cs-gpu-crash", "?")), result.confirmed || "—", cam.videoWidth, cam.videoHeight);
     }
     drawCardOutline(result.handled ? result.quad : null, result.confirmed || visual.done === result.card);
     if (result.handled) visualCardAt = performance.now();
@@ -1504,7 +1505,7 @@ async function scanVisualCard() {
     visual.tries++;
     if (!result.code && !result.confirmed) {
       // the card just added is still in front of the camera
-      if (visual.done === result.card) { setStatus("Déjà ajoutée — présente la suivante"); return true; }
+      if (visual.done === result.card) { setStatus(_t("app.dejaAjouteePresenteLaSuivante")); return true; }
       if (result.sure && result.best >= VISUAL_GUESS_SCORE) {
         // the code has priority: the default print is only used when it stays unreadable
         if (now - visual.since >= VISUAL_WAIT_MS && visual.tries >= 2) commitVisualGuess(result.card, scanner, scanSession);
@@ -1513,12 +1514,12 @@ async function scanVisualCard() {
           // code still unread after 1.2 s on a card under half the picture's height (recorded sessions: cards
           // held at 40–50 %): bigger in the picture, the code gets more pixels
           const far = result.rect && result.rect.h < 0.5 * Math.max(cam.videoWidth, cam.videoHeight) && now - visual.since > 1200;
-          setStatus(far ? `${esc(fr || en)} — approche la carte pour lire le code` : `${esc(fr || en)} — lecture du code…`);
+          setStatus(far ? _t("app.approcheLaCartePourLire", esc(fr || en)) : _t("app.lectureDuCode", esc(fr || en)));
         }
       } else if (result.best >= VISUAL_ASK_SCORE && visual.tries >= 3 && now - visual.since >= VISUAL_PICK_MS && !visual.asked && $("pick").hidden) {
         visual.asked = true; askVisualCard(result.candidates);
-        setStatus("Carte incertaine : choisis-la");
-      } else setStatus("Reconnaissance…");
+        setStatus(_t("app.carteIncertaineChoisisLa"));
+      } else setStatus(_t("app.reconnaissance"));
       return true;
     }
     if (!result.code) {
@@ -1536,7 +1537,7 @@ async function scanVisualCard() {
         if (!stale() && last?.itemId === itemId && edition.ed) { last.edPending = 0; markFirstEd(itemId); }
       }
       if (stale()) return true;
-      if (!result.confirmed) setStatus("Vérification du code…");
+      if (!result.confirmed) setStatus(_t("app.verificationDuCode"));
       return true;
     }
     // the code must be a real print of the card the visual engine recognised
@@ -1551,7 +1552,7 @@ async function scanVisualCard() {
     if (visual.done === result.card && lastAdded) {
       const g = items.find((x) => x.id === lastAdded.id);
       if (g?.edGuess) { if (lastAdded.merged && g.qty > 1) g.qty -= 1; else items = items.filter((x) => x !== g); lastAdded = null; }
-      else { setStatus("Déjà ajoutée — présente la suivante"); return true; }
+      else { setStatus(_t("app.dejaAjouteePresenteLaSuivante")); return true; }
     }
     // same path as an ordinary read: duplicates merge in commit(), rarity is chosen from the candidates, photo is stored
     const it = makeItem({ ...match, cards: [result.card] }, { firstEd: ed.ed === true });
@@ -1562,7 +1563,7 @@ async function scanVisualCard() {
     last = { sig: signature(guideInVideo()), key: match.key, code: match.code, itemId: lastAdded?.id, edPending: ed.ed ? 0 : 3, edFrom: 0.75 };
     changed = false; changedHits = 0; reads = []; sawEmpty = false; passMem = null;
     celebrate(it);
-    setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(match.code)}</span> ${esc(cardName(it))}${ed.ed ? " · 1re édition" : ""}${addedPrice(it)}`);
+    setStatus(`${_t("app.ajoutee2", shot ? " + photo" : "")} <span class="code">${esc(match.code)}</span> ${esc(cardName(it))}${ed.ed ? _t("app.1reEdition3") : ""}${addedPrice(it)}`);
     return true;
   } catch (error) {
     console.warn("Scanner visuel indisponible", error);
@@ -1589,7 +1590,7 @@ async function scanFrame() {
   const sig = signature(r);
   if (!changed) {
     // The card just added is still in front of the camera: only watch (cheaply) for it to move away.
-    if (sigDiff(sig, last.sig) > 22) { if (++changedHits >= 2) { changed = true; reads = []; sawEmpty = false; passMem = null; setStatus("Recherche du code…"); } }
+    if (sigDiff(sig, last.sig) > 22) { if (++changedHits >= 2) { changed = true; reads = []; sawEmpty = false; passMem = null; setStatus(_t("app.rechercheDuCode")); } }
     else changedHits = 0;
     if (!changed) {
       // …and look a few more times for a "1st Edition" mention missed on the first read
@@ -1608,7 +1609,7 @@ async function scanFrame() {
   if (isPokemon(game)) return scanPokemon(r, sig);
   if (game === "mg") return scanMagic(r, sig);
   // Naruto Mythos: artwork only for now, no code reading
-  if (game === "nm") { if (!EXTRA.nm) { ensureGame("nm"); setStatus("La base Naruto Mythos charge…"); } await sleep(150); return; }
+  if (game === "nm") { if (!EXTRA.nm) { ensureGame("nm"); setStatus(_t("app.laBaseNarutoMythosCharge")); } await sleep(150); return; }
   // One reading per frame, in turn (measured on a real recording: the code line alone finds most cards in
   // ≈ 0.3 s, the whole lower half rarely and in ≈ 0.55 s):
   //  2 frames out of 3: the code line, right under the artwork, at full camera resolution;
@@ -1655,14 +1656,14 @@ async function scanFrame() {
   if (!m) {
     // no text at all in the lower half: the card has left (the code line alone may be blank on a card still there)
     if (textH && (!res.boxes.length || res.lines.every((l) => !l.text))) sawEmpty = true;
-    setStatus("Recherche du code…");
+    setStatus(_t("app.rechercheDuCode"));
     // after a few failed reads, tell the person what is probably wrong (judged on the lower-half readings)
     if (++failStreak >= 3 && textH) showHint(diagnose(zone, res, textH));
     return;
   }
   failStreak = 0; showHint(null);
   // Same code as the card just added and the camera never saw the card leave: it is the same card being moved.
-  if (last && m.key === last.key && (!last.code || m.code === last.code) && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
+  if (last && m.key === last.key && (!last.code || m.code === last.code) && !sawEmpty) { setStatus(`${_t("app.dejaAjoutee")} <span class="code">${esc(m.code)}</span> ${_t("app.presenteLaSuivante")}`); changed = false; last.sig = sig; return; }
   const hits = reads.filter((k) => k === m.key).length;
   if (m.exact || hits >= 2) {
     // The edition mention is the lowest line on the left, below the code line: read that strip on its own.
@@ -1678,13 +1679,13 @@ async function scanFrame() {
     last = { sig, key: m.key, code: m.code, itemId: lastAdded?.id, edPending: ed.ed ? 0 : 3, edFrom: (fromY - r.y) / r.h };
     changed = false; changedHits = 0; reads = []; sawEmpty = false; passMem = null;
     celebrate(it);
-    setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${ed.ed ? " · 1re édition" : ""}${addedPrice(it)}`);
-  } else setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`);
+    setStatus(`${_t("app.ajoutee2", shot ? " + photo" : "")} <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${ed.ed ? _t("app.1reEdition3") : ""}${addedPrice(it)}`);
+  } else setStatus(`Lu : <span class="code">${esc(m.code)}</span> ${_t("app.verification")}`);
 }
 /* ----- Riftbound: the code is at the bottom left ("VEN · 136a/166 · EN"); a Battlefield card held
    sideways in the frame has it higher, around three quarters of the frame: read the lower-left area. ----- */
 async function scanRiftbound(r, sig) {
-  if (!RB) { setStatus("La base Riftbound charge encore…"); await sleep(400); return; }
+  if (!RB) { setStatus(_t("app.laBaseRiftboundChargeEncore")); await sleep(400); return; }
   const zx = Math.max(0, r.x - r.w * 0.04), zy = Math.max(0, r.y + r.h * 0.56);
   const zw = Math.min(cam.videoWidth - zx, r.w * 0.66), zh = Math.min(cam.videoHeight - zy, r.h * 0.5);
   const zone = grab(cam, zx, zy, zw, zh, 1280); // full resolution: the code is small
@@ -1711,14 +1712,14 @@ async function scanRiftbound(r, sig) {
   reads.push(m ? m.key : null); if (reads.length > 4) reads.shift();
   if (!m) {
     if (!res.boxes.length || res.lines.every((l) => !l.text)) sawEmpty = true;
-    setStatus("Recherche du code…");
+    setStatus(_t("app.rechercheDuCode"));
     if (++failStreak >= 3) showHint(diagnose(zone, res, 0));
     return;
   }
   failStreak = 0; showHint(null);
-  if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
+  if (last && m.key === last.key && !sawEmpty) { setStatus(`${_t("app.dejaAjoutee")} <span class="code">${esc(m.code)}</span> ${_t("app.presenteLaSuivante")}`); changed = false; last.sig = sig; return; }
   const hits = reads.filter((k) => k === m.key).length;
-  if (!(m.exact || hits >= 2)) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; }
+  if (!(m.exact || hits >= 2)) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> ${_t("app.verification")}`); return; }
   const it = makeItem(m);
   const shot = autoShot() ? capturePhoto(r) : null;
   commit(it, "scan");
@@ -1726,11 +1727,11 @@ async function scanRiftbound(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
+  setStatus(`${_t("app.ajoutee2", shot ? " + photo" : "")} <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 /* ----- One Piece: code at the bottom right ("OP12-118"), language written vertically on the right edge ("… JAPAN FR") ----- */
 async function scanOnePiece(r, sig) {
-  if (!EXTRA.op) { setStatus("La base One Piece charge encore…"); await sleep(400); return; }
+  if (!EXTRA.op) { setStatus(_t("app.laBaseOnePieceCharge")); await sleep(400); return; }
   const zx = Math.max(0, r.x + r.w * 0.4), zy = Math.max(0, r.y + r.h * 0.82);
   const zw = Math.min(cam.videoWidth - zx, r.w * 0.64), zh = Math.min(cam.videoHeight - zy, r.h * 0.22);
   const zone = grab(cam, zx, zy, zw, zh, 1280);
@@ -1749,14 +1750,14 @@ async function scanOnePiece(r, sig) {
   reads.push(m ? m.key : null); if (reads.length > 4) reads.shift();
   if (!m) {
     if (!res.boxes.length || res.lines.every((l) => !l.text)) sawEmpty = true;
-    setStatus("Recherche du code…");
+    setStatus(_t("app.rechercheDuCode"));
     if (++failStreak >= 3) showHint(diagnose(zone, res, 0));
     return;
   }
   failStreak = 0; showHint(null);
-  if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
+  if (last && m.key === last.key && !sawEmpty) { setStatus(`${_t("app.dejaAjoutee")} <span class="code">${esc(m.code)}</span> ${_t("app.presenteLaSuivante")}`); changed = false; last.sig = sig; return; }
   const hits = reads.filter((k) => k === m.key).length;
-  if (!(m.exact || hits >= 2)) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; }
+  if (!(m.exact || hits >= 2)) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> ${_t("app.verification")}`); return; }
   const shot = autoShot() ? capturePhoto(r) : null;
   m.region = await readOnePieceLang(r);
   const it = makeItem(m);
@@ -1765,12 +1766,12 @@ async function scanOnePiece(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
+  setStatus(`${_t("app.ajoutee2", shot ? " + photo" : "")} <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 /* ----- Pokémon: number at the bottom (left on recent cards, right on the oldest); name at the top when needed ----- */
 async function scanPokemon(r, sig) {
   const g = game, match = (t) => matchPokemon(t, g);   // "pk" or "pj" (Japanese cards: their own base)
-  if (!EXTRA[g]) { ensureGame(g); setStatus(`La base ${GAME_NAME[g]} charge…`); await sleep(500); return; }
+  if (!EXTRA[g]) { ensureGame(g); setStatus(_t("app.laBaseCharge", GAME_NAME[g])); await sleep(500); return; }
   const zx = Math.max(0, r.x - r.w * 0.03), zy = Math.max(0, r.y + r.h * 0.84);
   const zw = Math.min(cam.videoWidth - zx, r.w * 1.06), zh = Math.min(cam.videoHeight - zy, r.h * 0.2);
   const zone = grab(cam, zx, zy, zw, zh, 1280);
@@ -1790,14 +1791,14 @@ async function scanPokemon(r, sig) {
   reads.push(m ? m.key : null); if (reads.length > 4) reads.shift();
   if (!m) {
     if (!res.boxes.length || res.lines.every((l) => !l.text)) sawEmpty = true;
-    setStatus("Recherche du numéro…");
+    setStatus(_t("app.rechercheDuNumero"));
     if (++failStreak >= 3) showHint(diagnose(zone, res, 0));
     return;
   }
   failStreak = 0; showHint(null);
-  if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
+  if (last && m.key === last.key && !sawEmpty) { setStatus(`${_t("app.dejaAjoutee")} <span class="code">${esc(m.code)}</span> ${_t("app.presenteLaSuivante")}`); changed = false; last.sig = sig; return; }
   const hits = reads.filter((k) => k === m.key).length;
-  if (hits < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; } // numbers are short: read twice
+  if (hits < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> ${_t("app.verification")}`); return; } // numbers are short: read twice
   const shot = autoShot() ? capturePhoto(r) : null;
   if (m.needName) { // the same number exists in several sets: read the name at the top of the card
     const top = grab(cam, r.x, r.y, r.w, r.h * 0.15, 960), texts = [];
@@ -1818,10 +1819,10 @@ async function scanPokemon(r, sig) {
   last = { sig, key: m.readKey || m.key, itemId: lastAdded?.id, edPending: 0 };   // the key as read (next frames)
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
+  setStatus(`${_t("app.ajoutee2", shot ? " + photo" : "")} <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 async function scanMagic(r, sig) {
-  if (!EXTRA.mg) { ensureGame("mg"); setStatus("La base Magic charge…"); await sleep(500); return; }
+  if (!EXTRA.mg) { ensureGame("mg"); setStatus(_t("app.laBaseMagicCharge")); await sleep(500); return; }
   const token = loopToken;
   let { zone, res, m } = await readMagicCode(cam, r);
   if (!scanning || token !== loopToken) return;
@@ -1834,13 +1835,13 @@ async function scanMagic(r, sig) {
   reads.push(m ? m.key : null); if (reads.length > 4) reads.shift();
   if (!m) {
     if (!res.boxes.length || res.lines.every((l) => !l.text)) sawEmpty = true;
-    setStatus("Recherche du code…");
+    setStatus(_t("app.rechercheDuCode"));
     if (zone && ++failStreak >= 3) showHint(diagnose(zone, res, 0));
     return;
   }
   failStreak = 0; showHint(null);
-  if (last && m.key === last.key && !sawEmpty) { setStatus(`Déjà ajoutée : <span class="code">${esc(m.code)}</span> — présente la suivante`); changed = false; last.sig = sig; return; }
-  if (reads.filter((k) => k === m.key).length < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> — vérification…`); return; } // short numbers: read twice
+  if (last && m.key === last.key && !sawEmpty) { setStatus(`${_t("app.dejaAjoutee")} <span class="code">${esc(m.code)}</span> ${_t("app.presenteLaSuivante")}`); changed = false; last.sig = sig; return; }
+  if (reads.filter((k) => k === m.key).length < 2) { setStatus(`Lu : <span class="code">${esc(m.code)}</span> ${_t("app.verification")}`); return; } // short numbers: read twice
   const shot = autoShot() ? capturePhoto(r) : null;
   if (!m.region) m.region = REGION_OF[settings.lang] || "";
   const it = makeItem(m);
@@ -1849,7 +1850,7 @@ async function scanMagic(r, sig) {
   last = { sig, key: m.key, itemId: lastAdded?.id, edPending: 0 };
   changed = false; changedHits = 0; reads = []; sawEmpty = false;
   celebrate(it);
-  setStatus(`Ajoutée${shot ? " + photo" : ""} : <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
+  setStatus(`${_t("app.ajoutee2", shot ? " + photo" : "")} <span class="code">${esc(m.code)}</span> ${esc(cardName(it))}${addedPrice(it)}`);
 }
 /** "BANDAI MADE IN JAPAN FR" printed bottom-up along the right edge: turn that strip and read the last word. */
 async function readOnePieceLang(r) {
@@ -1897,7 +1898,7 @@ async function readEdition(r, fromY, source = cam) {
 function debugEdition(strip, texts, ed) {
   if (!settings.debug) return;
   const c = $("debugEdCanvas"); c.width = strip.width; c.height = strip.height; c.getContext("2d").drawImage(strip, 0, 0);
-  $("debugEdText").textContent = `Mention d'édition lue : ${texts.join(" ⏎ ") || "(aucun texte)"} → ${ed ? "1re édition ✔" : "non trouvée"}`;
+  $("debugEdText").textContent = _t("app.mentionEditionLue", texts.join(" ⏎ ") || _t("app.aucunTexte"), ed ? _t("app.1reEdition2") : _t("app.nonTrouvee"));
   $("debugEd").hidden = false;
 }
 /** A later read found "1st Edition" on the card just added: move one copy to its 1st-edition line. */
@@ -1914,7 +1915,7 @@ function markFirstEd(id) {
     if (twin) { twin.qty += it.qty; mergePhotos(twin, it); items = items.filter((x) => x !== it); lastAdded = { id: twin.id, merged: true }; }
   }
   if (last) last.itemId = lastAdded?.id;
-  saveItems(); renderLast(); toast("1re édition détectée");
+  saveItems(); renderLast(); toast(_t("app.1reEditionDetectee"));
 }
 function showDebug(zone, res, r) {
   if (replaying) { replaying.res = res; return; }
@@ -1924,7 +1925,7 @@ function showDebug(zone, res, r) {
   g.lineWidth = 3;
   for (const b of res.boxes) { g.strokeStyle = "rgba(240,162,74,.9)"; g.strokeRect(b.x, b.y, b.w, b.h); }
   for (const l of res.lines) { g.strokeStyle = l.matches.length ? "#55c993" : "#3b82f6"; g.strokeRect(l.box.x, l.box.y, l.box.w, l.box.h); }
-  $("debugText").textContent = `Lignes lues : ${res.lines.map((l) => l.text || "∅").join(" ⏎ ") || "(aucune)"}\nCode(s) reconnu(s) : ${res.matches.map((m) => m.code + (m.unsure ? " (incertain)" : "")).join(", ") || "aucun"}\nVidéo ${cam.videoWidth}×${cam.videoHeight} · carte ${Math.round(r.w)}×${Math.round(r.h)} px · ${res.boxes.length} ${(res.boxes.length) > 1 ? "zones" : "zone"} de texte`;
+  $("debugText").textContent = _t("app.lignesLuesCodeReconnuVideo", res.lines.map((l) => l.text || "∅").join(" ⏎ ") || "(aucune)", res.matches.map((m) => m.code + (m.unsure ? " (incertain)" : "")).join(", ") || "aucun", cam.videoWidth, cam.videoHeight, Math.round(r.w), Math.round(r.h), res.boxes.length, (res.boxes.length) > 1 ? "zones" : "zone");
   $("debug").hidden = false;
 }
 /* ----- diagnostic recording: the real camera frames (full resolution, around the card) and what was read
@@ -1993,7 +1994,7 @@ function recSaveVisual(fr, result) {
 function recButton() {
   const b = $("debugRec");
   b.classList.toggle("on", rec.on); b.classList.toggle("ready", !!rec.file);
-  b.textContent = rec.on ? `■ Arrêter · ${rec.frames.length} image${rec.frames.length > 1 ? "s" : ""}` : rec.file ? "⇪ Envoyer le fichier" : "● Enregistrer";
+  b.textContent = rec.on ? _t("app.arreterImage", rec.frames.length, rec.frames.length > 1 ? "s" : "") : rec.file ? _t("app.envoyerLeFichier") : _t("app.enregistrer2");
 }
 /** Minimal .zip (stored, no compression: JPEG pictures are already compressed). */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -2021,14 +2022,14 @@ $("debugRec").addEventListener("click", async () => {
     const f = rec.file;
     try {
       if (isPhone && navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); }
-      else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast(`Fichier téléchargé : ${f.name}`); }
-    } catch (e) { if (e?.name === "AbortError") return; console.warn(e); toast("Envoi impossible : réessaie."); return; }
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast(_t("app.fichierTelecharge", f.name)); }
+    } catch (e) { if (e?.name === "AbortError") return; console.warn(e); toast(_t("app.envoiImpossibleReessaie")); return; }
     rec.file = null; recButton(); return;
   }
-  if (!rec.on) { Object.assign(rec, { on: true, frames: [], n: 0, t0: performance.now(), snap: null }); recButton(); toast("Enregistrement lancé : présente la carte qui pose problème."); return; }
+  if (!rec.on) { Object.assign(rec, { on: true, frames: [], n: 0, t0: performance.now(), snap: null }); recButton(); toast(_t("app.enregistrementLancePresenteLaCarte")); return; }
   rec.on = false;
   const frames = rec.frames; rec.frames = [];
-  if (!frames.length) { recButton(); toast("Aucune image enregistrée : lance le scan puis réessaie."); return; }
+  if (!frames.length) { recButton(); toast(_t("app.aucuneImageEnregistreeLanceLe")); return; }
   const d = new Date(), p2 = (v) => String(v).padStart(2, "0");
   const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
   const info = { app: APP_VERSION, device: navigator.userAgent, date: d.toISOString(), game, frames: frames.map((f) => f.meta) };
@@ -2037,7 +2038,7 @@ $("debugRec").addEventListener("click", async () => {
     ? [{ name: `frames/${num(f)}-frame.jpg`, data: f.blob }, ...(f.card ? [{ name: `frames/${num(f)}-card.jpg`, data: f.card }] : [])]
     : [{ name: `frames/${num(f)}.jpg`, data: f.blob }])]);
   rec.file = new File([zip], `diagnostic-${game}-${stamp}.zip`, { type: "application/zip" });
-  recButton(); toast(`${frames.length} images enregistrées (${Math.max(1, Math.round(zip.size / 1e6))} Mo) : appuie sur « Envoyer le fichier ».`);
+  recButton(); toast(_t("app.imagesEnregistreesMoAppuieSur", frames.length, Math.max(1, Math.round(zip.size / 1e6))));
 });
 /* ----- replay (computer, from the console): a recorded artwork-scanner session, frame by frame, through the
    current scanner. `base` = URL of the unzipped recording folder (session.json + frames/). Each frame is rebuilt
@@ -2112,7 +2113,7 @@ function gemPrice(it) {
 /** "De 3,00 € · 1 jour 5,24 €" in the bubble shown when a card is added. */
 function flyPrices(it) {
   const p = cmPrice(it.cm), low = cmLow(it.cm);
-  const parts = [low != null ? `<b>De</b> ${esc(eur(low))}` : "", p ? `<b>1 jour</b> ${esc(p.lo === p.hi ? eur(p.lo) : `${num(p.lo)}–${num(p.hi)} €`)}` : ""].filter(Boolean);
+  const parts = [low != null ? `<b>${_t("app.prixDe")}</b> ${esc(eur(low))}` : "", p ? `<b>${_t("app.unJour")}</b> ${esc(p.lo === p.hi ? eur(p.lo) : `${num(p.lo)}–${num(p.hi)} €`)}` : ""].filter(Boolean);
   return parts.length ? `<span class="fly-prices">${parts.join(" · ")}</span>` : "";
 }
 function celebrate(it) {
@@ -2121,10 +2122,10 @@ function celebrate(it) {
   const fly = document.createElement("div");
   fly.className = gem ? "fly gem" : "fly";
   fly.innerHTML = gem
-    ? `<span class="gem-title">${ico("gem")} ${esc(settings.gemMsg || "Pépite !")}</span><span>${esc(cardName(it))}</span><span class="gem-price">${gem.lo === gem.hi ? esc(eur(gem.lo)) : `jusqu'à ${esc(eur(gem.hi))}`}</span>${cmLow(it.cm) != null ? `<span class="fly-prices"><b>De</b> ${esc(eur(cmLow(it.cm)))} · <b>1 jour</b> ${esc(gem.lo === gem.hi ? eur(gem.lo) : `${num(gem.lo)}–${num(gem.hi)} €`)}</span>` : ""}`
+    ? `<span class="gem-title">${ico("gem")} ${esc(settings.gemMsg || _t("app.pepite2"))}</span><span>${esc(cardName(it))}</span><span class="gem-price">${gem.lo === gem.hi ? esc(eur(gem.lo)) : _t("app.jusqu", esc(eur(gem.hi)))}</span>${cmLow(it.cm) != null ? `<span class="fly-prices">${_t("app.de1Jour", esc(eur(cmLow(it.cm))), esc(gem.lo === gem.hi ? eur(gem.lo) : `${num(gem.lo)}–${num(gem.hi)} €`))}</span>` : ""}`
     : `<span class="code">${esc(it.code)}</span><span>${esc(cardName(it))}</span>${flyPrices(it)}`;
   const st = stockOf(it);
-  if (st) fly.innerHTML += `<span class="fly-stock">Déjà ${st.n} en stock</span>`;
+  if (st) fly.innerHTML += `<span class="fly-stock">${_t("app.dejaEnStock2", st.n)}</span>`;
   $("stage").append(fly);
   if (gem) { const burst = document.createElement("div"); burst.className = "burst"; $("stage").append(burst); setTimeout(() => burst.remove(), 1600); }
   fly.addEventListener("animationend", () => fly.remove());
@@ -2183,14 +2184,14 @@ function beep() {
 /** " · 2,17 €" after the name of a card just added (shown on the camera, the card panel being lower on the page). */
 const addedPrice = (it) => {
   const p = cmPrice(it.cm), low = cmLow(it.cm);
-  return (low != null ? ` · De ${esc(eur(low))}` : "") + (p ? ` · 1 jour ${esc(p.lo === p.hi ? eur(p.lo) : `${num(p.lo)}–${num(p.hi)} €`)}` : "");
+  return (low != null ? ` · ${_t("app.prixDe")} ${esc(eur(low))}` : "") + (p ? ` · ${_t("app.unJour")} ${esc(p.lo === p.hi ? eur(p.lo) : `${num(p.lo)}–${num(p.hi)} €`)}` : "");
 };
 function setStatus(html) { $("status").innerHTML = html; }
 
 /* ================= photo scanning ================= */
 async function scanPhoto(file) {
-  if (!DATA) { toast("La base de cartes charge encore…"); return; }
-  setStatus("Analyse de la photo…");
+  if (!DATA) { toast(_t("app.laBaseDeCartesCharge2")); return; }
+  setStatus(_t("app.analyseDeLaPhoto"));
   try {
     const bmp = await createImageBitmap(file);
     const found = [];
@@ -2200,10 +2201,10 @@ async function scanPhoto(file) {
       for (const m of res.matches) if (!m.unsure && !found.some((f) => f.key === m.key)) found.push(m);
       if (found.length) break;
     }
-    if (!found.length) { setStatus("Aucun code lu sur cette photo. Rapproche-toi du code de set."); toast("Aucun code trouvé"); return; }
+    if (!found.length) { setStatus(_t("app.aucunCodeLuSurCette")); toast(_t("app.aucunCodeTrouve")); return; }
     for (const m of found) commit(makeItem(m), "photo");
-    setStatus(`${found.length} carte${found.length > 1 ? "s" : ""} ajoutée${found.length > 1 ? "s" : ""} depuis la photo`);
-  } catch (e) { console.warn(e); setStatus("Cette photo n'a pas pu être analysée."); }
+    setStatus(_t("app.carteAjouteeDepuisLaPhoto", found.length, found.length > 1 ? "s" : "", found.length > 1 ? "s" : ""));
+  } catch (e) { console.warn(e); setStatus(_t("app.cettePhotoPasPuEtre2")); }
 }
 function rotate(bmp, deg) {
   const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
@@ -2414,26 +2415,26 @@ const binderOpen = (on) => { $("binderSheet").hidden = !on; if (!on) resumeScanC
 function binderRender(progress) {
   const body = $("binderBody"), read = binder.rows.filter((x) => x.item).length, add = $("binderAdd");
   const head = progress != null
-    ? `<div class="b-prog"><i style="width:${Math.round(progress * 100)}%"></i></div><p class="muted small">Lecture des cartes… ${read} reconnue${read > 1 ? "s" : ""} sur ${binder.rows.length}</p>`
-    : `<p class="muted small">${binder.rows.length} carte${binder.rows.length > 1 ? "s" : ""} détectée${binder.rows.length > 1 ? "s" : ""}, ${read} reconnue${read > 1 ? "s" : ""}. Vérifie, corrige, puis ajoute.</p>`;
+    ? `<div class="b-prog"><i style="width:${Math.round(progress * 100)}%"></i></div><p class="muted small">${_t("app.lectureDesCartesReconnueSur", read, read > 1 ? "s" : "", binder.rows.length)}</p>`
+    : `<p class="muted small">${_t("app.carteDetecteeReconnueVerifieCorrige", binder.rows.length, binder.rows.length > 1 ? "s" : "", binder.rows.length > 1 ? "s" : "", read, read > 1 ? "s" : "")}</p>`;
   body.innerHTML = head + binder.rows.map((x, i) => {
     const it = x.item, img = `<img src="${x.thumb}" alt="">`;
     if (!it && x.nameCard) {
       const [en, fr] = DATA.cards[x.nameCard.i], reg = x.nameCard.en ? "EN" : REGION_OF[settings.lang] || "FR";
       const prints = binderPrints(x.nameCard.i);
-      return `<div class="b-row bad" data-i="${i}">${img}<div class="b-info"><strong>${esc((x.nameCard.en ? en : fr) || en)}</strong><span class="muted small">Code illisible : nom reconnu, choisis la version</span><select class="b-ver"><option value="">Version ?</option>${prints.map((p, j) => `<option value="${j}">${esc(p.key.replace("-", "-" + reg))} · ${esc(p.set)} · ${esc(p.rarity)}</option>`).join("")}</select><input type="text" class="b-code" placeholder="ou saisis le code" autocapitalize="characters" autocomplete="off"></div></div>`;
+      return `<div class="b-row bad" data-i="${i}">${img}<div class="b-info"><strong>${esc((x.nameCard.en ? en : fr) || en)}</strong><span class="muted small">${_t("app.codeIllisibleNomReconnuChoisis")}</span><select class="b-ver"><option value="">${_t("app.version2")}</option>${prints.map((p, j) => `<option value="${j}">${esc(p.key.replace("-", "-" + reg))} · ${esc(p.set)} · ${esc(p.rarity)}</option>`).join("")}</select><input type="text" class="b-code" placeholder="${_t("app.ouSaisisLeCode")}" autocapitalize="characters" autocomplete="off"></div></div>`;
     }
-    if (!it) return `<div class="b-row bad" data-i="${i}">${img}<div class="b-info"><strong>Code non lu</strong><input type="text" class="b-code" placeholder="Saisis le code, ex. LON-FR035" autocapitalize="characters" autocomplete="off"></div></div>`;
+    if (!it) return `<div class="b-row bad" data-i="${i}">${img}<div class="b-info">${_t("app.codeNonLu2")}<input type="text" class="b-code" placeholder="${_t("app.saisisLeCodeExLon")}" autocapitalize="characters" autocomplete="off"></div></div>`;
     const rars = [...new Map(it.cands.map((c, j) => [c.rarity, j])).entries()];
-    const sel = it.cands.length > 1 ? `<select class="b-rar" aria-label="Rareté"><option value="">Rareté ?</option>${rars.map(([r, j]) => `<option value="${j}"${it.rarity === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>` : `<span class="muted small">${esc(it.rarity || "")}</span>`;
-    return `<div class="b-row${x.unsure ? " bad" : ""}" data-i="${i}"><input type="checkbox" class="b-on" ${x.on ? "checked" : ""} aria-label="Ajouter"> ${img}<div class="b-info"><strong>${esc(cardName(it))}</strong><span class="code small">${esc(it.code)}${x.unsure ? " · à vérifier" : ""}</span>${sel}<label class="small"><input type="checkbox" class="b-ed" ${it.firstEd ? "checked" : ""}> 1re édition</label></div></div>`;
+    const sel = it.cands.length > 1 ? `<select class="b-rar" aria-label="${_t("app.rarete")}"><option value="">${_t("app.rarete3")}</option>${rars.map(([r, j]) => `<option value="${j}"${it.rarity === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>` : `<span class="muted small">${esc(it.rarity || "")}</span>`;
+    return `<div class="b-row${x.unsure ? " bad" : ""}" data-i="${i}"><input type="checkbox" class="b-on" ${x.on ? "checked" : ""} aria-label="${_t("app.ajouter")}"> ${img}<div class="b-info"><strong>${esc(cardName(it))}</strong><span class="code small">${esc(it.code)}${x.unsure ? _t("app.verifier2") : ""}</span>${sel}<label class="small"><input type="checkbox" class="b-ed" ${it.firstEd ? "checked" : ""}> ${_t("app.1reEdition")}</label></div></div>`;
   }).join("");
   const n = binder.rows.filter((x) => x.item && x.on).length;
-  add.hidden = progress != null; add.disabled = !n; add.textContent = n ? `Ajouter ${n} carte${n > 1 ? "s" : ""}` : "Rien à ajouter";
+  add.hidden = progress != null; add.disabled = !n; add.textContent = n ? _t("app.ajouterCarte", n, n > 1 ? "s" : "") : _t("app.rienAjouter");
 }
 async function scanBinderPages(files) {
   if (binder.busy || !files.length) return;
-  if (!DATA) { toast("La base de cartes charge encore…"); return; }
+  if (!DATA) { toast(_t("app.laBaseDeCartesCharge2")); return; }
   if (scanning) pauseScan();
   binder.busy = true; binder.rows = []; binderOpen(true); binderRender(0);
   const keep = cam;
@@ -2456,7 +2457,7 @@ async function scanBinderPages(files) {
       // framed with the guide: the page fills the picture, cut it in equal cells. Imported photo: try to find the cards, else cut in cells too.
       let rects = item.grid ? binderGridRects(src, gc, gr) : binderCards(src);
       if (!item.grid && (rects.length !== gc * gr || !binderRectsOk(rects))) rects = binderGridRects(src, gc, gr);
-      if (!rects.length) { toast("Aucune carte repérée sur cette photo"); continue; }
+      if (!rects.length) { toast(_t("app.aucuneCarteRepereeSurCette")); continue; }
       cam = full;
       const base = binder.rows.length;
       rects.forEach((r) => binder.rows.push({ r, thumb: grab(src, r.x, r.y, r.w, r.h, 140).toDataURL("image/jpeg", 0.7), item: null, on: true }));
@@ -2474,7 +2475,7 @@ async function scanBinderPages(files) {
       }
       if (url) URL.revokeObjectURL(url);
     }
-  } catch (e) { console.warn(e); toast("Cette photo n'a pas pu être analysée"); }
+  } catch (e) { console.warn(e); toast(_t("app.cettePhotoPasPuEtre")); }
   finally { cam = keep; binder.busy = false; }
   if (!binder.rows.length) { binderOpen(false); return; }
   binderRender();
@@ -2491,10 +2492,10 @@ function resumeScanCam() {
   if (view === "scan" && $("binderCam").hidden && $("binderSheet").hidden && !scanning && !starting) startCamera();
 }
 async function openBinderCam() {
-  if (!DATA) { toast("La base de cartes charge encore…"); return; }
+  if (!DATA) { toast(_t("app.laBaseDeCartesCharge2")); return; }
   if (binder.busy) return;
   if (scanning || stream) stopCamera(true); // one camera at a time
-  $("binderCam").hidden = false; $("binderCamInfo").textContent = "Ouverture de la caméra…";
+  $("binderCam").hidden = false; $("binderCamInfo").textContent = _t("app.ouvertureDeLaCamera");
   try {
     // résolution choisie en haut de la caméra classeur (« max » = la plus haute que le téléphone accepte)
     const [rw, rh] = (BINDER_RES.find((x) => x.join("x") === settings.binderRes) || [4032, 3024]);
@@ -2505,10 +2506,10 @@ async function openBinderCam() {
     try { if (tr.getCapabilities?.().focusMode?.includes("continuous")) await tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch {}
     await waitForVideo(v);
     drawBinderGuide();
-    $("binderCamInfo").textContent = `Aligne les cartes sur la grille, à plat, sans reflet · ${v.videoWidth}×${v.videoHeight}`;
+    $("binderCamInfo").textContent = _t("app.aligneLesCartesSurLa", v.videoWidth, v.videoHeight);
   } catch (e) {
     console.warn(e); closeBinderCam();
-    toast(e && e.name === "NotAllowedError" ? "Accès à la caméra refusé (Réglages › Safari › Caméra)" : "La caméra ne répond pas");
+    toast(e && e.name === "NotAllowedError" ? _t("app.accesLaCameraRefuseReglages") : _t("app.laCameraNeRepondPas2"));
   }
 }
 /* Résolutions proposées pour la photo d'une page (4:3, du plus fin au plus léger) ; seules celles que le téléphone
@@ -2517,7 +2518,7 @@ const BINDER_RES = [[4032, 3024], [3264, 2448], [2592, 1944], [2048, 1536], [160
 function fillBinderRes(tr) {
   let max = 0; try { max = tr.getCapabilities?.().width?.max || 0; } catch {}
   const list = BINDER_RES.filter(([w]) => !max || w <= max), cur = settings.binderRes || "max";
-  $("binderRes").innerHTML = `<option value="max">Résolution max</option>` + list.map(([w, h]) => `<option value="${w}x${h}">${Math.round((w * h) / 1e6)} Mpx · ${w}×${h}</option>`).join("");
+  $("binderRes").innerHTML = `<option value="max">${_t("app.resolutionMax")}</option>` + list.map(([w, h]) => `<option value="${w}x${h}">${_t("app.mpx", Math.round((w * h) / 1e6), w, h)}</option>`).join("");
   $("binderRes").value = list.some((x) => x.join("x") === cur) ? cur : "max";
 }
 $("binderRes").addEventListener("change", (e) => {
@@ -2555,17 +2556,17 @@ $("binderBody").addEventListener("change", (e) => {
   }
   else if (e.target.classList.contains("b-code")) {
     const m = matchManual(e.target.value);
-    if (!m || !DATA.prints[m.key]) { toast("Code inconnu"); return; }
+    if (!m || !DATA.prints[m.key]) { toast(_t("app.codeInconnu")); return; }
     x.item = makeItem(m); x.on = true; x.unsure = false; binderRender();
     return;
   }
-  const n = binder.rows.filter((q) => q.item && q.on).length; $("binderAdd").disabled = !n; $("binderAdd").textContent = n ? `Ajouter ${n} carte${n > 1 ? "s" : ""}` : "Rien à ajouter";
+  const n = binder.rows.filter((q) => q.item && q.on).length; $("binderAdd").disabled = !n; $("binderAdd").textContent = n ? _t("app.ajouterCarte", n, n > 1 ? "s" : "") : _t("app.rienAjouter");
 });
 $("binderAdd").addEventListener("click", () => {
   const list = binder.rows.filter((x) => x.item && x.on);
   for (const x of list) commit(x.item, "binder");
   binderOpen(false); binder.rows = [];
-  toast(`${list.length} carte${list.length > 1 ? "s" : ""} ajoutée${list.length > 1 ? "s" : ""}`);
+  toast(_t("app.carteAjoutee", list.length, list.length > 1 ? "s" : "", list.length > 1 ? "s" : ""));
 });
 
 /* ================= list operations ================= */
@@ -2583,7 +2584,7 @@ function commit(it, source) {
   if (twin) { twin.qty += 1; mergePhotos(twin, it); lastAdded = { id: twin.id, merged: true }; }
   else { items.unshift(it); lastAdded = { id: it.id, merged: false }; }
   saveItems(); renderLast(); rackTick(1);
-  if (source === "manual") toast(`${(twin || it).nameFR} ajoutée`);
+  if (source === "manual") toast(_t("app.ajoutee", (twin || it).nameFR));
   // while scanning, the rarity is chosen with the "Quelle rareté ?" buttons of the last-card panel (a
   // pop-up on top of them covered the scan buttons); manual adds still get the pop-up
   if (source === "manual") askVersion(lastAdded.id);
@@ -2598,11 +2599,11 @@ function askVersion(id) {
   box.dataset.id = id; box.dataset.mode = "";
   // prices per version when Cardmarket tells them apart; otherwise one range for all
   const prices = it.cands.map((c) => pricePlain(cmPrice(c.cm))), same = prices.every((p) => p === prices[0]);
-  box.innerHTML = `<div class="pick-card" role="dialog" aria-label="Choisir la version">
-    <p class="pick-title">Plusieurs versions : laquelle ?</p>
-    <p class="pick-name">${esc(cardName(it))} · <span class="code">${esc(it.code)}</span>${same && prices[0] !== "—" ? `<br>Cote : ${esc(prices[0])} selon la version` : ""}</p>
+  box.innerHTML = `<div class="pick-card" role="dialog" aria-label="${_t("app.choisirLaVersion")}">
+    <p class="pick-title">${_t("app.plusieursVersionsLaquelle")}</p>
+    <p class="pick-name">${esc(cardName(it))} · <span class="code">${esc(it.code)}</span>${same && prices[0] !== "—" ? _t("app.coteSelonLaVersion", esc(prices[0])) : ""}</p>
     <div class="pick-list">${it.cands.map((c, i) => `<button type="button" class="pick-opt" data-i="${i}">${candImg(it, c)}${rarBadge(c.rarity, gameOf(it))}<span class="pick-rar">${esc(c.rarity)}</span>${same ? "" : `<span class="pick-price">${esc(prices[i])}</span>`}</button>`).join("")}</div>
-    <button type="button" class="pick-later" data-later="1">Choisir plus tard</button></div>`;
+    <button type="button" class="pick-later" data-later="1">${_t("app.choisirPlusTard")}</button></div>`;
   box.hidden = false;
 }
 $("pick").addEventListener("click", (e) => {
@@ -2614,20 +2615,20 @@ $("pick").addEventListener("click", (e) => {
   }
   const it = items.find((x) => x.id === box.dataset.id);
   box.hidden = true;
-  if (b.dataset.later || !it) { if (it) toast("À choisir plus tard (carte « à vérifier »)"); return; }
+  if (b.dataset.later || !it) { if (it) toast(_t("app.choisirPlusTardCarteVerifier")); return; }
   const c = it.cands[Number(b.dataset.i)]; if (!c) return;
   applyCandidate(it, c);
   const twin = items.find((x) => x !== it && mergeKey(x) === mergeKey(it));
   if (twin) { twin.qty += it.qty; mergePhotos(twin, it); items = items.filter((x) => x !== it); if (lastAdded?.id === it.id) lastAdded = { id: twin.id, merged: true }; }
   saveItems(); renderLast();
-  toast(`${c.rarity} enregistrée`);
+  toast(_t("app.enregistree", c.rarity));
 });
 function undoLast() {
   if (!lastAdded) return;
   $("pick").hidden = true;
   const it = items.find((x) => x.id === lastAdded.id);
   if (it) { if (lastAdded.merged && it.qty > 1) it.qty -= 1; else items = items.filter((x) => x.id !== it.id); }
-  lastAdded = null; saveItems(); renderLast(); rackTick(-1); toast("Dernier ajout annulé");
+  lastAdded = null; saveItems(); renderLast(); rackTick(-1); toast(_t("app.dernierAjoutAnnule"));
 }
 /* ================= Mode Rack : le commentaire des cartes scannées change tout seul au bout de N cartes =================
    Ex. R1T2A → R1T3A toutes les 50 cartes. Le commentaire est découpé en morceaux (lettres / chiffres) ; on choisit celui qui
@@ -2676,7 +2677,7 @@ function rackTick(d) {
   const r = rack(); r.count = Math.max(0, r.count + d);
   if (d > 0 && r.every > 0 && r.count >= r.every) {
     const from = r.cur; r.cur = rackStep(r.cur, 1); r.count = 0;
-    toast(`Rack ${from} plein : les cartes vont maintenant en ${r.cur}`, 4000);
+    toast(_t("app.rackPleinLesCartesVont", from, r.cur), 4000);
     try { navigator.vibrate?.([80, 60, 80]); } catch {}
     chime(true);
   }
@@ -2686,7 +2687,7 @@ function renderRack() {
   const pill = $("rackPill"); if (!pill) return;
   const r = rack(), on = rackOn();
   pill.hidden = !on; $("rackBtn")?.classList.toggle("on", on); $("rackBtn")?.setAttribute("aria-pressed", String(on));
-  if (on) pill.innerHTML = `<b>Rack ${esc(r.cur)}</b><span>${r.count} / ${r.every}</span><i style="--p:${Math.min(100, r.every ? (r.count / r.every) * 100 : 0)}%"></i>`;
+  if (on) pill.innerHTML = `${_t("app.rack2", esc(r.cur))}<span>${r.count} / ${r.every}</span><i style="--p:${Math.min(100, r.every ? (r.count / r.every) * 100 : 0)}%"></i>`;
 }
 $("rackBtn").addEventListener("click", () => openRack());
 $("rackPill").addEventListener("click", () => openRack());
@@ -2697,17 +2698,17 @@ function openRack() {
   const draw = () => {
     const parts = rackParts(r.start), seg = rackSeg(r.start, r.seg), nx = [r.start]; for (let k = 0; k < 3; k++) nx.push(rackStep(nx[nx.length - 1], 1));
     ov.innerHTML = `<div class="sale-dlg rack-dlg" role="dialog" aria-modal="true" aria-labelledby="rackT">
-      <div class="sale-hd"><h2 id="rackT">Mode Rack</h2></div>
-      <p class="muted small">Les cartes scannées reçoivent le commentaire du rack en cours ; au bout du nombre choisi, l'appli passe toute seule au rack suivant.</p>
-      <label class="field">Premier rack (commentaire)<input id="rkStart" type="text" value="${esc(r.start)}" maxlength="30" autocomplete="off" placeholder="Ex. R1T2A"></label>
-      <div class="field">Ce qui avance<div class="chips rk-parts">${parts.map((x, i) => /^[A-Za-z\d]+$/.test(x) ? `<button class="chip${i === seg ? " on" : ""}" type="button" data-rk-seg="${i}">${esc(x)}</button>` : `<span class="rk-sep">${esc(x)}</span>`).join("")}</div></div>
-      <div class="rk-row"><label class="field">Toutes les<input id="rkEvery" type="number" inputmode="numeric" min="1" value="${r.every}"></label><span class="rk-unit">cartes</span></div>
-      <div class="rk-row"><label class="field">Maximum<input id="rkMax" type="number" inputmode="numeric" min="0" value="${r.max || ""}" placeholder="aucun"></label>
-        <label class="switch rk-carry"><span>Puis retenue sur le morceau d'avant</span><input type="checkbox" id="rkCarry"${r.carry ? " checked" : ""}><i></i></label></div>
+      <div class="sale-hd"><h2 id="rackT">${_t("app.modeRack")}</h2></div>
+      <p class="muted small">${_t("app.lesCartesScanneesRecoiventLe")}</p>
+      <label class="field">${_t("app.premierRackCommentaire")}<input id="rkStart" type="text" value="${esc(r.start)}" maxlength="30" autocomplete="off" placeholder="${_t("app.exR1t2a")}"></label>
+      <div class="field">${_t("app.ceQuiAvance")}<div class="chips rk-parts">${parts.map((x, i) => /^[A-Za-z\d]+$/.test(x) ? `<button class="chip${i === seg ? " on" : ""}" type="button" data-rk-seg="${i}">${esc(x)}</button>` : `<span class="rk-sep">${esc(x)}</span>`).join("")}</div></div>
+      <div class="rk-row"><label class="field">${_t("app.toutesLes")}<input id="rkEvery" type="number" inputmode="numeric" min="1" value="${r.every}"></label><span class="rk-unit">${_t("app.cartesUnite")}</span></div>
+      <div class="rk-row"><label class="field">${_t("app.maximum")}<input id="rkMax" type="number" inputmode="numeric" min="0" value="${r.max || ""}" placeholder="aucun"></label>
+        <label class="switch rk-carry"><span>${_t("app.puisRetenueSurLeMorceau")}</span><input type="checkbox" id="rkCarry"${r.carry ? " checked" : ""}><i></i></label></div>
       <p class="rk-prev">${nx.map((x, k) => `<b${k ? "" : ' class="on"'}>${esc(x)}</b>`).join(" → ")} …</p>
-      ${r.on ? `<p class="muted small">En cours : <b>${esc(r.cur)}</b> · ${r.count} / ${r.every} cartes</p>
-      <div class="sale-acts rk-acts"><button class="fin-btn" type="button" data-rk="prev">‹ Précédent</button><button class="fin-btn" type="button" data-rk="next">Suivant ›</button><button class="fin-btn" type="button" data-rk="zero">Compteur à 0</button></div>` : ""}
-      <div class="sale-acts"><button class="fin-btn pri" type="button" data-rk="${r.on ? "apply" : "start"}">${r.on ? "Appliquer" : "Démarrer le rack"}</button>${r.on ? `<button class="fin-btn" type="button" data-rk="stop">Arrêter</button>` : `<button class="fin-btn" type="button" data-rk="close">Fermer</button>`}</div></div>`;
+      ${r.on ? `<p class="muted small">${_t("app.enCoursCartes", esc(r.cur), r.count, r.every)}</p>
+      <div class="sale-acts rk-acts"><button class="fin-btn" type="button" data-rk="prev">${_t("app.precedent")}</button><button class="fin-btn" type="button" data-rk="next">${_t("app.suivant")}</button><button class="fin-btn" type="button" data-rk="zero">${_t("app.compteur0")}</button></div>` : ""}
+      <div class="sale-acts"><button class="fin-btn pri" type="button" data-rk="${r.on ? "apply" : "start"}">${r.on ? _t("app.appliquer") : _t("app.demarrerLeRack")}</button>${r.on ? `<button class="fin-btn" type="button" data-rk="stop">${_t("app.arreter")}</button>` : `<button class="fin-btn" type="button" data-rk="close">${_t("app.fermer")}</button>`}</div></div>`;
   };
   const read = () => {
     const st = $("rkStart").value.trim() || r.start;
@@ -2722,9 +2723,9 @@ function openRack() {
     const a = e.target.closest("[data-rk]")?.dataset.rk; if (!a) return;
     read();
     if (a === "close") { rackSave(); ov.remove(); return; }
-    if (a === "start") { r.on = true; r.cur = r.start; r.count = 0; rackSave(); ov.remove(); toast(`Rack ${r.cur} : les cartes scannées auront ce commentaire`); return; }
+    if (a === "start") { r.on = true; r.cur = r.start; r.count = 0; rackSave(); ov.remove(); toast(_t("app.rackLesCartesScanneesAuront", r.cur)); return; }
     if (a === "apply") { rackSave(); ov.remove(); return; }
-    if (a === "stop") { r.on = false; rackSave(); ov.remove(); toast("Mode Rack arrêté : retour au commentaire par défaut"); return; }
+    if (a === "stop") { r.on = false; rackSave(); ov.remove(); toast(_t("app.modeRackArreteRetourAu")); return; }
     if (a === "next") { r.cur = rackStep(r.cur, 1); r.count = 0; }
     if (a === "prev") { r.cur = rackStep(r.cur, -1); r.count = 0; }
     if (a === "zero") r.count = 0;
@@ -2748,10 +2749,10 @@ const ebayUrl = (host, q, sold = false) => `https://${host}/sch/i.html?_nkw=${en
 const ebayLink = (it, extra = "") => ebayUrl(ebayHost(it), ebayQuery(it) + " " + extra);
 /** Graded copies on eBay: the same search + "PSA 10", "BGS 9.5"… (chosen in a small sheet). */
 const GRADERS = { psa: { label: "PSA", word: "PSA", grades: ["10", "9", "8", "7", "6", "5"] }, bgs: { label: "Beckett", word: "BGS", grades: ["10", "9.5", "9", "8.5", "8", "7"] } };
-const gradedBtns = (it) => Object.entries(GRADERS).map(([k, g]) => `<button type="button" class="brand-btn grade-btn ${k}" data-grader="${k}" data-q="${esc(ebayQuery(it))}" data-host="${ebayHost(it)}" aria-label="Rechercher les cartes gradées ${g.label} sur eBay" title="Gradées ${g.label} sur eBay">${k === "psa" ? "PSA" : "BGS"}</button>`).join("");
+const gradedBtns = (it) => Object.entries(GRADERS).map(([k, g]) => `<button type="button" class="brand-btn grade-btn ${k}" data-grader="${k}" data-q="${esc(ebayQuery(it))}" data-host="${ebayHost(it)}" aria-label="${_t("app.rechercherLesCartesGradeesSur", g.label)}" title="${_t("app.gradeesSurEbay", g.label)}">${k === "psa" ? "PSA" : "BGS"}</button>`).join("");
 /** Search mode in the eBay / PSA / BGS sheets: normal listings or sold items (remembered while the app is open). */
 let ebaySold = false;
-const ebayModeChips = () => `<div class="chips ebay-mode"><button type="button" class="chip${ebaySold ? "" : " on"}" data-ebay-mode="0">Recherche normale</button><button type="button" class="chip${ebaySold ? " on" : ""}" data-ebay-mode="1">Ventes réussies</button></div>`;
+const ebayModeChips = () => `<div class="chips ebay-mode"><button type="button" class="chip${ebaySold ? "" : " on"}" data-ebay-mode="0">${_t("app.rechercheNormale")}</button><button type="button" class="chip${ebaySold ? " on" : ""}" data-ebay-mode="1">${_t("app.ventesReussies")}</button></div>`;
 document.addEventListener("click", (e) => {
   const m = e.target.closest?.("[data-ebay-mode]");
   if (m) {
@@ -2768,11 +2769,11 @@ document.addEventListener("click", (e) => {
   const link = (x, label) => { const qq = `${q} ${x}`.trim(); return `<a class="chip" href="${ebayUrl(host, qq, ebaySold)}" data-ebay-q="${esc(qq)}" data-host="${host}" target="_blank" rel="noopener">${label}</a>`; };
   if (b.dataset.ebay != null) {
     // eBay logo: choose between a normal search and sold items, opened directly.
-    openBulk("eBay", `<p class="muted small">${esc(q)}</p><div class="chips big"><a class="chip" href="${ebayUrl(host, q)}" target="_blank" rel="noopener">Recherche normale</a><a class="chip" href="${ebayUrl(host, q, true)}" target="_blank" rel="noopener">Ventes réussies</a></div>`);
+    openBulk("eBay", `<p class="muted small">${esc(q)}</p><div class="chips big"><a class="chip" href="${ebayUrl(host, q)}" target="_blank" rel="noopener">${_t("app.rechercheNormale")}</a><a class="chip" href="${ebayUrl(host, q, true)}" target="_blank" rel="noopener">${_t("app.ventesReussies")}</a></div>`);
     return;
   }
   const g = GRADERS[b.dataset.grader];
-  openBulk(`${g.label} sur eBay`, `<p class="muted small">${esc(q)}</p>${ebayModeChips()}<div class="chips big">${g.grades.map((n) => link(`${g.word} ${n}`, `${g.word} ${n}`)).join("")}${link(g.word, "Toutes notes")}</div>`);
+  openBulk(_t("app.surEbay2", g.label), `<p class="muted small">${esc(q)}</p>${ebayModeChips()}<div class="chips big">${g.grades.map((n) => link(`${g.word} ${n}`, `${g.word} ${n}`)).join("")}${link(g.word, _t("app.toutesNotes"))}</div>`);
 }, true);
 /** Cardmarket and eBay logo buttons. */
 /* iPhone, app installée sur l'écran d'accueil : un lien vers un autre site s'ouvre dans un navigateur intégré qui n'a
@@ -2781,10 +2782,10 @@ document.addEventListener("click", (e) => {
 const iosMajor = +(navigator.userAgent.match(/OS (\d+)_/)?.[1] || 0);
 const inSafari = (url) => navigator.standalone === true && /iPhone|iPad|iPod/.test(navigator.userAgent) && iosMajor >= 17
   ? url.replace(/^https:/, "x-safari-https:") : url;
-const marketLinks = (it) => `<a class="brand-btn" href="${inSafari(cmLink(it))}" target="_blank" rel="noopener" aria-label="Voir sur Cardmarket (${LANG_SHORT[it.lang] || "FR"})" title="Voir sur Cardmarket"><img src="icons/brands/cardmarket.png" alt="" width="22" height="22"><span class="brand-lang">${LANG_SHORT[it.lang] || ""}</span></a>`
-  + `<button type="button" class="brand-btn" data-ebay data-q="${esc(ebayQuery(it))}" data-host="${ebayHost(it)}" aria-label="Rechercher ${esc(it.code)} sur eBay" title="Rechercher sur eBay"><svg class="ebay-logo" viewBox="0 0 60 24" aria-hidden="true"><use href="#logo-ebay"/></svg></button>`
+const marketLinks = (it) => `<a class="brand-btn" href="${inSafari(cmLink(it))}" target="_blank" rel="noopener" aria-label="${_t("app.voirSurCardmarket2", LANG_SHORT[it.lang] || "FR")}" title="${_t("app.voirSurCardmarket")}"><img src="icons/brands/cardmarket.png" alt="" width="22" height="22"><span class="brand-lang">${LANG_SHORT[it.lang] || ""}</span></a>`
+  + `<button type="button" class="brand-btn" data-ebay data-q="${esc(ebayQuery(it))}" data-host="${ebayHost(it)}" aria-label="${_t("app.rechercherSurEbay2", esc(it.code))}" title="${_t("app.rechercherSurEbay")}"><svg class="ebay-logo" viewBox="0 0 60 24" aria-hidden="true"><use href="#logo-ebay"/></svg></button>`
   + (isSealed(it) ? "" : gradedBtns(it))
-  + `<a class="brand-btn vinted" href="${vintedLink(it)}" target="_blank" rel="noopener" aria-label="Rechercher ${esc(it.nameFR || it.nameEN)} sur Vinted" title="Rechercher sur Vinted"><img src="icons/brands/vinted.png" alt="" width="24" height="24"></a>`;
+  + `<a class="brand-btn vinted" href="${vintedLink(it)}" target="_blank" rel="noopener" aria-label="${_t("app.rechercherSurVinted2", esc(it.nameFR || it.nameEN))}" title="${_t("app.rechercherSurVinted")}"><img src="icons/brands/vinted.png" alt="" width="24" height="24"></a>`;
 /** Vinted France search on the card's name (sellers rarely write the set code there). */
 /** One Piece: the card's language is added to the eBay and Vinted searches ("Français", "English"…). */
 const LANG_WORD = { French: "Français", English: "English", German: "Deutsch", Italian: "Italiano", Spanish: "Español", Portuguese: "Português" };
@@ -2810,11 +2811,11 @@ const cmLink = (it) => {
 
 /* ================= rendering ================= */
 function rarBadge(r, g) {
-  if (!r) return `<span class="rar r-q" title="Rareté à choisir">?</span>`;
+  if (!r) return `<span class="rar r-q" title="${_t("app.rareteChoisir2")}">?</span>`;
   // même badge que le site sur ordinateur (core/rarity.js) : sigle et couleurs Cardmarket
   return `<span class="rar rarw">${rarIcon(r, g)}</span>`;
 }
-const num = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (n) => n.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** The card's own selling price (from an imported listing or typed in), else null. */
 const ownPrice = (it) => { const v = parseFloat(String(it?.price ?? "").replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : null; };
 /** Price shown and counted for a card: its own selling price first, else the Cardmarket trend. */
@@ -2828,11 +2829,11 @@ const priceHtml = (it) => {
     let arrow = "";
     if (cote != null && Math.abs(cote - p.lo) >= 0.01) {
       const up = cote > p.lo, pct = Math.round(((cote - p.lo) / p.lo) * 100);
-      arrow = `<span class="trend ${up ? "up" : "down"}" title="Cote Cardmarket ${eur(cote)} (${pct > 0 ? "+" : ""}${pct} % par rapport à ton prix)" aria-label="${up ? "Cote au-dessus de ton prix" : "Cote en dessous de ton prix"}">${ico(up ? "up" : "down")}</span>`;
+      arrow = `<span class="trend ${up ? "up" : "down"}" title="${_t("app.coteCardmarketParRapportTon", eur(cote), pct > 0 ? "+" : "", pct)}" aria-label="${up ? _t("app.coteAuDessusDeTon") : _t("app.coteEnDessousDeTon")}">${ico(up ? "up" : "down")}</span>`;
     }
-    return `<span class="price own" title="Ton prix de vente">${arrow}${esc(eur(p.lo))}</span>`;
+    return `<span class="price own" title="${_t("app.tonPrixDeVente")}">${arrow}${esc(eur(p.lo))}</span>`;
   }
-  return p.lo === p.hi ? `<span class="price" title="Prix moyen 1 jour Cardmarket">${esc(eur(p.lo))}</span>` : `<span class="price range" title="Plusieurs versions possibles">${num(p.lo)}–${num(p.hi)} €</span>`;
+  return p.lo === p.hi ? `<span class="price" title="${_t("app.prixMoyen1JourCardmarket")}">${esc(eur(p.lo))}</span>` : `<span class="price range" title="${_t("app.plusieursVersionsPossibles")}">${num(p.lo)}–${num(p.hi)} €</span>`;
 };
 /** Line in the detail panel: Cardmarket trend next to the own price. */
 function marketLine(it) {
@@ -2846,7 +2847,7 @@ function marketLine(it) {
     diff = ` <span class="diff ${pct > 0 ? "up" : "down"}">${pct > 0 ? "▲ +" : "▼ "}${pct} %</span>`;
   }
   const low = cmLow(it.cm);
-  return `<p class="full muted small market-line">Cardmarket : ${low != null ? `De <strong>${esc(eur(low))}</strong> · ` : ""}1 jour <strong>${esc(t)}</strong>${o != null ? ` · ton prix : <strong>${esc(eur(o))}</strong>${diff}` : ""}</p>${releveHtml(it, "full")}`;
+  return `<p class="full muted small market-line">${_t("app.cardmarket1Jour2", low != null ? `${_t("app.prixDe")} <strong>${esc(eur(low))}</strong> · ` : "", esc(t), o != null ? _t("app.tonPrix", esc(eur(o)), diff) : "")}</p>${releveHtml(it, "full")}`;
 }
 
 /* ---- encart de prix : dernier relevé partagé (prix_releves), fait quand une fiche carte est ouverte sur le site PC
@@ -2872,17 +2873,17 @@ function releveHtml(it, mode = "") {
 function releveBlock(k, etat, mode) {
   const st = RELEVES.get(k), att = `data-apm="${esc(k)}" data-etat="${esc(etat)}" data-mode="${esc(mode)}"`, cls = `apm${mode ? " " + mode : ""}`;
   if (!st || st.err) return "";
-  if (st.wait) return `<div class="${cls} wait" ${att}><span>Prix relevé…</span></div>`;
+  if (st.wait) return `<div class="${cls} wait" ${att}><span>${_t("app.prixReleve")}</span></div>`;
   const row = st.row, lang = k.split("|")[2];
   if (!row || Date.now() - new Date(row.at).getTime() > RELEVE_MAX_JOURS * 864e5)
-    return `<div class="${cls} none" ${att}><b>Pas encore de prix relevé</b> pour cette version en ${esc(LANG_SHORT[lang] || lang)}${row ? " (le dernier a plus de " + RELEVE_MAX_JOURS + " jours)" : ""}. Il apparaîtra dès que sa fiche aura été ouverte sur le site PC.</div>`;
+    return `<div class="${cls} none" ${att}>${_t("app.pasEncoreDePrixReleve2", esc(LANG_SHORT[lang] || lang), row ? _t("app.leDernierPlusDe") + RELEVE_MAX_JOURS + _t("app.joursFin") : "")}</div>`;
   const o = PRIX_REGLES?.opts || {}, offres = offresDepuisReleve(row.offres);
   const res = autoPricing(offres, { ...REGLES_DEFAUT, ...(PRIX_REGLES?.regles || {}) }, { etatMin: etat, proSeul: o.proSeul, sousPro: o.sousPro });
   const juste = grilleEtats(offres)[etat]?.juste;
   const c2 = (c) => c == null ? "—" : eur(c / 100);
   const bas = offres.filter((x, i) => res.utilises.has(i)).slice(0, 4);
   return `<div class="${cls}" ${att}><div class="apm-h"><span class="apm-big">${res.prix ? c2(res.prix) : "—"}</span>
-      <span class="apm-t"><b>Auto-Pricing</b> ${esc(LANG_SHORT[lang] || "")} ${esc(etat)}+${juste != null ? ` · juste ${c2(juste)}` : ""}<br><span class="apm-age">Relevé ${ageTexte(row.at)} · ${offres.length} offre${offres.length > 1 ? "s" : ""}${res.raison ? ` · ${esc(res.raison)}` : ""}</span></span></div>
+      <span class="apm-t">${_t("app.autoPricing", esc(LANG_SHORT[lang] || ""), esc(etat), juste != null ? _t("app.justeA", c2(juste)) : "")}<span class="apm-age">${_t("app.releveOffre", ageTexte(row.at), offres.length, offres.length > 1 ? "s" : "", res.raison ? ` · ${esc(res.raison)}` : "")}</span></span></div>
     ${bas.length ? `<div class="apm-offs">${bas.map((x) => `<span>${esc(x.etat)} ${esc((x.pays || "").slice(0, 3))}${x.pro ? " · pro" : ""} <b>${c2(x.prix)}</b></span>`).join("")}</div>` : ""}</div>`;
 }
 const ico = (id) => `<svg class="ico"><use href="#i-${id}"/></svg>`;
@@ -2921,7 +2922,7 @@ const thumb = (it, big = false) => {
   }
   if (!ph && gameOf(it) !== "ygo") { const u = rbImg(it), a = u && rbImg(it, true), a2 = a && rbImg(it, 2); return `<span class="thumb ${big ? "lg" : ""}">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${a ? ` data-alt="${esc(a)}"` : ""}${a2 && a2 !== a ? ` data-alt2="${esc(a2)}"` : ""} ${IMG_FALLBACK}>` : ""}${rarBadge(it.rarity, gameOf(it))}</span>`; }
   // print chosen by default (artwork recognised, code unread): to check
-  const edq = it.edGuess || versionTodo(it) ? `<span class="rar r-q ed-q" title="Édition à vérifier">Éd ?</span>` : "";
+  const edq = it.edGuess || versionTodo(it) ? `<span class="rar r-q ed-q" title="${_t("app.editionVerifier")}">${_t("app.ed")}</span>` : "";
   if (ph) return `<span class="thumb ${big ? "lg" : ""} has-photo"><img src="${blobUrl(ph)}" alt="">${rarBadge(it.rarity, gameOf(it))}${edq}<span class="cam-badge">${ico("camera")}${it.photos.length > 1 ? it.photos.length : ""}</span></span>`;
   const id = cardImgId(it);
   return `<span class="thumb ${big ? "lg" : ""}">${id ? `<img src="img/${id}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${rarBadge(it.rarity, gameOf(it))}${edq}</span>`;
@@ -2932,8 +2933,8 @@ function renderLast() {
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
   const pf = salePfOf(current), nIn = items.reduce((t, x) => t + x.qty, 0);
   // bas du ticket : la liste de vente (ou la session) et le bouton pour l'ouvrir
-  const foot = pf ? `<div class="last-foot"><span><span class="pf-lg">${pfLogo(pf, pf === "eb" ? 11 : 15)}</span> <b>${nIn}</b> à mettre en vente</span><button class="fin-btn pri" data-act="salelist" type="button">Voir la liste ${ico("chev")}</button></div>`
-    : `<div class="last-foot"><span><span class="sc-dot" aria-hidden="true"></span><span class="lf-name">${esc(current.name)}</span> · <b>${nIn}</b> carte${nIn > 1 ? "s" : ""}</span><button class="fin-btn pri" data-act="sesslist" type="button">Voir la session ${ico("chev")}</button></div>`;
+  const foot = pf ? `<div class="last-foot"><span><span class="pf-lg">${pfLogo(pf, pf === "eb" ? 11 : 15)}</span> ${_t("app.mettreEnVente2", nIn)}</span><button class="fin-btn pri" data-act="salelist" type="button">${_t("app.voirLaListe", ico("chev"))}</button></div>`
+    : `<div class="last-foot"><span><span class="sc-dot" aria-hidden="true"></span><span class="lf-name">${esc(current.name)}</span> · <b>${nIn}</b> carte${nIn > 1 ? "s" : ""}</span><button class="fin-btn pri" data-act="sesslist" type="button">${_t("app.voirLaSession", ico("chev"))}</button></div>`;
   if (!it && pf) { box.hidden = false; box.className = "last only-foot"; box.dataset.id = ""; box.innerHTML = foot; renderDrawer(); return; }
   if (!it) { box.hidden = true; box.classList.remove("full"); renderDrawer(); return; }
   refreshCands(it);
@@ -2944,18 +2945,18 @@ function renderLast() {
   box.hidden = false; box.className = "last" + (it.rarity ? "" : " todo") + (fresh ? " enter" : "") + (full ? " full" : "");
   const ask = it.cands.length > 1 && !it.rarity;
   const rarChips = `<div class="chips">${it.cands.map((c) => `<button class="chip ${c.rarity === it.rarity ? "on" : ""}" data-rar="${esc(c.rarity)}">${esc(c.rarity)}</button>`).join("")}</div>`;
-  const quick = `<span class="last-quick"><button class="chip" data-act="plus" aria-label="Ajouter un exemplaire">+1</button><button class="chip" data-act="undo" aria-label="Annuler le dernier ajout" title="Annuler">${ico("undo")}</button></span>`;
+  const quick = `<span class="last-quick"><button class="chip" data-act="plus" aria-label="${_t("app.ajouterUnExemplaire")}">+1</button><button class="chip" data-act="undo" aria-label="${_t("app.annulerLeDernierAjout")}" title="${_t("app.annuler")}">${ico("undo")}</button></span>`;
   // ticket : vignette, nom, code + rareté + état + langue, prix ; dessous +1 / annuler (session) ou la liste de vente
   box.innerHTML = `
-    <div class="last-top" title="Toucher pour voir toute la fiche">
+    <div class="last-top" title="${_t("app.toucherPourVoirTouteLa")}">
       ${thumb(it, true)}
       <div class="last-main">
-        <span class="eyebrow">${isSealed(it) ? "Dernier ajout" : "Dernière carte"}${it.qty > 1 ? ` · ×${it.qty}` : ""}</span>
+        <span class="eyebrow">${isSealed(it) ? _t("app.dernierAjout") : _t("app.derniereCarte")}${it.qty > 1 ? ` · ×${it.qty}` : ""}</span>
         <span class="name">${esc(cardName(it))}${it.qty > 1 ? ` <em class="last-qty">×${it.qty}</em>` : ""}</span>
         <span class="meta lt-meta">${isSealed(it) ? metaHtml(it) : `<span class="code">${esc(it.code)}</span><span class="last-set"> · ${esc(it.set)}</span>${it.rarity ? rarBadge(it.rarity, gameOf(it)) : ""}`}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}<span class="lt-lang">${LANG_SHORT[it.lang] || ""}</span></span>
-        ${(() => { const s = stockOf(it); return s ? `<span class="stock-pill">${ico("stack")} Déjà ${s.n} en stock${s.lang && s.lang !== s.n ? ` (${s.lang} ${LANG_SHORT[it.lang] || ""})` : ""}</span>` : ""; })()}
+        ${(() => { const s = stockOf(it); return s ? `<span class="stock-pill">${_t("app.dejaEnStock", ico("stack"), s.n, s.lang && s.lang !== s.n ? ` (${s.lang} ${LANG_SHORT[it.lang] || ""})` : "")}</span>` : ""; })()}
       </div>
-      <span class="last-end">${priceHtml(it)}${pf ? (it.photos?.length ? `<span class="lt-st ph">${ico("camera")} photo reliée</span>` : `<span class="lt-st">liste ${SALE_PF[pf]}</span>`) : quick}</span>
+      <span class="last-end">${priceHtml(it)}${pf ? (it.photos?.length ? `<span class="lt-st ph">${_t("app.photoReliee", ico("camera"))}</span>` : `<span class="lt-st">liste ${SALE_PF[pf]}</span>`) : quick}</span>
     </div>
     ${ask ? `<div class="last-ask">${rarChips}</div>` : ""}
     ${!ask && versionTodo(it) ? `<div class="last-ask">${versionChips(it)}</div>` : ""}
@@ -2965,7 +2966,7 @@ function renderLast() {
       ${releveHtml(it)}
       <div class="actions">
         ${pf ? quick : ""}
-        ${gameOf(it) !== "ygo" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}" aria-label="1re édition" title="1re édition">1re éd.</button>`}
+        ${gameOf(it) !== "ygo" ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}" aria-label="${_t("app.1reEdition")}" title="${_t("app.1reEdition")}">${_t("app.1reEd")}</button>`}
         ${foilBtn(it)}
         ${marketLinks(it)}
       </div>
@@ -3058,23 +3059,23 @@ function renderStockInfo() {
   $("stockBtns").hidden = acc; $("stockHelp").hidden = acc;
   if (acc) {
     const S = accOn() && ACC.stock;
-    $("stockInfo").textContent = "Ton stock vient de ta collection SkanR : les cartes « en vente · Cardmarket », tenues à jour par l'extension SkanR et par « Mettre à jour mon stock » sur le site. "
-      + (S ? `${S.cards.toLocaleString("fr-FR")} carte${S.cards > 1 ? "s" : ""} en stock (${S.lines.toLocaleString("fr-FR")} ligne${S.lines > 1 ? "s" : ""}).` : "Lecture de ta collection…");
+    $("stockInfo").textContent = _t("app.tonStockVientDeTa")
+      + (S ? _t("app.carteEnStockLigne", S.cards.toLocaleString(LOCALE), S.cards > 1 ? "s" : "", S.lines.toLocaleString(LOCALE), S.lines > 1 ? "s" : "") : _t("app.lectureDeTaCollection"));
     return;
   }
   $("stockClear").hidden = !STOCK;
-  $("stockLabel").firstChild.textContent = STOCK ? "Importer un export plus récent" : "Importer mon export (CSV)";
+  $("stockLabel").firstChild.textContent = STOCK ? _t("app.importerUnExportPlusRecent") : _t("app.importerMonExportCsv");
   $("stockInfo").textContent = STOCK
-    ? `${STOCK.cards.toLocaleString("fr-FR")} cartes en stock (${STOCK.lines.toLocaleString("fr-FR")} lignes), importé le ${new Date(STOCK.at).toLocaleDateString("fr-FR")}.`
-    : "Importe l'export de ton stock pour voir, sur chaque carte scannée, combien tu en as déjà en vente, et pour que tes exports CSV aient l'identifiant Cardmarket exact de chaque version.";
+    ? _t("app.cartesEnStockLignesImporte", STOCK.cards.toLocaleString(LOCALE), STOCK.lines.toLocaleString(LOCALE), new Date(STOCK.at).toLocaleDateString(LOCALE))
+    : _t("app.importeExportDeTonStock");
 }
 $("stockFile").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { importStock(await f.text()); renderStockInfo(); renderList(); renderLast(); toast(`Stock importé : ${STOCK.cards.toLocaleString("fr-FR")} cartes`); }
-  catch (err) { toast(err.message === "format" ? "Ce fichier n'est pas un export de stock Cardmarket (colonne cardmarketId absente)." : "Import impossible : fichier trop gros pour cet appareil."); }
+  try { importStock(await f.text()); renderStockInfo(); renderList(); renderLast(); toast(_t("app.stockImporteCartes", STOCK.cards.toLocaleString(LOCALE))); }
+  catch (err) { toast(err.message === "format" ? _t("app.ceFichierEstPasUn2") : _t("app.importImpossibleFichierTropGros")); }
 });
-$("stockClear").addEventListener("click", () => { STOCK = null; try { localStorage.removeItem("cs-stock"); } catch {} renderStockInfo(); renderList(); renderLast(); toast("Stock retiré"); });
-const stockTag = (it) => { const s = stockOf(it); return s ? `<span class="tag stock" title="Déjà dans ton stock Cardmarket">stock ${s.n}</span>` : ""; };
+$("stockClear").addEventListener("click", () => { STOCK = null; try { localStorage.removeItem("cs-stock"); } catch {} renderStockInfo(); renderList(); renderLast(); toast(_t("app.stockRetire")); });
+const stockTag = (it) => { const s = stockOf(it); return s ? `<span class="tag stock" title="${_t("app.dejaDansTonStockCardmarket")}">stock ${s.n}</span>` : ""; };
 
 /* ----- collection du compte : la même que sur le site (collection_items, core/collection.js) -----
    Une fois connecté, « Ma collection » montre ces lignes (une ligne = un exemplaire ou un lot), les modifications
@@ -3180,14 +3181,14 @@ async function accFlush() {
   try {
     const CI = await accMod();
     for (const [k, { ch, ids }] of byCh) { await CI.updateRows(sb, ch, ids); for (const id of ids) if (JSON.stringify(ACC.pending.get(id)) === k) ACC.pending.delete(id); }
-  } catch (e) { console.warn(e); toast("Modification non enregistrée sur ton compte : nouvel essai dans un instant."); clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 8000); }
+  } catch (e) { console.warn(e); toast(_t("app.modificationNonEnregistreeSurTon")); clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 8000); }
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden && ACC.pending.size) { clearTimeout(accFlushT); accFlush(); } });
 async function accDelete(ids) {
   const set = new Set(ids);
   ACC.rows = ACC.rows.filter((r) => !set.has(r.id)); for (const id of ids) ACC.pending.delete(id);
   accSave(); accChanged();
-  try { await (await accMod()).softDelete(sb, ids); } catch (e) { toast("Suppression non enregistrée : " + (e.message || e)); ACC.fetched = 0; accLoad(true); }
+  try { await (await accMod()).softDelete(sb, ids); } catch (e) { toast(_t("app.suppressionNonEnregistree") + (e.message || e)); ACC.fetched = 0; accLoad(true); }
 }
 
 /* ----- sessions à ranger : même règle que le site (core/collection.js) ----- */
@@ -3202,9 +3203,9 @@ function renderRanger() {
   for (const id of ["homeRanger", "hubRanger"]) {
     const el = $(id); if (!el) continue;
     el.hidden = !n; if (!n) continue;
-    el.querySelector("b").textContent = `${n} session${n > 1 ? "s" : ""} pas encore rangée${n > 1 ? "s" : ""} dans ta collection`;
-    el.querySelector("span").textContent = left.slice(0, 2).map((s) => `« ${s.name || "Session sans nom"} »`).join(", ") + (n > 2 ? "…" : "") + " : copie leurs cartes dans la collection de ton compte, comme sur le site.";
-    const b = el.querySelector("button"); b.disabled = ACC.busy; b.textContent = ACC.busy ? "Rangement…" : "Ranger";
+    el.querySelector("b").textContent = _t("app.sessionPasEncoreRangeeDans", n, n > 1 ? "s" : "", n > 1 ? "s" : "");
+    el.querySelector("span").textContent = left.slice(0, 2).map((s) => `« ${s.name || _t("app.sessionSansNom")} »`).join(", ") + (n > 2 ? "…" : "") + _t("app.copieLeursCartesDansLa");
+    const b = el.querySelector("button"); b.disabled = ACC.busy; b.textContent = ACC.busy ? _t("app.rangement") : _t("app.ranger2");
   }
 }
 /** Copie les cartes des sessions pas encore rangées dans la collection (même règle que « Ranger » du site).
@@ -3217,13 +3218,13 @@ async function rangerSessions() {
     clearTimeout(syncTimer); await sync();
     await accLoad(true);
     const CI = await accMod(), left = CI.sessionsLeft(ACC.sessions || [], ACC.rows || []);
-    if (!left.length) { toast("Tout est déjà rangé"); return; }
+    if (!left.length) { toast(_t("app.toutEstDejaRange")); return; }
     const ids = left.map((s) => s.id), n = await CI.storeSessions(sb, ids, (rows) => CI.insertRows(sb, rows, { uid }));
     const fresh = ids.includes(current.id) && items.length > 0;
     if (fresh) { const s = newSession(); sessions.unshift(s); switchSession(s); renderSessionBar(); }
     ACC.fetched = 0; await accLoad(true);
-    toast(`${n} carte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""} dans ta collection${fresh ? " · nouvelle session pour tes prochains scans" : ""}`, 4000);
-  } catch (e) { toast("Rangement interrompu : " + (e.message || e)); }
+    toast(_t("app.carteRangeeDansTaCollection", n, n > 1 ? "s" : "", n > 1 ? "s" : "", fresh ? _t("app.nouvelleSessionPourTesProchains") : ""), 4000);
+  } catch (e) { toast(_t("app.rangementInterrompu") + (e.message || e)); }
   finally { ACC.busy = false; renderRanger(); }
 }
 for (const id of ["homeRangerBtn", "hubRangerBtn"]) $(id).addEventListener("click", (e) => { e.stopPropagation(); rangerSessions(); });
@@ -3296,7 +3297,7 @@ function renderRarityFilter(src) {
   sel.querySelectorAll("optgroup.rar-og").forEach((o) => o.remove());
   const before = sel.querySelector('optgroup[label="Langue"]');
   for (const [g, m] of by) {
-    const og = document.createElement("optgroup"); og.className = "rar-og"; og.label = by.size > 1 ? `Rareté · ${GAMES[g].name}` : "Rareté";
+    const og = document.createElement("optgroup"); og.className = "rar-og"; og.label = by.size > 1 ? _t("app.rarete2", GAMES[g].name) : _t("app.rarete");
     for (const [r, n] of [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))) og.append(new Option(`${r} (${n})`, `rarity:${g}:${r}`));
     sel.insertBefore(og, before);
   }
@@ -3323,34 +3324,34 @@ function renderList() {
   const curTotal = items.reduce((n, x) => n + x.qty, 0);
   $("tabCount").textContent = curTotal; $("tabCount").classList.toggle("zero", !curTotal);
   $("sessionTitle").closest(".title-box").hidden = coll; $("collTitle").hidden = !coll;
-  $("selectBtn").querySelector("span").textContent = selecting ? "Terminer" : "Sélectionner";
+  $("selectBtn").querySelector("span").textContent = selecting ? _t("app.terminer") : _t("app.selectionner");
   if (!coll && document.activeElement !== $("sessionTitle")) { $("sessionTitle").value = current.name; growTitle(); }
   $("sessionDates").hidden = coll; $("switchSessionBtn").hidden = coll; $("clearBtn").hidden = coll;
   if (!coll) {
-    const fmt = (t, o) => new Date(t).toLocaleString("fr-FR", o);
+    const fmt = (t, o) => new Date(t).toLocaleString(LOCALE, o);
     const lastScan = items.reduce((m, x) => Math.max(m, x.createdAt || 0), 0);
-    $("sessionDates").textContent = `Commencée le ${fmt(current.createdAt, { weekday: "long", day: "numeric", month: "long" })} à ${fmt(current.createdAt, { hour: "2-digit", minute: "2-digit" })}`
-      + (lastScan ? ` · dernier ajout le ${fmt(lastScan, { day: "numeric", month: "short" })} à ${fmt(lastScan, { hour: "2-digit", minute: "2-digit" })}` : "");
+    $("sessionDates").textContent = _t("app.commenceeLe", fmt(current.createdAt, { weekday: "long", day: "numeric", month: "long" }), fmt(current.createdAt, { hour: "2-digit", minute: "2-digit" }))
+      + (lastScan ? _t("app.dernierAjoutLe", fmt(lastScan, { day: "numeric", month: "short" }), fmt(lastScan, { hour: "2-digit", minute: "2-digit" })) : "");
   }
   $("wipeBtn").hidden = !src.length || acc;   // la collection du compte se vide sur le site, pas d'ici
-  $("wipeBtn").querySelector("span").textContent = wipeArmed ? (coll ? "Confirmer : tout supprimer ?" : "Confirmer : vider la session ?") : (coll ? `Tout supprimer (${total} carte${total > 1 ? "s" : ""}, toutes sessions)` : "Vider cette session");
+  $("wipeBtn").querySelector("span").textContent = wipeArmed ? (coll ? _t("app.confirmerToutSupprimer") : _t("app.confirmerViderLaSession")) : (coll ? _t("app.toutSupprimerCarteToutesSessions", total, total > 1 ? "s" : "") : _t("app.viderCetteSession"));
   $("statCards").textContent = total;
   $("statValue").textContent = priced ? eur(value).replace(/\s?€/, " €") : "—";
-  $("statValueL").textContent = (ownN && ownN >= total * 0.5 ? "valeur (tes prix)" : "cote estimée") + (priced && priced < total ? ` ${priced}/${total}` : "");
+  $("statValueL").textContent = (ownN && ownN >= total * 0.5 ? _t("app.valeurTesPrix") : _t("app.coteEstimee")) + (priced && priced < total ? ` ${priced}/${total}` : "");
   $("statTodo").textContent = todo; $("statTodoBox").classList.toggle("has", todo > 0);
   fitText();
   $("exportNote").hidden = !todo;
-  $("exportNote").textContent = `${todo} carte${todo > 1 ? "s" : ""} sans rareté : choisis-la pour qu'elle${todo > 1 ? "s soient exportées" : " soit exportée"}.`;
+  $("exportNote").textContent = _t("app.carteSansRareteChoisisLa", todo, todo > 1 ? "s" : "", todo > 1 ? _t("app.soientExportees") : _t("app.soitExportee"));
   const shown = visibleItems(src);
   $("listCount").hidden = shown.length === src.length || !src.length;
-  $("listCount").textContent = shown.length ? `${shown.length} ligne${shown.length > 1 ? "s" : ""} sur ${src.length} affichée${shown.length > 1 ? "s" : ""}` : "Aucune carte ne correspond.";
+  $("listCount").textContent = shown.length ? _t("app.ligneSurAffichee", shown.length, shown.length > 1 ? "s" : "", src.length, shown.length > 1 ? "s" : "") : _t("app.aucuneCarteNeCorrespond2");
   $("empty").hidden = src.length > 0;
-  $("empty").querySelector("p").textContent = coll ? "Ta collection est vide." : "Aucune carte dans cette session.";
+  $("empty").querySelector("p").textContent = coll ? _t("app.taCollectionEstVide") : _t("app.aucuneCarteDansCetteSession");
   $("view-list").classList.toggle("selecting", selecting);
   renderInsights(src, coll);
   renderBulkBar();
   $("moreBtn").hidden = shown.length <= showMax;
-  $("moreBtn").textContent = `Afficher ${Math.min(PAGE, shown.length - showMax)} de plus (${shown.length - showMax} restantes)`;
+  $("moreBtn").textContent = _t("app.afficherDePlusRestantes", Math.min(PAGE, shown.length - showMax), shown.length - showMax);
   // affichage Liste / Grille (comme sur le site), gardé sur le téléphone
   const grid = settings.listView === "grid";
   $("list").classList.toggle("grid", grid);
@@ -3367,7 +3368,7 @@ function renderList() {
         </span>
         <span class="row-side">
           ${priceHtml(it)}
-          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}${listMode === "sale" ? `${flagSvg(langView(it))}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}${saleTag(it)}` : `<span class="tag">${LANG_SHORT[langView(it)] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}`}</span>
+          <span class="tags">${gemPrice(it) ? `<span class="tag gem" title="${_t("app.pepite")}">${ico("gem")}</span>` : ""}${stockTag(it)}${it.qty > 1 ? `<span class="tag qty">×${it.qty}</span>` : ""}${it.firstEd ? `<span class="tag ed">1re</span>` : ""}${it.foil ? `<span class="tag ed">Foil</span>` : ""}${listMode === "sale" ? `${flagSvg(langView(it))}${isSealed(it) ? "" : `<span class="lt-cond ${esc(it.condition)}">${esc(it.condition)}</span>`}${saleTag(it)}` : `<span class="tag">${LANG_SHORT[langView(it)] || ""}</span>${coll || isSealed(it) ? "" : `<span class="tag">${esc(it.condition)}</span>`}`}</span>
         </span>
       </button>
       ${open && !coll ? editPanel(it) : ""}
@@ -3377,23 +3378,23 @@ function renderList() {
 }
 /** Second line of a row: "MP20-FR167 · set", or for a sealed product "Display · Règne de Glace". */
 const metaHtml = (it) => isSealed(it)
-  ? `${esc(SEALED_TYPES[it.sealed]?.[0] || "Scellé")}${it.set && it.set !== SEALED_TYPES[it.sealed]?.[0] && it.set !== it.code.replace("-", "") ? ` · ${esc(it.set)}` : ""}${it.code ? ` · <span class="code">${esc(it.code)}</span>` : ""}`
+  ? `${esc(SEALED_TYPES[it.sealed]?.[0] || _t("app.scelle"))}${it.set && it.set !== SEALED_TYPES[it.sealed]?.[0] && it.set !== it.code.replace("-", "") ? ` · ${esc(it.set)}` : ""}${it.code ? ` · <span class="code">${esc(it.code)}</span>` : ""}`
   : `<span class="code">${esc(it.code)}</span> · ${esc(it.set)}`;
 /** Sealed product: language, price, comment, own photo (shown in the list instead of the expansion logo). */
 function sealedPanel(it) {
   return `<div class="edit">
-    <label>Langue<select data-f="lang">${LANGS.map((l) => `<option value="${l}" ${l === it.lang ? "selected" : ""}>${LANG_SHORT[l]}</option>`).join("")}</select></label>
-    <label>Prix de vente<input data-f="price" inputmode="decimal" placeholder="€" value="${esc(it.price)}"></label>
-    <label class="full">Commentaire<input data-f="comment" placeholder="—" value="${esc(it.comment)}"></label>
-    ${it.nameFR !== it.nameEN ? `<p class="full muted small">Cardmarket : ${esc(it.nameEN)}</p>` : ""}
+    <label>${_t("app.langue")}<select data-f="lang">${LANGS.map((l) => `<option value="${l}" ${l === it.lang ? "selected" : ""}>${LANG_SHORT[l]}</option>`).join("")}</select></label>
+    <label>${_t("app.prixDeVente2")}<input data-f="price" inputmode="decimal" placeholder="€" value="${esc(it.price)}"></label>
+    <label class="full">${_t("app.commentaire")}<input data-f="comment" placeholder="—" value="${esc(it.comment)}"></label>
+    ${it.nameFR !== it.nameEN ? `<p class="full muted small">${_t("app.cardmarket", esc(it.nameEN))}</p>` : ""}
     ${photoStrip(it)}
     ${marketLine(it)}
-    <p class="full muted small scanned">Ajouté le ${new Date(it.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} à ${new Date(it.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
+    <p class="full muted small scanned">${_t("app.ajouteLe", new Date(it.createdAt).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" }), new Date(it.createdAt).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }))}</p>
     <div class="edit-row full">
-      <span class="qty"><button data-act="minus" aria-label="Retirer un exemplaire">${ico("minus")}</button><span>${it.qty}</span><button data-act="plus" aria-label="Ajouter un exemplaire">${ico("plus")}</button></span>
-      <button class="chip" data-act="ownphoto" aria-label="Ajouter ta photo du produit">${ico("camera")} Photo</button>
+      <span class="qty"><button data-act="minus" aria-label="${_t("app.retirerUnExemplaire")}">${ico("minus")}</button><span>${it.qty}</span><button data-act="plus" aria-label="${_t("app.ajouterUnExemplaire")}">${ico("plus")}</button></span>
+      <button class="chip" data-act="ownphoto" aria-label="${_t("app.ajouterTaPhotoDuProduit")}">${_t("app.photo2", ico("camera"))}</button>
       ${marketLinks(it)}
-      <button class="del" data-act="del" aria-label="Supprimer">${ico("trash")}</button>
+      <button class="del" data-act="del" aria-label="${_t("app.supprimer")}">${ico("trash")}</button>
     </div>
   </div>`;
 }
@@ -3401,33 +3402,33 @@ function editPanel(it) {
   if (isSealed(it)) return sealedPanel(it);
   refreshCands(it);
   return `<div class="edit">
-    ${it.cands.length > 1 ? `<label class="full">Rareté<select data-f="rarity">${it.rarity ? "" : `<option value="">À choisir…</option>`}${it.cands.map((c) => `<option ${c.rarity === it.rarity ? "selected" : ""}>${esc(c.rarity)}</option>`).join("")}</select></label>` : ""}
+    ${it.cands.length > 1 ? `<label class="full">${_t("app.rarete")}<select data-f="rarity">${it.rarity ? "" : `<option value="">${_t("app.choisir3")}</option>`}${it.cands.map((c) => `<option ${c.rarity === it.rarity ? "selected" : ""}>${esc(c.rarity)}</option>`).join("")}</select></label>` : ""}
     ${(() => { const row = versionRow(it); if (!row) return ""; const l = versionLabels(row);
-      return `<label class="full">Version<select data-f="ver">${versionTodo(it) ? `<option value="">À choisir…</option>` : ""}${row[3].map((id, i) => `<option value="${id}" ${it.cm === id ? "selected" : ""}>${esc(l[i])}${cmPrice(id) ? ` · ${esc(pricePlain(cmPrice(id)))}` : ""}</option>`).join("")}</select></label>`; })()}
-    <label>État<select data-f="condition">${COND.map((c) => `<option ${c === it.condition ? "selected" : ""}>${c}</option>`).join("")}</select></label>
-    <label>Langue<select data-f="lang">${LANGS.map((l) => `<option value="${l}" ${l === it.lang ? "selected" : ""}>${LANG_SHORT[l]}</option>`).join("")}</select></label>
-    <label>Prix de vente<input data-f="price" inputmode="decimal" placeholder="€" value="${esc(it.price)}"></label>
-    <label>Commentaire<input data-f="comment" placeholder="—" value="${esc(it.comment)}"></label>
+      return `<label class="full">${_t("app.version")}<select data-f="ver">${versionTodo(it) ? `<option value="">${_t("app.choisir3")}</option>` : ""}${row[3].map((id, i) => `<option value="${id}" ${it.cm === id ? "selected" : ""}>${esc(l[i])}${cmPrice(id) ? ` · ${esc(pricePlain(cmPrice(id)))}` : ""}</option>`).join("")}</select></label>`; })()}
+    <label>${_t("app.etat")}<select data-f="condition">${COND.map((c) => `<option ${c === it.condition ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label>${_t("app.langue")}<select data-f="lang">${LANGS.map((l) => `<option value="${l}" ${l === it.lang ? "selected" : ""}>${LANG_SHORT[l]}</option>`).join("")}</select></label>
+    <label>${_t("app.prixDeVente2")}<input data-f="price" inputmode="decimal" placeholder="€" value="${esc(it.price)}"></label>
+    <label>${_t("app.commentaire")}<input data-f="comment" placeholder="—" value="${esc(it.comment)}"></label>
     ${stockLine(it)}
     ${photoStrip(it)}
     ${marketLine(it)}
-    <p class="full muted small scanned">Scannée le ${new Date(it.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} à ${new Date(it.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
+    <p class="full muted small scanned">${_t("app.scanneeLe", new Date(it.createdAt).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" }), new Date(it.createdAt).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }))}</p>
     <div class="edit-row full">
-      <span class="qty"><button data-act="minus" aria-label="Retirer un exemplaire">${ico("minus")}</button><span>${it.qty}</span><button data-act="plus" aria-label="Ajouter un exemplaire">${ico("plus")}</button></span>
-      ${FOIL_GAMES.includes(gameOf(it)) ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}">1re édition</button>`}
+      <span class="qty"><button data-act="minus" aria-label="${_t("app.retirerUnExemplaire")}">${ico("minus")}</button><span>${it.qty}</span><button data-act="plus" aria-label="${_t("app.ajouterUnExemplaire")}">${ico("plus")}</button></span>
+      ${FOIL_GAMES.includes(gameOf(it)) ? "" : `<button class="chip ${it.firstEd ? "on" : ""}" data-act="ed" aria-pressed="${it.firstEd}">${_t("app.1reEdition")}</button>`}
       ${foilBtn(it)}
       ${marketLinks(it)}
-      <button class="del" data-act="del" aria-label="Supprimer">${ico("trash")}</button>
+      <button class="del" data-act="del" aria-label="${_t("app.supprimer")}">${ico("trash")}</button>
     </div>
   </div>`;
 }
 function photoStrip(it) {
   const ps = (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean);
-  return ps.length ? `<div class="full photo-strip">${ps.map((p) => `<button type="button" class="ps" data-act="photo" data-photo="${p.id}"><img src="${blobUrl(p)}" alt="Photo"></button>`).join("")}</div>` : "";
+  return ps.length ? `<div class="full photo-strip">${ps.map((p) => `<button type="button" class="ps" data-act="photo" data-photo="${p.id}"><img src="${blobUrl(p)}" alt="${_t("app.photo")}"></button>`).join("")}</div>` : "";
 }
 function stockLine(it) {
   const s = stockOf(it);
-  return s ? `<p class="stock-line full">${ico("stack")} Déjà <strong>${s.n}</strong> dans ton stock Cardmarket${s.lang && s.lang !== s.n ? `, dont ${s.lang} en ${LANG_SHORT[it.lang] || ""}` : ""}.</p>` : "";
+  return s ? `<p class="stock-line full">${_t("app.dejaDansTonStockCardmarket2", ico("stack"), s.n, s.lang && s.lang !== s.n ? _t("app.dontEn", s.lang, LANG_SHORT[it.lang] || "") : "")}</p>` : "";
 }
 const itemOf = (el) => items.find((x) => x.id === el.closest("[data-id]")?.dataset.id);
 $("list").addEventListener("click", (e) => {
@@ -3444,7 +3445,7 @@ $("list").addEventListener("click", (e) => {
   else if (a === "minus") { if (it.qty <= 1) return; it.qty -= 1; }
   else if (a === "ed") it.firstEd = !it.firstEd;
   else if (a === "foil") it.foil = !it.foil;
-  else if (a === "del") { items = items.filter((x) => x !== it); openId = null; toast(`${it.nameFR} retirée`); }
+  else if (a === "del") { items = items.filter((x) => x !== it); openId = null; toast(_t("app.retiree", it.nameFR)); }
   saveItems(); renderLast();
 });
 $("list").addEventListener("change", (e) => {
@@ -3461,7 +3462,7 @@ $("listSort").addEventListener("change", (e) => { sortBy = e.target.value; showM
 $("listFilter").addEventListener("change", (e) => { filter = e.target.value; showMax = PAGE; renderList(); });
 $("moreBtn").addEventListener("click", () => { showMax += PAGE; renderList(); });
 $("statTodoBox").addEventListener("click", () => { filter = filter === "todo" ? "all" : "todo"; $("listFilter").value = filter; renderList(); });
-const LIST_MODE_NAMES = { session: "Session", collection: "Ma Collection", history: "Historique" };
+const LIST_MODE_NAMES = { session: _t("app.session2"), collection: _t("app.maCollection3"), history: _t("app.historique") };
 function setListMode(m) {
   listMode = m; openId = null; selecting = false; selected.clear(); showMax = PAGE;
   setListHub(false); $("listModeName").textContent = LIST_MODE_NAMES[m] || "";
@@ -3514,7 +3515,7 @@ function toClassify() {
   return out;
 }
 function toShelve() { return tidyHas() ? ACC.rows.filter((r) => r.status !== "vendu" && !r.deleted && r.qty > 0 && !r.location_id && locOf(r.comment)?.type !== "defined") : []; }
-const nCards = (n) => `${n} carte${n > 1 ? "s" : ""}`;
+const nCards = (n) => _t("app.nCartes", n, n > 1 ? "s" : "");
 /* ----- Listes › choix : Ma collection, Mise en vente, À ranger, sessions récentes, recherche partout ----- */
 function renderListHub() {
   const coll = collection(), n = coll.reduce((t, x) => t + x.qty, 0);
@@ -3522,14 +3523,14 @@ function renderListHub() {
   $("hubCollN").innerHTML = `${n}<small>${v ? esc(eur(v)) : ""}</small>`;
   const done = tidyHas() ? ACC.ci.doneSessions(ACC.rows) : null, left = new Map();
   if (done) for (const { it, s } of toClassify()) left.set(s.id, (left.get(s.id) || 0) + it.qty);
-  const fmt = (t) => new Date(t || Date.now()).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const fmt = (t) => new Date(t || Date.now()).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" });
   const list = [...sessions].sort((a, b) => (b === current) - (a === current) || (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)).slice(0, 4);
   $("hubSes").innerHTML = list.map((s) => {
     const st = sessionStats(s), cur = s === current, k = left.get(s.id) || 0;
-    const state = cur ? "En cours" : fmt(s.updatedAt || s.createdAt);
-    const extra = done ? (k ? ` · ${k} à classer` : done.has(s.id) ? " · rangée" : "") : "";
-    return `<button class="hub-se${cur ? " on" : ""}" type="button" data-sid="${esc(s.id)}"><i class="dot"></i><span><b>${esc(s.name || "Session sans nom")}</b><small>${state} · ${st.n} carte${st.n > 1 ? "s" : ""}${extra}</small></span><em>${st.v ? esc(eur(st.v)) : ""}</em></button>`;
-  }).join("") || `<p class="hub-empty">Pas encore de session : touche Scanner pour commencer.</p>`;
+    const state = cur ? _t("app.enCours4") : fmt(s.updatedAt || s.createdAt);
+    const extra = done ? (k ? _t("app.classer3", k) : done.has(s.id) ? _t("app.rangee2") : "") : "";
+    return `<button class="hub-se${cur ? " on" : ""}" type="button" data-sid="${esc(s.id)}"><i class="dot"></i><span><b>${esc(s.name || _t("app.sessionSansNom"))}</b><small>${state} · ${nCards(st.n)}${extra}</small></span><em>${st.v ? esc(eur(st.v)) : ""}</em></button>`;
+  }).join("") || `<p class="hub-empty">${_t("app.pasEncoreDeSessionTouche")}</p>`;
 }
 $("hubSes").addEventListener("click", (e) => {
   const b = e.target.closest("[data-sid]"); if (!b) return;
@@ -3546,12 +3547,12 @@ function hubSearch(q) {
   if (!qn) return;
   const hit = (it) => normTxt(`${it.nameFR} ${it.nameEN} ${it.code} ${it.key}`).includes(qn);
   hubHits = [];
-  for (const it of collection()) if (hit(it)) hubHits.push({ it, where: "Ma collection", open: { mode: "collection" } });
-  for (const s of sessions) for (const it of s.items) if (hit(it)) hubHits.push({ it, where: s === current ? `${s.name} (en cours)` : s.name, open: { sid: s.id } });
-  for (const pf of Object.keys(SALE_PF)) for (const it of saleSession(pf, false)?.items || []) if (hit(it)) hubHits.push({ it, where: `Vente · ${SALE_PF[pf]}`, open: { pf } });
+  for (const it of collection()) if (hit(it)) hubHits.push({ it, where: _t("app.maCollection"), open: { mode: "collection" } });
+  for (const s of sessions) for (const it of s.items) if (hit(it)) hubHits.push({ it, where: s === current ? _t("app.enCours3", s.name) : s.name, open: { sid: s.id } });
+  for (const pf of Object.keys(SALE_PF)) for (const it of saleSession(pf, false)?.items || []) if (hit(it)) hubHits.push({ it, where: _t("app.vente", SALE_PF[pf]), open: { pf } });
   box.innerHTML = hubHits.length ? hubHits.slice(0, 30).map((h, i) => `<button class="hub-hit" type="button" data-hit="${i}">${thumb(h.it)}<span><b>${esc(cardName(h.it))}</b><small><span class="code">${esc(h.it.code || "")}</span> · ${esc(h.where)}${h.it.qty > 1 ? ` · ×${h.it.qty}` : ""}</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>`).join("")
-    + (hubHits.length > 30 ? `<p class="hub-empty">${hubHits.length - 30} autres résultats : précise ta recherche.</p>` : "")
-    : `<p class="hub-empty">Aucune carte ne correspond à « ${esc(q.trim())} ».</p>`;
+    + (hubHits.length > 30 ? `<p class="hub-empty">${_t("app.autresResultatsPreciseTaRecherche", hubHits.length - 30)}</p>` : "")
+    : `<p class="hub-empty">${_t("app.aucuneCarteNeCorrespond", esc(q.trim()))}</p>`;
 }
 $("hubSearch").addEventListener("input", (e) => { clearTimeout(hubSearchT); hubSearchT = setTimeout(() => hubSearch(e.target.value), 150); });
 $("hubResults").addEventListener("click", (e) => {
@@ -3564,12 +3565,12 @@ $("hubResults").addEventListener("click", (e) => {
   $("hubSearch").value = ""; hubSearch("");
 });
 function renderTidySubs() {
-  if (!tidyAcc()) { $("hubTidyN").textContent = ""; $("hubTidySub").textContent = "Avec ton compte : à classer, sans emplacement"; return; }
+  if (!tidyAcc()) { $("hubTidyN").textContent = ""; $("hubTidySub").textContent = _t("app.avecTonCompteClasserSans"); return; }
   const c = toClassify().reduce((t, x) => t + x.it.qty, 0), r = toShelve().reduce((t, x) => t + x.qty, 0);
   $("hubTidyN").textContent = c + r;
-  $("hubTidySub").textContent = `${c} à classer · ${r} sans emplacement`;
-  $("tidySubClasser").textContent = c ? `${nCards(c)} ni en collection ni en vente` : "Rien à classer";
-  $("tidySubRanger").textContent = r ? `${nCards(r)} sans emplacement` : "Tout a un emplacement";
+  $("hubTidySub").textContent = _t("app.classerSansEmplacement", c, r);
+  $("tidySubClasser").textContent = c ? _t("app.niEnCollectionNiEn", nCards(c)) : _t("app.rienClasser");
+  $("tidySubRanger").textContent = r ? _t("app.sansEmplacement2", nCards(r)) : _t("app.toutUnEmplacement");
 }
 function openTidyHub() {
   if (view !== "list") showView("list");
@@ -3587,62 +3588,62 @@ function tidyMeta(it) {
 }
 function renderTidy() {
   const box = $("tidyPane"), cls = TIDY.kind === "classer";
-  const head = `<div class="list-back"><button class="btn small icon-only" data-tk="back" type="button" aria-label="Retour" title="Retour">${ico("back")}</button><span class="list-back-title">${cls ? "À classer" : "À ranger"}</span></div>`;
-  if (!tidyAcc()) { box.innerHTML = head + `<p class="tidy-empty">${cls ? "Sans compte, toutes tes cartes scannées sont déjà dans ta collection (sur ce téléphone)." : "Les emplacements (classeurs, boîtes) sont sur ton compte."} Connecte-toi dans Réglages › Compte pour ${cls ? "classer tes cartes" : "les ranger"}.</p>`; return; }
-  if (!ACC.rows || !ACC.ci) { box.innerHTML = head + `<p class="tidy-empty">Chargement de ta collection…</p>`; return; }
+  const head = `<div class="list-back"><button class="btn small icon-only" data-tk="back" type="button" aria-label="${_t("app.retour2")}" title="${_t("app.retour2")}">${ico("back")}</button><span class="list-back-title">${cls ? _t("app.classer2") : _t("app.ranger")}</span></div>`;
+  if (!tidyAcc()) { box.innerHTML = head + `<p class="tidy-empty">${_t("app.connecteToiDansReglagesCompte", cls ? _t("app.sansCompteToutesTesCartes") : _t("app.lesEmplacementsClasseursBoitesSont"), cls ? _t("app.classerTesCartes") : _t("app.lesRanger"))}</p>`; return; }
+  if (!ACC.rows || !ACC.ci) { box.innerHTML = head + `<p class="tidy-empty">${_t("app.chargementDeTaCollection")}</p>`; return; }
   if (cls) {
     const L = TIDY.list = toClassify(), n = L.reduce((t, x) => t + x.it.qty, 0);
-    box.innerHTML = head + (L.length ? `<p class="tidy-intro">${nCards(n)} scannée${n > 1 ? "s" : ""} qui ne ${n > 1 ? "sont" : "est"} ni dans ta collection ni dans une liste de vente.</p>
-      <div class="tidy-bulk"><span>Tout mettre :</span><button class="chip" data-tk="all" data-to="coll" type="button">${ico("box")} Collection</button>${Object.keys(SALE_PF).map((pf) => `<button class="chip pf" data-tk="all" data-to="${pf}" type="button" aria-label="Tout en vente sur ${SALE_PF[pf]}">${pfLogo(pf, 14)}</button>`).join("")}</div>
-      <div class="tidy-list">${L.slice(0, TIDY.max).map(({ it, s }, i) => `<div class="tidy-row">${thumb(it)}<div class="tidy-main"><b>${esc(cardName(it))}</b><span class="tidy-meta">${tidyMeta(it)}</span><small>${esc(s.name || "Session")}</small></div>
-        <div class="tidy-acts"><button class="chip" data-tk="one" data-i="${i}" data-to="coll" type="button" title="Dans ma collection">${ico("box")}</button>${Object.keys(SALE_PF).map((pf) => `<button class="chip pf" data-tk="one" data-i="${i}" data-to="${pf}" type="button" title="En vente sur ${SALE_PF[pf]}">${pfLogo(pf, 13)}</button>`).join("")}</div></div>`).join("")}</div>
-      ${L.length > TIDY.max ? `<button class="btn small tidy-more" data-tk="more" type="button">Afficher plus (${L.length - TIDY.max})</button>` : ""}`
-      : `<p class="tidy-empty">Tout est classé : chaque carte scannée est dans ta collection ou dans une liste de vente.</p>`);
+    box.innerHTML = head + (L.length ? `<p class="tidy-intro">${_t("app.scanneeQuiNeNiDans", nCards(n), n > 1 ? "s" : "", n > 1 ? "sont" : "est")}</p>
+      <div class="tidy-bulk"><span>${_t("app.toutMettre")}</span><button class="chip" data-tk="all" data-to="coll" type="button">${_t("app.collection2", ico("box"))}</button>${Object.keys(SALE_PF).map((pf) => `<button class="chip pf" data-tk="all" data-to="${pf}" type="button" aria-label="${_t("app.toutEnVenteSur", SALE_PF[pf])}">${pfLogo(pf, 14)}</button>`).join("")}</div>
+      <div class="tidy-list">${L.slice(0, TIDY.max).map(({ it, s }, i) => `<div class="tidy-row">${thumb(it)}<div class="tidy-main"><b>${esc(cardName(it))}</b><span class="tidy-meta">${tidyMeta(it)}</span><small>${esc(s.name || _t("app.session2"))}</small></div>
+        <div class="tidy-acts"><button class="chip" data-tk="one" data-i="${i}" data-to="coll" type="button" title="${_t("app.dansMaCollection")}">${ico("box")}</button>${Object.keys(SALE_PF).map((pf) => `<button class="chip pf" data-tk="one" data-i="${i}" data-to="${pf}" type="button" title="${_t("app.enVenteSur", SALE_PF[pf])}">${pfLogo(pf, 13)}</button>`).join("")}</div></div>`).join("")}</div>
+      ${L.length > TIDY.max ? `<button class="btn small tidy-more" data-tk="more" type="button">${_t("app.afficherPlus", L.length - TIDY.max)}</button>` : ""}`
+      : `<p class="tidy-empty">${_t("app.toutEstClasseChaqueCarte")}</p>`);
     return;
   }
   const L = TIDY.list = toShelve(), n = L.reduce((t, x) => t + x.qty, 0), opts = tidyLocOpts();
-  const add = `<form class="tidy-newloc" data-tk="newloc"><input name="loc" placeholder="Nouvel emplacement (ex. Classeur 3)" aria-label="Nouvel emplacement" maxlength="40"><button class="btn small" type="submit">${ico("plus")} Créer</button></form>`;
-  box.innerHTML = head + (L.length ? `<p class="tidy-intro">${nCards(n)} de ta collection sans emplacement : choisis où tu les ranges.</p>
-    ${opts ? `<div class="tidy-bulk"><span>Tout ranger dans</span><select data-tk="allsel" aria-label="Emplacement pour tout"><option value="">Choisir…</option>${opts}</select><button class="chip" data-tk="allgo" type="button">${ico("check")} OK</button></div>` : `<p class="tidy-intro">Tu n'as pas encore d'emplacement : crée-en un.</p>`}
+  const add = `<form class="tidy-newloc" data-tk="newloc"><input name="loc" placeholder="${_t("app.nouvelEmplacementExClasseur3")}" aria-label="${_t("app.nouvelEmplacement")}" maxlength="40"><button class="btn small" type="submit">${_t("app.creer", ico("plus"))}</button></form>`;
+  box.innerHTML = head + (L.length ? `<p class="tidy-intro">${_t("app.deTaCollectionSansEmplacement", nCards(n))}</p>
+    ${opts ? `<div class="tidy-bulk"><span>${_t("app.toutRangerDans")}</span><select data-tk="allsel" aria-label="${_t("app.emplacementPourTout")}"><option value="">${_t("app.choisir2")}</option>${opts}</select><button class="chip" data-tk="allgo" type="button">${ico("check")} OK</button></div>` : `<p class="tidy-intro">${_t("app.tuAsPasEncoreEmplacement")}</p>`}
     ${add}
     <div class="tidy-list">${L.slice(0, TIDY.max).map((r, i) => { const it = accItem(r); return `<div class="tidy-row">${thumb(it)}<div class="tidy-main"><b>${esc(cardName(it))}</b><span class="tidy-meta">${tidyMeta(it)}</span>${r.comment ? `<small>${esc(r.comment)}</small>` : ""}</div>
-      <div class="tidy-acts">${opts ? `<select data-tk="loc" data-i="${i}" aria-label="Emplacement"><option value="">Ranger dans…</option>${opts}</select>` : ""}</div></div>`; }).join("")}</div>
-    ${L.length > TIDY.max ? `<button class="btn small tidy-more" data-tk="more" type="button">Afficher plus (${L.length - TIDY.max})</button>` : ""}`
-    : `<p class="tidy-empty">Tout est rangé : chaque carte de ta collection a un emplacement.</p>${add}`);
+      <div class="tidy-acts">${opts ? `<select data-tk="loc" data-i="${i}" aria-label="${_t("app.emplacement2")}"><option value="">${_t("app.rangerDans")}</option>${opts}</select>` : ""}</div></div>`; }).join("")}</div>
+    ${L.length > TIDY.max ? `<button class="btn small tidy-more" data-tk="more" type="button">${_t("app.afficherPlus", L.length - TIDY.max)}</button>` : ""}`
+    : `<p class="tidy-empty">${_t("app.toutEstRangeChaqueCarte")}</p>${add}`);
 }
 async function classToColl(list) {
   const CI = await accMod();
   const rows = list.map(({ it, s }) => ({ ...CI.fromSession(it, s.id), source: "classer:" + s.id }));
-  if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(`Démo : ${nCards(rows.length)} dans ta collection`); return; }
+  if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(_t("app.demoDansTaCollection", nCards(rows.length))); return; }
   for (const { it } of list) it.classed = "coll";
   persist(); renderTidy();
-  try { await CI.insertRows(sb, rows, { uid }); toast(`${nCards(rows.reduce((t, r) => t + r.qty, 0))} dans ta collection`); }
-  catch (e) { for (const { it } of list) delete it.classed; persist(); toast("Non enregistré : " + (e.message || e)); }
+  try { await CI.insertRows(sb, rows, { uid }); toast(_t("app.dansTaCollection", nCards(rows.reduce((t, r) => t + r.qty, 0)))); }
+  catch (e) { for (const { it } of list) delete it.classed; persist(); toast(_t("app.nonEnregistre") + (e.message || e)); }
   ACC.fetched = 0; await accLoad(true); renderTidy();
 }
 function classToSale(list, pf) {
-  if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(`Démo : dans la liste ${SALE_PF[pf]}`); return; }
+  if (TIDY.demo) { for (const { it } of list) TIDY.done.add(it.id); renderTidy(); renderTidySubs(); toast(_t("app.demoDansLaListe", SALE_PF[pf])); return; }
   const ss = saleSession(pf);
   for (const { it } of list) {
     const copy = { ...it, id: uid(), createdAt: Date.now() }; delete copy.ci; delete copy.classed;
     ss.items.unshift(copy); it.classed = pf;
   }
   saveSession(ss); renderTidy();
-  toast(`${nCards(list.reduce((t, x) => t + x.it.qty, 0))} dans la liste ${SALE_PF[pf]}`);
+  toast(_t("app.dansLaListe", nCards(list.reduce((t, x) => t + x.it.qty, 0)), SALE_PF[pf]));
 }
 function shelve(rows, loc) {
   const now = new Date().toISOString();
   for (const r of rows) { Object.assign(r, { location_id: loc, updated_at: now }); ACC.pending.set(r.id, { ...(ACC.pending.get(r.id) || {}), location_id: loc, updated_at: now }); }
   if (!TIDY.demo) { clearTimeout(accFlushT); accFlushT = setTimeout(accFlush, 500); accSave(); } else ACC.pending.clear();
   accChanged();
-  toast(`${nCards(rows.reduce((t, r) => t + r.qty, 0))} rangée${rows.length > 1 ? "s" : ""} · ${ACC.locs?.get(loc) || ""}`);
+  toast(_t("app.rangee", nCards(rows.reduce((t, r) => t + r.qty, 0)), rows.length > 1 ? "s" : "", ACC.locs?.get(loc) || ""));
 }
 $("tidyPane").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tk]"); if (!b) return;
   const k = b.dataset.tk, to = b.dataset.to;
   if (k === "back") { openTidyHub(); return; }
   if (k === "more") { TIDY.max += 60; renderTidy(); return; }
-  if (k === "allgo") { const v = $("tidyPane").querySelector('[data-tk="allsel"]').value; if (v) shelve([...TIDY.list], v); else toast("Choisis d'abord un emplacement"); return; }
+  if (k === "allgo") { const v = $("tidyPane").querySelector('[data-tk="allsel"]').value; if (v) shelve([...TIDY.list], v); else toast(_t("app.choisisAbordUnEmplacement")); return; }
   const list = k === "all" ? [...TIDY.list] : k === "one" ? [TIDY.list[+b.dataset.i]].filter(Boolean) : [];
   if (!list.length) return;
   if (to === "coll") classToColl(list); else if (SALE_PF[to]) classToSale(list, to);
@@ -3656,8 +3657,8 @@ $("tidyPane").addEventListener("submit", async (e) => {
   const f = e.target.closest('[data-tk="newloc"]'), name = f?.loc.value.trim(); if (!name) return;
   const row = { id: uid(), name, kind: /classeur/i.test(name) ? "classeur" : "boite", comment: "", position: ACC.locs?.size || 0, updated_at: new Date().toISOString(), deleted: false };
   const { error } = TIDY.demo ? {} : await sb.from("locations").upsert(row);
-  if (error) { toast("Emplacement non créé : " + error.message); return; }
-  setLocRows([...(ACC.locRows || []), row]); renderTidy(); toast(`Emplacement « ${name} » créé`);
+  if (error) { toast(_t("app.emplacementNonCree") + error.message); return; }
+  setLocRows([...(ACC.locRows || []), row]); renderTidy(); toast(_t("app.emplacementCree", name));
 });
 /** From "Ma collection": open the session and scroll to (and unfold) that card. */
 function openCardInSession(s, key) {
@@ -3709,15 +3710,15 @@ function renderCardPage() {
         <h1 class="card-name">${esc(cardName(it))}</h1>
         <span class="meta">${metaHtml(it)}</span>
         ${otherName(it) ? `<span class="muted small">${esc(otherName(it))}</span>` : ""}
-        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}</span>
+        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">${_t("app.rareteChoisir2")}</span>`}${gemPrice(it) ? `<span class="tag gem" title="${_t("app.pepite")}">${ico("gem")}</span>` : ""}</span>
       </div>
       ${priceHtml(it)}
     </div>
-    <p class="muted small card-count">${total} exemplaire${total > 1 ? "s" : ""} dans ta collection${copies.length > 1 ? `, réparti${total > 1 ? "s" : ""} dans ${copies.length} sessions` : ""}</p>
+    <p class="muted small card-count">${_t("app.exemplaireDansTaCollection", total, total > 1 ? "s" : "", copies.length > 1 ? _t("app.repartiDansSessions", total > 1 ? "s" : "", copies.length) : "")}</p>
     ${copies.length > 1 ? `<div class="chips card-sess">${copies.map((o) => `<button class="chip ${o.s === s ? "on" : ""}" data-act="csess" data-sid="${o.s.id}">${esc(o.s.name)} · ×${o.it.qty}</button>`).join("")}</div>` : ""}
     ${stockSpots(it, it.ci)}
     <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${editPanel(it)}</div>
-    <button class="btn sess-link" data-act="opensession" type="button">${ico("stack")}<span>Session « ${esc(s.name)} »</span>${ico("chev")}</button>`;
+    <button class="btn sess-link" data-act="opensession" type="button">${ico("stack")}<span>${_t("app.session", esc(s.name))}</span>${ico("chev")}</button>`;
 }
 /** Run an edit in the card's own session (it may not be the current one), then save it. */
 function cardEdit(fn) {
@@ -3737,7 +3738,7 @@ $("cardPage").addEventListener("click", (e) => {
   if (a === "photo") { openViewer(photoCache.findIndex((p) => p.id === b.dataset.photo)); return; }
   if (a === "ownphoto") { pickOwnPhoto(it, s); return; }
   if (a === "opensession") { const key = colKey(it); cardPg = null; showView("list", true); openCardInSession(s, key); return; }
-  if (a === "del") { toast(`${it.nameFR} retirée`); cardEdit(() => { items = items.filter((x) => x !== it); }); return; }
+  if (a === "del") { toast(_t("app.retiree", it.nameFR)); cardEdit(() => { items = items.filter((x) => x !== it); }); return; }
   cardEdit(() => {
     if (a === "plus") it.qty += 1;
     else if (a === "minus") { if (it.qty > 1) it.qty -= 1; }
@@ -3759,7 +3760,7 @@ $("cardPage").addEventListener("change", (e) => {
 });
 $("cardBackBtn").addEventListener("click", closeCardPage);
 /* fiche d'une ligne de la collection du compte : mêmes réglages que dans une session, plus le statut de vente */
-const ST_NAMES = { collection: "Collection", avendre: "À vendre", cm: "En vente · Cardmarket", ebay: "En vente · eBay", vinted: "En vente · Vinted", vendu: "Vendue" };
+const ST_NAMES = { collection: _t("app.collection"), avendre: _t("app.vendre"), cm: _t("app.enVenteCardmarket"), ebay: _t("app.enVenteEbay"), vinted: _t("app.enVenteVinted"), vendu: _t("app.vendue") };
 /* ----- Emplacements dans les commentaires (core/locations.js, même règle que le site) -----
    Les commentaires restent libres ; « A-12 » est lu comme un emplacement défini si A est le code d'un emplacement du compte,
    comme un emplacement possible si le code revient avec plusieurs pages, sinon c'est une note. */
@@ -3783,11 +3784,11 @@ async function saveLocChoices(ch) {
   user = { ...user, user_metadata: { ...(user.user_metadata || {}), loc_choices: ch } };
   renderLocSettings(); accChanged();
   const { error } = await sb.auth.updateUser({ data: { loc_choices: ch } });
-  if (error) toast("Choix non enregistré : " + error.message);
+  if (error) toast(_t("app.choixNonEnregistre") + error.message);
 }
 async function saveLocRow(row) {
   const now = new Date().toISOString(), r = { id: row.id || uid(), name: row.name, kind: row.kind || "boite", comment: row.comment || "", position: row.position ?? (ACC.locRows?.length || 0), updated_at: now, deleted: false };
-  if (!TIDY.demo) { const { error } = await sb.from("locations").upsert(r); if (error) { toast("Emplacement non enregistré : " + error.message); return null; } }
+  if (!TIDY.demo) { const { error } = await sb.from("locations").upsert(r); if (error) { toast(_t("app.emplacementNonEnregistre") + error.message); return null; } }
   setLocRows([...(ACC.locRows || []).filter((l) => l.id !== r.id), r]); accChanged(); renderLocSettings();
   return r;
 }
@@ -3800,35 +3801,35 @@ function locNextSave() {
 }
 function renderLocSettings() {
   const box = $("locBody"); if (!box) return;
-  if (!(accOn() || TIDY.demo) || !ACC.rows) { box.innerHTML = `<p class="muted small">${user ? "Chargement de ta collection…" : "Connecte-toi pour voir et gérer tes emplacements (ils sont sur ton compte, comme sur le site)."}</p>`; return; }
+  if (!(accOn() || TIDY.demo) || !ACC.rows) { box.innerHTML = `<p class="muted small">${user ? _t("app.chargementDeTaCollection") : _t("app.connecteToiPourVoirEt")}</p>`; return; }
   const { index, stats, choices } = locCtx(), pot = potentialList(stats, index, choices);
   const nIn = (l) => { const code = String(l.comment || "").trim().toUpperCase(); let n = 0; for (const r of ACC.rows) if (r.status !== "vendu" && (r.location_id === l.id || (code && parseComment(r.comment, choices.fmt)?.key === code))) n += r.qty; return n; };
-  const KIND = { classeur: "Classeur", boite: "Boîte", deck: "Deck", autre: "Autre" };
+  const KIND = { classeur: _t("app.classeur3"), boite: _t("app.boite"), deck: "Deck", autre: _t("app.autre") };
   const test = box.querySelector("#locTest")?.value || "";
-  const fmt = choices.fmt, fid = fmtId(fmt), sepTxt = { "-": "tiret", " ": "espace", ".": "point", "/": "barre", "_": "tiret bas", "": "collé" };
+  const fmt = choices.fmt, fid = fmtId(fmt), sepTxt = { "-": "tiret", " ": "espace", ".": "point", "/": "barre", "_": _t("app.tiretBas"), "": _t("app.colle") };
   const ex = (f) => formatLoc("A", 12, 3, f);
   const codes = (ACC.locRows || []).filter((l) => String(l.comment || "").trim());
   const cur = parseComment(settings.comment || "", fmt), curLoc = cur && index.get(cur.key);
   box.innerHTML = `
-    <p class="loc-h">Ton format <span>comment tu écris un emplacement</span></p>
-    <div class="chips loc-fmts">${FORMATS.map((f) => `<button class="chip${fid === f.id ? " on" : ""}" type="button" data-fmt="${f.id}">${esc(f.ex)}</button>`).join("")}<button class="chip${fid === "custom" ? " on" : ""}" type="button" data-fmt="custom">Le mien…</button></div>
-    <div class="loc-fmt-own"${fid === "custom" || LOCOWN ? "" : " hidden"}><label class="field">Écris un exemple de ton format<input id="locOwn" type="text" placeholder="Ex. B 7, CM3.040.2, K12" autocomplete="off" value="${fid === "custom" ? esc(ex(fmt)) : ""}"></label><div class="loc-res" id="locOwnRes"></div></div>
-    <p class="muted small loc-fmt-txt">Exemple : <b>${esc(ex(fmt))}</b> = code <b>A</b>, page <b>12</b>${fmt.slot ? ", case <b>3</b>" : ""} (séparateur : ${sepTxt[fmt.sep] || fmt.sep}). ${fmt.sep === "" ? "Le code est alors fait de lettres seulement." : "Le code peut contenir des chiffres (CM1, BX2)."}</p>
-    <p class="loc-h">Prochains ajouts <span>commentaire mis sur les cartes scannées</span></p>
-    ${codes.length ? `<div class="loc-next"><select id="locNextCode" aria-label="Emplacement des prochains ajouts"><option value="">Aucun</option>${codes.map((l) => `<option value="${esc(l.comment)}"${curLoc === l ? " selected" : ""}>${esc(l.comment)} · ${esc(l.name)}</option>`).join("")}</select>
-      <input id="locNextPage" type="number" inputmode="numeric" min="0" placeholder="Page" value="${cur?.page ?? ""}"${curLoc ? "" : " disabled"}>${fmt.slot ? `<input id="locNextSlot" type="number" inputmode="numeric" min="0" placeholder="Case" value="${cur?.slot ?? ""}"${curLoc ? "" : " disabled"}>` : ""}</div>
-      <p class="muted small" id="locNextTxt">${settings.comment ? `Les cartes scannées auront le commentaire <b>« ${esc(settings.comment)} »</b> (modifiable carte par carte).` : "Les cartes scannées n'auront pas de commentaire."}</p>`
-      : `<p class="muted small">Ajoute un code à un emplacement (ci-dessous) pour y ranger directement les prochaines cartes.</p>`}
-    <label class="field">Teste un commentaire<input id="locTest" type="text" placeholder="Ex. A-12 abîmé" autocomplete="off" value="${esc(test)}"></label>
+    <p class="loc-h">${_t("app.tonFormat")} <span>${_t("app.commentTuEcrisUnEmplacement")}</span></p>
+    <div class="chips loc-fmts">${FORMATS.map((f) => `<button class="chip${fid === f.id ? " on" : ""}" type="button" data-fmt="${f.id}">${esc(f.ex)}</button>`).join("")}<button class="chip${fid === "custom" ? " on" : ""}" type="button" data-fmt="custom">${_t("app.leMien")}</button></div>
+    <div class="loc-fmt-own"${fid === "custom" || LOCOWN ? "" : " hidden"}><label class="field">${_t("app.ecrisUnExempleDeTon")}<input id="locOwn" type="text" placeholder="${_t("app.ex7Cm30402")}" autocomplete="off" value="${fid === "custom" ? esc(ex(fmt)) : ""}"></label><div class="loc-res" id="locOwnRes"></div></div>
+    <p class="muted small loc-fmt-txt">${_t("app.exempleCodePage12Separateur", esc(ex(fmt)), fmt.slot ? _t("app.caseTrois") : "", sepTxt[fmt.sep] || fmt.sep, fmt.sep === "" ? _t("app.leCodeEstAlorsFait") : _t("app.leCodePeutContenirDes"))}</p>
+    <p class="loc-h">${_t("app.prochainsAjouts")} <span>${_t("app.commentaireMisSurLesCartes")}</span></p>
+    ${codes.length ? `<div class="loc-next"><select id="locNextCode" aria-label="${_t("app.emplacementDesProchainsAjouts")}"><option value="">${_t("app.aucun")}</option>${codes.map((l) => `<option value="${esc(l.comment)}"${curLoc === l ? " selected" : ""}>${esc(l.comment)} · ${esc(l.name)}</option>`).join("")}</select>
+      <input id="locNextPage" type="number" inputmode="numeric" min="0" placeholder="${_t("app.page")}" value="${cur?.page ?? ""}"${curLoc ? "" : " disabled"}>${fmt.slot ? `<input id="locNextSlot" type="number" inputmode="numeric" min="0" placeholder="${_t("app.case")}" value="${cur?.slot ?? ""}"${curLoc ? "" : " disabled"}>` : ""}</div>
+      <p class="muted small" id="locNextTxt">${settings.comment ? _t("app.lesCartesScanneesAurontLe", esc(settings.comment)) : _t("app.lesCartesScanneesAurontPas")}</p>`
+      : `<p class="muted small">${_t("app.ajouteUnCodeUnEmplacement")}</p>`}
+    <label class="field">${_t("app.testeUnCommentaire")}<input id="locTest" type="text" placeholder="${_t("app.ex12Abime")}" autocomplete="off" value="${esc(test)}"></label>
     <div class="loc-res" id="locRes"></div>
-    <p class="loc-h">Tes emplacements <span>code au début du commentaire</span></p>
-    ${ACC.locRows?.length ? ACC.locRows.map((l) => `<div class="loc-row"><input class="loc-code" data-code="${esc(l.id)}" value="${esc(l.comment || "")}" placeholder="Code" maxlength="12" aria-label="Code de ${esc(l.name)}"><span class="loc-n"><b>${esc(l.name)}</b><small>${KIND[l.kind] || "Emplacement"} · ${nIn(l)} carte${nIn(l) > 1 ? "s" : ""}${l.comment ? "" : " · sans code : ajoute-en un"}</small></span></div>`).join("") : `<p class="muted small">Aucun emplacement pour l'instant.</p>`}
-    ${pot.on.length ? `<p class="loc-h">Emplacements possibles <span>${pot.on.length} trouvé${pot.on.length > 1 ? "s" : ""} dans tes commentaires</span></p>
-    ${pot.on.length > 1 ? `<button class="btn small" type="button" data-loc="makeall">Tout définir comme emplacements (${pot.on.length})</button>` : ""}
-    ${pot.on.slice(0, LOCALL ? 999 : 8).map((e) => `<div class="loc-row pot"><span class="loc-tag">${esc(e.label)}</span><span class="loc-n"><b>${e.n} carte${e.n > 1 ? "s" : ""}</b><small>${e.pages.size ? `${e.pages.size} page${e.pages.size > 1 ? "s" : ""} (ex. « ${esc(e.label)}-${[...e.pages].sort((a, b) => a - b)[0]} »)` : "sans page"}</small></span>
-      <span class="loc-acts"><button class="btn small primary" type="button" data-loc="make" data-key="${esc(e.key)}">Oui, emplacement</button><button class="btn small" type="button" data-loc="off" data-key="${esc(e.key)}">Non, note</button></span></div>`).join("")}
-    ${pot.on.length > 8 ? `<button class="link-btn" type="button" data-loc="all">${LOCALL ? "Voir moins" : `Voir tout (${pot.on.length})`}</button>` : ""}` : ""}
-    ${pot.off.length ? `<p class="loc-h">Pas des emplacements <span>gardés comme simples notes</span></p><div class="chips">${pot.off.map((e) => `<button class="chip" type="button" data-loc="undo" data-key="${esc(e.key)}">${esc(e.label)} · rétablir</button>`).join("")}</div>` : ""}`;
+    <p class="loc-h">${_t("app.tesEmplacements")} <span>${_t("app.codeAuDebutDuCommentaire")}</span></p>
+    ${ACC.locRows?.length ? ACC.locRows.map((l) => `<div class="loc-row"><input class="loc-code" data-code="${esc(l.id)}" value="${esc(l.comment || "")}" placeholder="${_t("app.code")}" maxlength="12" aria-label="${_t("app.codeDe", esc(l.name))}"><span class="loc-n"><b>${esc(l.name)}</b><small>${KIND[l.kind] || _t("app.emplacement2")} · ${nCards(nIn(l))}${l.comment ? "" : _t("app.sansCodeAjouteEnUn")}</small></span></div>`).join("") : `<p class="muted small">${_t("app.aucunEmplacementPourInstant")}</p>`}
+    ${pot.on.length ? `<p class="loc-h">${_t("app.emplacementsPossibles")} <span>${_t("app.trouveDansTesCommentaires", pot.on.length, pot.on.length > 1 ? "s" : "")}</span></p>
+    ${pot.on.length > 1 ? `<button class="btn small" type="button" data-loc="makeall">${_t("app.toutDefinirCommeEmplacements", pot.on.length)}</button>` : ""}
+    ${pot.on.slice(0, LOCALL ? 999 : 8).map((e) => `<div class="loc-row pot"><span class="loc-tag">${esc(e.label)}</span><span class="loc-n"><b>${nCards(e.n)}</b><small>${e.pages.size ? _t("app.pageEx", e.pages.size, e.pages.size > 1 ? "s" : "", esc(e.label), [...e.pages].sort((a, b) => a - b)[0]) : _t("app.sansPage")}</small></span>
+      <span class="loc-acts"><button class="btn small primary" type="button" data-loc="make" data-key="${esc(e.key)}">${_t("app.ouiEmplacement")}</button><button class="btn small" type="button" data-loc="off" data-key="${esc(e.key)}">${_t("app.nonNote")}</button></span></div>`).join("")}
+    ${pot.on.length > 8 ? `<button class="link-btn" type="button" data-loc="all">${LOCALL ? _t("app.voirMoins") : _t("app.voirTout", pot.on.length)}</button>` : ""}` : ""}
+    ${pot.off.length ? `<p class="loc-h">${_t("app.pasDesEmplacements")} <span>${_t("app.gardesCommeSimplesNotes")}</span></p><div class="chips">${pot.off.map((e) => `<button class="chip" type="button" data-loc="undo" data-key="${esc(e.key)}">${_t("app.retablir", esc(e.label))}</button>`).join("")}</div>` : ""}`;
   locTestShow();
 }
 function locTestShow() {
@@ -3836,17 +3837,17 @@ function locTestShow() {
   if (!v.trim()) { res.className = "loc-res"; res.innerHTML = ""; return; }
   const L = locOf(v), p = parseComment(v, locChoices().fmt), rest = p ? v.trim().slice(v.trim().toUpperCase().indexOf(p.key) + p.key.length).replace(/^\s*[-_./ ]?\s*\d{0,4}\s*[·:,-]?\s*/, "").trim() : v.trim();
   res.className = "loc-res " + (L?.type === "defined" ? "ok" : L ? "maybe" : "no");
-  res.innerHTML = L?.type === "defined" ? `${ico("check")}<span>Emplacement : <b>${esc(L.loc.name)}${L.page != null ? " · page " + L.page : ""}</b>${rest ? ` · note « ${esc(rest)} »` : ""}</span>`
-    : L ? `${ico("box")}<span>Emplacement possible : <b>${esc(L.label)}${L.page != null ? " · page " + L.page : ""}</b> (pas encore défini)</span>`
-    : `<span>Simple note${p && (p.page != null || /\d/.test(p.key)) ? ` · <button class="link-btn" type="button" data-loc="on" data-key="${esc(p.key)}">« ${esc(p.label)} » est un emplacement</button>` : ""}</span>`;
+  res.innerHTML = L?.type === "defined" ? `${ico("check")}<span>${_t("app.emplacement3", esc(L.loc.name), L.page != null ? " · page " + L.page : "", rest ? ` · note « ${esc(rest)} »` : "")}</span>`
+    : L ? `${ico("box")}<span>${_t("app.emplacementPossiblePasEncoreDefini", esc(L.label), L.page != null ? " · page " + L.page : "")}</span>`
+    : `<span>${_t("app.simpleNote", p && (p.page != null || /\d/.test(p.key)) ? ` · <button class="link-btn" type="button" data-loc="on" data-key="${esc(p.key)}">${_t("app.estUnEmplacement", esc(p.label))}</button>` : "")}</span>`;
 }
 /* ----- Réglages : un menu de rubriques, puis une rubrique à la fois (plus besoin de tout faire défiler) ----- */
 function setOpen(k) {
   const v = $("view-settings"), panel = k && v.querySelector(`section.panel[data-set="${k}"]`);
   v.classList.toggle("set-open", !!panel);
   v.querySelectorAll("section.panel").forEach((p) => p.classList.toggle("on", p === panel));
-  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || "Réglages"; if (k === "loc") renderLocSettings(); }
-  else $("setSubAccount").textContent = user ? ($("accTitle").textContent || "Compte") + " · " + ($("homeSyncTxt").textContent === "Sans compte" ? "connecté" : "synchronisé") : "Pas connecté : tes cartes restent sur ce téléphone";
+  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || _t("app.reglages"); if (k === "loc") renderLocSettings(); }
+  else $("setSubAccount").textContent = user ? ($("accTitle").textContent || _t("app.compte")) + " · " + ($("homeSyncTxt").textContent === _t("app.sansCompte") ? _t("app.connecte2") : _t("app.synchronise3")) : _t("app.pasConnecteTesCartesRestent");
   v.scrollTop = 0;
 }
 $("setHub").addEventListener("click", (e) => { const b = e.target.closest("[data-set]"); if (b) setOpen(b.dataset.set); });
@@ -3856,7 +3857,7 @@ $("view-settings").addEventListener("input", (e) => {
   if (e.target.id === "locOwn") {
     const f = fmtFromExample(e.target.value), res = $("locOwnRes");
     res.className = "loc-res " + (f ? "ok" : e.target.value.trim() ? "no" : "");
-    res.innerHTML = f ? `${ico("check")}<span>Compris : code <b>${esc(parseComment(e.target.value, f)?.label || "")}</b>, page <b>${parseComment(e.target.value, f)?.page ?? ""}</b>${f.slot ? `, case <b>${parseComment(e.target.value, f)?.slot ?? ""}</b>` : ""} · <button class="link-btn" type="button" data-fmt-own="1">Utiliser ce format</button></span>` : e.target.value.trim() ? "<span>Il faut un code puis un numéro de page, ex. « B 7 »</span>" : "";
+    res.innerHTML = f ? `${ico("check")}<span>${_t("app.comprisCodePage", esc(parseComment(e.target.value, f)?.label || ""), parseComment(e.target.value, f)?.page ?? "", f.slot ? `, case <b>${parseComment(e.target.value, f)?.slot ?? ""}</b>` : "")} <button class="link-btn" type="button" data-fmt-own="1">${_t("app.utiliserCeFormat")}</button></span>` : e.target.value.trim() ? "<span>" + _t("app.ilFautUnCodePuis") + "</span>" : "";
     res.dataset.fmt = f ? JSON.stringify(f) : "";
   }
 });
@@ -3865,8 +3866,8 @@ $("view-settings").addEventListener("change", async (e) => {
   const id = e.target.dataset.code; if (!id) return;
   const l = ACC.locRows?.find((x) => x.id === id), code = e.target.value.trim();
   if (!l || code === (l.comment || "")) return;
-  if (code && ACC.locRows.some((x) => x.id !== id && String(x.comment || "").trim().toUpperCase() === code.toUpperCase())) { toast(`Le code « ${code} » est déjà pris`); e.target.value = l.comment || ""; return; }
-  await saveLocRow({ ...l, comment: code }); toast(code ? `${l.name} : code « ${code} »` : `${l.name} : sans code`);
+  if (code && ACC.locRows.some((x) => x.id !== id && String(x.comment || "").trim().toUpperCase() === code.toUpperCase())) { toast(_t("app.leCodeEstDejaPris", code)); e.target.value = l.comment || ""; return; }
+  await saveLocRow({ ...l, comment: code }); toast(code ? `${l.name} : code « ${code} »` : _t("app.sansCode", l.name));
 });
 $("view-settings").addEventListener("click", async (e) => {
   const fb = e.target.closest("[data-fmt],[data-fmt-own]");
@@ -3880,7 +3881,7 @@ $("view-settings").addEventListener("click", async (e) => {
     await saveLocChoices({ ...ch, fmt: { sep: f.sep, slot: f.slot } });
     if (nc) { settings.comment = formatLoc(nc, np, ns, f); store.set("cs-settings", settings); $("setComment").value = settings.comment; renderLocSettings(); }
     const digits = (ACC.locRows || []).map((l) => String(l.comment || "").trim()).filter((c) => /\d/.test(c));
-    toast(f.sep === "" && digits.length ? `Format collé : les codes avec des chiffres (${digits.slice(0, 3).join(", ")}) ne seront plus reconnus, choisis-leur des lettres` : `Format des emplacements : ${formatLoc("A", 12, 3, f)}`, 4500);
+    toast(f.sep === "" && digits.length ? _t("app.formatColleLesCodesAvec", digits.slice(0, 3).join(", ")) : _t("app.formatDesEmplacements", formatLoc("A", 12, 3, f)), 4500);
     return;
   }
   const b = e.target.closest("[data-loc]"); if (!b) return;
@@ -3891,11 +3892,11 @@ $("view-settings").addEventListener("click", async (e) => {
   else if (b.dataset.loc === "all") { LOCALL = !LOCALL; renderLocSettings(); }
   else if (b.dataset.loc === "makeall") {
     const { index, stats, choices } = locCtx(), list = potentialList(stats, index, choices).on;
-    if (!confirm(`Créer ${list.length} emplacements (${list.slice(0, 5).map((x) => x.label).join(", ")}${list.length > 5 ? "…" : ""}) ? Tu pourras les renommer sur le site.`)) return;
-    for (const st2 of list) await saveLocRow({ name: (st2.pages.size ? "Classeur " : "") + st2.label, kind: st2.pages.size ? "classeur" : "boite", comment: st2.label });
-    toast(`${list.length} emplacements créés`);
+    if (!confirm(_t("app.creerEmplacementsTuPourrasLes", list.length, list.slice(0, 5).map((x) => x.label).join(", "), list.length > 5 ? "…" : ""))) return;
+    for (const st2 of list) await saveLocRow({ name: (st2.pages.size ? _t("app.classeur2") : "") + st2.label, kind: st2.pages.size ? "classeur" : "boite", comment: st2.label });
+    toast(_t("app.emplacementsCrees", list.length));
   }
-  else if (b.dataset.loc === "make") { const label = st?.label || k; const r = await saveLocRow({ name: (st?.pages.size ? "Classeur " : "") + label, kind: st?.pages.size ? "classeur" : "boite", comment: label }); if (r) toast(`« ${label} » est maintenant un emplacement`); }
+  else if (b.dataset.loc === "make") { const label = st?.label || k; const r = await saveLocRow({ name: (st?.pages.size ? _t("app.classeur2") : "") + label, kind: st?.pages.size ? "classeur" : "boite", comment: label }); if (r) toast(_t("app.estMaintenantUnEmplacement", label)); }
 });
 
 /** Où sont les exemplaires de cette carte dans le stock du compte : un bouton par ligne de la collection (même produit
@@ -3911,18 +3912,18 @@ function stockSpots(it, curId) {
     const loc = r.location_id && ACC.locs?.get(r.location_id), c = String(r.comment || "").trim();
     if (loc) return loc + (c ? " · " + c : "");
     const L = locOf(c);
-    return L?.type === "defined" ? L.loc.name + (L.page != null ? " · p." + L.page : "") : L ? `${L.label}${L.page != null ? "-" + L.page : ""} ?` : "Sans emplacement";
+    return L?.type === "defined" ? L.loc.name + (L.page != null ? " · p." + L.page : "") : L ? `${L.label}${L.page != null ? "-" + L.page : ""} ?` : _t("app.sansEmplacement");
   };
   const n = rows.reduce((t, r) => t + r.qty, 0);
-  rows.sort((a, b) => (label(a) === "Sans emplacement") - (label(b) === "Sans emplacement") || ordNat.compare(label(a), label(b)));
-  return `<div class="spots"><p class="spots-t">${ico("box")} ${n} exemplaire${n > 1 ? "s" : ""} en stock${rows.length > 1 ? ` · ${rows.length} emplacements` : ""}</p>
-    <div class="spots-l">${rows.map((r) => `<button class="spot${r.id === curId ? " on" : ""}${label(r) === "Sans emplacement" ? " none" : label(r).endsWith(" ?") ? " maybe" : ""}" type="button" data-act="spot" data-ci="${esc(r.id)}"><b>${esc(label(r))}</b><small>×${r.qty}${r.status && r.status !== "collection" ? " · " + esc(ST_NAMES[r.status] || r.status) : ""}${r.condition ? " · " + esc(r.condition) : ""}</small></button>`).join("")}</div></div>`;
+  rows.sort((a, b) => (label(a) === _t("app.sansEmplacement")) - (label(b) === _t("app.sansEmplacement")) || ordNat.compare(label(a), label(b)));
+  return `<div class="spots"><p class="spots-t">${_t("app.exemplaireEnStock", ico("box"), n, n > 1 ? "s" : "", rows.length > 1 ? _t("app.nEmplacements", rows.length) : "")}</p>
+    <div class="spots-l">${rows.map((r) => `<button class="spot${r.id === curId ? " on" : ""}${label(r) === _t("app.sansEmplacement") ? " none" : label(r).endsWith(" ?") ? " maybe" : ""}" type="button" data-act="spot" data-ci="${esc(r.id)}"><b>${esc(label(r))}</b><small>×${r.qty}${r.status && r.status !== "collection" ? " · " + esc(ST_NAMES[r.status] || r.status) : ""}${r.condition ? " · " + esc(r.condition) : ""}</small></button>`).join("")}</div></div>`;
 }
 function renderAccCard() {
   const r = accRowOf(cardPg.ci); if (!r) { closeCardPage(); return; }
   const it = accItem(r);
   it.cands = isSealed(it) || !dataFor(gameOf(it)) ? [] : candidatesFor(it.key, gameOf(it));
-  const status = `<label class="full">Statut<select data-f="status">${Object.entries(ST_NAMES).map(([k, l]) => `<option value="${k}" ${k === r.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+  const status = `<label class="full">${_t("app.statut")}<select data-f="status">${Object.entries(ST_NAMES).map(([k, l]) => `<option value="${k}" ${k === r.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
   $("cardPage").innerHTML = `
     <div class="card-hero">
       ${thumb(it, true)}
@@ -3930,11 +3931,11 @@ function renderAccCard() {
         <h1 class="card-name">${esc(cardName(it))}</h1>
         <span class="meta">${metaHtml(it)}</span>
         ${otherName(it) ? `<span class="muted small">${esc(otherName(it))}</span>` : ""}
-        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${gemPrice(it) ? `<span class="tag gem" title="Pépite">${ico("gem")}</span>` : ""}</span>
+        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">${_t("app.rareteChoisir2")}</span>`}${gemPrice(it) ? `<span class="tag gem" title="${_t("app.pepite")}">${ico("gem")}</span>` : ""}</span>
       </div>
       ${priceHtml(it)}
     </div>
-    <p class="muted small card-count">${r.qty} exemplaire${r.qty > 1 ? "s" : ""} sur cette ligne de ta collection · les modifications s'enregistrent sur ton compte, comme sur le site</p>
+    <p class="muted small card-count">${_t("app.exemplaireSurCetteLigneDe", r.qty, r.qty > 1 ? "s" : "")}</p>
     ${stockSpots(it, r.id)}
     <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${editPanel(it).replace('<div class="edit">', '<div class="edit">' + status)}</div>`;
 }
@@ -3944,8 +3945,8 @@ function accCardClick(b) {
   else if (a === "minus") { if (r.qty > 1) accPatch(r, { qty: r.qty - 1 }); }
   else if (a === "ed") accPatch(r, { first_ed: !r.first_ed });
   else if (a === "foil") accPatch(r, { foil: !r.foil });
-  else if (a === "del") { toast(`${accItem(r).nameFR} retirée de ta collection`); accDelete([r.id]); closeCardPage(); }
-  else if (a === "ownphoto") toast("Les photos se prennent dans une session de scan.");
+  else if (a === "del") { toast(_t("app.retireeDeTaCollection", accItem(r).nameFR)); accDelete([r.id]); closeCardPage(); }
+  else if (a === "ownphoto") toast(_t("app.lesPhotosSePrennentDans"));
 }
 function accCardChange(f, v) {
   const r = accRowOf(cardPg.ci); if (!r) return;
@@ -3984,9 +3985,9 @@ $("wipeBtn").addEventListener("click", () => {
     const n = sessions.length;
     const dead = store.get("cs-deleted", []); for (const s of sessions) dead.push({ id: s.id, at: Date.now() }); store.set("cs-deleted", dead);
     sessions = [newSession()]; switchSession(sessions[0]);
-    toast(`Tout supprimé (${n} session${n > 1 ? "s" : ""})`);
+    toast(_t("app.toutSupprimeSession", n, n > 1 ? "s" : ""));
   } else {
-    items = []; lastAdded = null; saveItems(); renderLast(); toast("Session vidée");
+    items = []; lastAdded = null; saveItems(); renderLast(); toast(_t("app.sessionVidee"));
   }
 });
 $("renameBtn").addEventListener("click", () => { const i = $("sessionTitle"); i.focus(); i.select(); });
@@ -4010,33 +4011,33 @@ let histRename = null, histDel = null;
 function dayLabel(t) {
   const d = new Date(t), today = new Date(); const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(today) - day(d)) / 86400000);
-  if (diff === 0) return "Aujourd'hui";
-  if (diff === 1) return "Hier";
-  return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  if (diff === 0) return _t("app.aujourdHui");
+  if (diff === 1) return _t("app.hier");
+  return d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
 }
 function renderHistory() {
   const sorted = [...sessions].sort((a, b) => b.createdAt - a.createdAt);
-  let html = `<div class="hist-actions"><button class="btn primary" data-h="new">${ico("plus")} Nouvelle session</button><label class="btn" title="Importer un export de stock Cardmarket ou PowerTools">${ico("share")} Importer un CSV<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label></div>`, lastDay = "";
+  let html = `<div class="hist-actions"><button class="btn primary" data-h="new">${_t("app.nouvelleSession", ico("plus"))}</button><label class="btn" title="${_t("app.importerUnExportDeStock")}">${_t("app.importerUnCsv", ico("share"))}<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label></div>`, lastDay = "";
   for (const s of sorted) {
     const day = dayLabel(s.createdAt);
     if (day !== lastDay) { html += `<h3 class="hday">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</h3>`; lastDay = day; }
     const { n, v } = sessionStats(s), cur = s === current;
-    const start = new Date(s.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const start = new Date(s.createdAt).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
     const lastScan = s.items.reduce((m, x) => Math.max(m, x.createdAt || 0), 0);
-    const end = lastScan && lastScan - s.createdAt > 60000 ? ` → ${new Date(lastScan).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "";
+    const end = lastScan && lastScan - s.createdAt > 60000 ? ` → ${new Date(lastScan).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}` : "";
     const thumbs = [...s.items].sort((a, b) => unitPrice(b) - unitPrice(a)).slice(0, 3).map((it) => thumb(it)).join("");
     html += `<div class="hrow ${cur ? "on" : ""}" data-sid="${s.id}">
       ${histRename === s.id
-        ? `<form class="hrename" data-h="renameform"><input value="${esc(s.name)}" maxlength="60" aria-label="Nouveau nom"><button class="btn primary small" type="submit">OK</button></form>`
+        ? `<form class="hrename" data-h="renameform"><input value="${esc(s.name)}" maxlength="60" aria-label="${_t("app.nouveauNom")}"><button class="btn primary small" type="submit">OK</button></form>`
         : `<button class="hopen" data-h="open">
             <span class="hthumbs">${thumbs || `<span class="thumb"></span>`}</span>
             <span class="row-text"><span class="name">${esc(s.name)}</span>
-              <span class="meta">${ico("clock")} ${start}${end} · ${n} carte${n > 1 ? "s" : ""}${v ? ` · ≈ ${esc(eur(v))}` : ""}</span></span>
-            ${cur ? `<span class="tag qty">en cours</span>` : ""}
+              <span class="meta">${ico("clock")} ${start}${end} · ${nCards(n)}${v ? ` · ≈ ${esc(eur(v))}` : ""}</span></span>
+            ${cur ? `<span class="tag qty">${_t("app.enCours2")}</span>` : ""}
           </button>
           <div class="hacts">
-            <button class="icon-btn sm" data-h="rename" aria-label="Renommer">${ico("pencil")}</button>
-            <button class="icon-btn sm del-ico" data-h="del" aria-label="Supprimer">${histDel === s.id ? "OK ?" : ico("trash")}</button>
+            <button class="icon-btn sm" data-h="rename" aria-label="${_t("app.renommer")}">${ico("pencil")}</button>
+            <button class="icon-btn sm del-ico" data-h="del" aria-label="${_t("app.supprimer")}">${histDel === s.id ? "OK ?" : ico("trash")}</button>
           </div>`}
     </div>`;
   }
@@ -4051,7 +4052,7 @@ $("history").addEventListener("click", (e) => {
   if (b.dataset.h === "rename") { histRename = s.id; histDel = null; renderHistory(); return; }
   if (b.dataset.h === "del") {
     if (histDel !== s.id) { histDel = s.id; renderHistory(); setTimeout(() => { if (histDel === s.id) { histDel = null; renderHistory(); } }, 4000); return; }
-    histDel = null; deleteSession(s); renderHistory(); toast("Session supprimée");
+    histDel = null; deleteSession(s); renderHistory(); toast(_t("app.sessionSupprimee2"));
   }
 });
 $("history").addEventListener("submit", (e) => {
@@ -4059,7 +4060,7 @@ $("history").addEventListener("submit", (e) => {
   const s = sessions.find((x) => x.id === e.target.closest("[data-sid]")?.dataset.sid);
   const v = e.target.querySelector("input").value.trim();
   histRename = null;
-  if (s && v) { s.name = v; s.updatedAt = Date.now(); saveItems(); toast("Session renommée"); }
+  if (s && v) { s.name = v; s.updatedAt = Date.now(); saveItems(); toast(_t("app.sessionRenommee")); }
   renderHistory();
 });
 function renderBulkBar() {
@@ -4067,12 +4068,12 @@ function renderBulkBar() {
   $("bulkBar").hidden = !on; document.body.classList.toggle("bulk-on", on);
   if (!on) return;
   const n = selected.size, coll = listMode === "collection";
-  $("bulkCount").textContent = `${n} sélectionnée${n > 1 ? "s" : ""}`;
+  $("bulkCount").textContent = _t("app.selectionnee", n, n > 1 ? "s" : "");
   const sale = listMode === "sale";
   $("bulkBar").querySelectorAll(".bulk-actions button").forEach((b) => { b.disabled = !n;
     b.hidden = b.classList.contains("sale-only") ? !sale : (sale && b.dataset.bulk !== "del") || (coll && b.dataset.bulk !== "del"); });
-  if (!bulkDelArmed) $("bulkBar").querySelector('[data-bulk="del"] span').textContent = sale ? "Retirer" : "Supprimer";
-  $("bulkBar").querySelector('[data-bulk="all"]').textContent = n && n === visibleItems(listSource()).length ? "Aucune" : "Tout";
+  if (!bulkDelArmed) $("bulkBar").querySelector('[data-bulk="del"] span').textContent = sale ? _t("app.retirer") : _t("app.supprimer");
+  $("bulkBar").querySelector('[data-bulk="all"]').textContent = n && n === visibleItems(listSource()).length ? _t("app.aucune") : _t("app.tout");
 }
 const picked = () => items.filter((x) => selected.has(x.id));
 function openBulk(title, html) { $("bulkTitle").textContent = title; $("bulkBody").innerHTML = html; $("bulkSheet").hidden = false; }
@@ -4086,16 +4087,16 @@ $("bulkBar").addEventListener("click", (e) => {
   if (act === "all") { const vis = visibleItems(listSource()); if (n && n === vis.length) selected.clear(); else vis.forEach((x) => selected.add(x.id)); renderList(); return; }
   if (!n) return;
   if (listMode === "sale" && saleBulk(act, b)) return;
-  if (act === "cond") openBulk(`État de ${n} carte${n > 1 ? "s" : ""}`, `<div class="chips big">${COND.map((c) => `<button class="chip" data-set-cond="${c}">${c}</button>`).join("")}</div>`);
-  if (act === "comment") openBulk(`Commentaire de ${n} carte${n > 1 ? "s" : ""}`, `<form id="bulkCommentForm" class="acc-form"><input id="bulkComment" placeholder="ex. CM40-01 (vide pour effacer)"><button class="btn primary wide" type="submit">Appliquer</button></form>`);
-  if (act === "move") openBulk(`Déplacer ${n} carte${n > 1 ? "s" : ""} vers…`, `<div class="slist">${sessions.filter((s) => s !== current).map((s) => `<button class="sess-link" data-move="${s.id}"><span>${esc(s.name)}</span><span class="muted small">${sessionStats(s).n} cartes</span>${ico("chev")}</button>`).join("")}<button class="btn primary wide" data-move="new">${ico("plus")} Nouvelle session</button></div>`);
+  if (act === "cond") openBulk(_t("app.etatDeCarte", n, n > 1 ? "s" : ""), `<div class="chips big">${COND.map((c) => `<button class="chip" data-set-cond="${c}">${c}</button>`).join("")}</div>`);
+  if (act === "comment") openBulk(_t("app.commentaireDeCarte", n, n > 1 ? "s" : ""), `<form id="bulkCommentForm" class="acc-form"><input id="bulkComment" placeholder="${_t("app.exCm4001VidePour")}"><button class="btn primary wide" type="submit">${_t("app.appliquer")}</button></form>`);
+  if (act === "move") openBulk(_t("app.deplacerCarteVers", n, n > 1 ? "s" : ""), `<div class="slist">${sessions.filter((s) => s !== current).map((s) => `<button class="sess-link" data-move="${s.id}"><span>${esc(s.name)}</span><span class="muted small">${_t("app.nCartesPl", sessionStats(s).n)}</span>${ico("chev")}</button>`).join("")}<button class="btn primary wide" data-move="new">${_t("app.nouvelleSession", ico("plus"))}</button></div>`);
   if (act === "del") {
-    if (Date.now() - bulkDelArmed > 4000) { bulkDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => (b.querySelector("span").textContent = "Supprimer"), 4000); return; }
-    bulkDelArmed = 0; b.querySelector("span").textContent = listMode === "sale" ? "Retirer" : "Supprimer";
-    if (listMode === "collection" && accOn()) { accDelete([...selected].filter((id) => id.startsWith("ci:")).map((id) => id.slice(3))); closeBulk(); selected.clear(); toast(`${n} ligne${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""} de ta collection`); return; }
+    if (Date.now() - bulkDelArmed > 4000) { bulkDelArmed = Date.now(); b.querySelector("span").textContent = _t("app.confirmer"); setTimeout(() => (b.querySelector("span").textContent = _t("app.supprimer")), 4000); return; }
+    bulkDelArmed = 0; b.querySelector("span").textContent = listMode === "sale" ? _t("app.retirer") : _t("app.supprimer");
+    if (listMode === "collection" && accOn()) { accDelete([...selected].filter((id) => id.startsWith("ci:")).map((id) => id.slice(3))); closeBulk(); selected.clear(); toast(_t("app.ligneSupprimeeDeTaCollection", n, n > 1 ? "s" : "", n > 1 ? "s" : "")); return; }
     if (listMode === "collection") removeFromAllSessions((it) => selected.has("col:" + colKey(it)));
     else items = items.filter((x) => !selected.has(x.id));
-    endBulk(`${n} ligne${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""}`);
+    endBulk(_t("app.ligneSupprimee", n, n > 1 ? "s" : "", n > 1 ? "s" : ""));
   }
 });
 $("bulkClose").addEventListener("click", closeBulk);
@@ -4103,7 +4104,7 @@ $("bulkSheet").addEventListener("click", (e) => {
   if (e.target === $("bulkSheet")) return closeBulk();
   if (saleSheetClick(e)) return;
   const c = e.target.closest("[data-set-cond]");
-  if (c) { picked().forEach((it) => (it.condition = c.dataset.setCond)); return endBulk(`État ${c.dataset.setCond} appliqué`); }
+  if (c) { picked().forEach((it) => (it.condition = c.dataset.setCond)); return endBulk(_t("app.etatApplique", c.dataset.setCond)); }
   const m = e.target.closest("[data-move]");
   if (m) {
     let target = sessions.find((s) => s.id === m.dataset.move);
@@ -4117,7 +4118,7 @@ $("bulkSheet").addEventListener("click", (e) => {
     target.updatedAt = Date.now();
     items = items.filter((x) => !selected.has(x.id));
     if (lastAdded && selected.has(lastAdded.id)) lastAdded = null;
-    endBulk(`${moving.length} carte${moving.length > 1 ? "s" : ""} déplacée${moving.length > 1 ? "s" : ""} vers « ${target.name} »`);
+    endBulk(_t("app.carteDeplaceeVers", moving.length, moving.length > 1 ? "s" : "", moving.length > 1 ? "s" : "", target.name));
   }
 });
 $("bulkSheet").addEventListener("submit", (e) => {
@@ -4126,7 +4127,7 @@ $("bulkSheet").addEventListener("submit", (e) => {
   e.preventDefault();
   const v = $("bulkComment").value.trim();
   picked().forEach((it) => (it.comment = v));
-  endBulk(v ? "Commentaire appliqué" : "Commentaires effacés");
+  endBulk(v ? _t("app.commentaireApplique") : _t("app.commentairesEffaces"));
 });
 
 /* ----- import a Cardmarket / PowerTools stock export as a new session ----- */
@@ -4162,31 +4163,31 @@ function importListings(text) {
   const its = rows.map((r) => itemFromCsv(Object.fromEntries(head.map((h, i) => [h, r[i]])))).filter((it) => it.qty > 0);
   if (!its.length) throw new Error("empty");
   const d = new Date();
-  const s = { ...newSession(its), name: `Import Cardmarket · ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` };
+  const s = { ...newSession(its), name: _t("app.importCardmarket", d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }), d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })) };
   sessions.unshift(s);
   return s;
 }
 $("history").addEventListener("change", async (e) => {
   if (e.target.id !== "importCsv") return;
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  if (!DATA) { toast("La base de cartes charge encore, réessaie dans un instant."); return; }
+  if (!DATA) { toast(_t("app.laBaseDeCartesCharge")); return; }
   try {
-    toast("Import en cours…");
+    toast(_t("app.importEnCours"));
     const s = importListings(await f.text());
     switchSession(s); setListMode("session");
     const n = s.items.reduce((a, x) => a + x.qty, 0);
-    toast(`${s.items.length.toLocaleString("fr-FR")} annonces importées (${n.toLocaleString("fr-FR")} cartes)`);
+    toast(_t("app.annoncesImporteesCartes", s.items.length.toLocaleString(LOCALE), n.toLocaleString(LOCALE)));
   } catch (err) {
     console.warn(err);
-    toast(err.message === "format" ? "Ce fichier n'est pas un export de stock Cardmarket (colonnes cardmarketId et quantity absentes)."
-      : err.message === "empty" ? "Aucune carte trouvée dans ce fichier." : "Import impossible : " + err.message);
+    toast(err.message === "format" ? _t("app.ceFichierEstPasUn")
+      : err.message === "empty" ? _t("app.aucuneCarteTrouveeDansCe") : _t("app.importImpossible") + err.message);
   }
 });
 
 /* ----- top of the session (or of the collection) ----- */
 function renderInsights(src = items, coll = false) {
   const box = $("insights");
-  $("insightsTitle").textContent = coll ? "Top de la collection" : "Top de la session";
+  $("insightsTitle").textContent = coll ? _t("app.topDeLaCollection") : _t("app.topDeLaSession");
   const priced = src.map((it) => ({ it, p: itemPrice(it) })).filter((x) => x.p && x.p.lo === x.p.hi);
   box.hidden = priced.length < 2;
   if (box.hidden) return;
@@ -4197,19 +4198,19 @@ function renderInsights(src = items, coll = false) {
   const shownSets = sets.slice(0, 8), rest = sets.slice(8).reduce((n, [, v]) => n + v, 0);
   const max = shownSets[0]?.[1] || 1;
   $("insightsBody").innerHTML = `
-    <h3 class="ins-title">Les ${top.length} cartes les plus chères</h3>
+    <h3 class="ins-title">${_t("app.lesCartesLesPlusCheres", top.length)}</h3>
     <ol class="top">${top.map(({ it, p }, i) => `
       <li><span class="rank">${i + 1}</span>${thumb(it)}
         <span class="row-text"><span class="name">${esc(cardName(it))}</span><span class="meta"><span class="code">${esc(it.code)}</span>${it.qty > 1 ? ` · ×${it.qty}` : ""}</span></span>
         <span class="price">${esc(eur(p.lo))}</span></li>`).join("")}
     </ol>
-    <h3 class="ins-title">Valeur par extension</h3>
+    <h3 class="ins-title">${_t("app.valeurParExtension")}</h3>
     <div class="bars">${shownSets.map(([s, v]) => `
       <div class="bar"><div class="bar-head"><span class="bar-name">${esc(s)}</span><span class="bar-val">${esc(eur(v))}</span></div>
         <div class="bar-track"><span style="width:${Math.max(3, (v / max) * 100).toFixed(1)}%"></span></div></div>`).join("")}
-      ${rest ? `<div class="bar muted small">+ ${sets.length - 8} autres extensions : ${esc(eur(rest))}</div>` : ""}
+      ${rest ? `<div class="bar muted small">${_t("app.autresExtensions", sets.length - 8, esc(eur(rest)))}</div>` : ""}
     </div>
-    <p class="muted small">Calculé avec ton prix de vente quand il est renseigné, sinon le prix moyen 1 jour Cardmarket de la version exacte.</p>`;
+    <p class="muted small">${_t("app.calculeAvecTonPrixDe")}</p>`;
 }
 
 /* ================= sessions UI ================= */
@@ -4220,10 +4221,10 @@ function sessionStats(s) {
 function renderSessionBar() {
   const pf = salePfOf(current), photo = !!pf && $("stage").classList.contains("photo-mode");
   $("sessionBar").classList.toggle("sale", !!pf); $("sessionBar").classList.toggle("photo", photo);
-  $("sessionBar").setAttribute("aria-label", pf ? `Voir la liste ${SALE_PF[pf]}` : "Voir mes sessions");
+  $("sessionBar").setAttribute("aria-label", pf ? _t("app.voirLaListe", SALE_PF[pf]) : _t("app.voirMesSessions"));
   $("sessionPf").hidden = !pf; if (pf) $("sessionPf").innerHTML = photo ? ico("camera") : pfLogo(pf, pf === "eb" ? 12 : 16);
   if (pf) renderSalePfCounts();
-  $("sessionName").textContent = pf ? `${photo ? "Photo auto · " : ""}Liste ${SALE_PF[pf]}` : current.name;
+  $("sessionName").textContent = pf ? _t("app.liste3", photo ? _t("app.photoAuto") : "", SALE_PF[pf]) : current.name;
   const { n } = sessionStats(current);
   $("sessionCount").textContent = n;
   if ($("drawer").classList.contains("open")) renderDrawer();
@@ -4238,11 +4239,11 @@ let delArmed = null;
 function renderSessions() {
   $("sessionList").innerHTML = sessions.map((s) => {
     const { n, v } = sessionStats(s);
-    const d = new Date(s.updatedAt || s.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+    const d = new Date(s.updatedAt || s.createdAt).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
     return `<div class="srow ${s === current ? "on" : ""}" data-sid="${s.id}">
       <button class="sopen" data-act="open"><span class="name">${esc(s.name)}</span>
-        <span class="meta">${n} carte${n > 1 ? "s" : ""}${v ? ` · ≈ ${eur(v)}` : ""} · ${d}${s === current ? " · en cours" : ""}</span></button>
-      <button class="del" data-act="del" aria-label="Supprimer la session">${delArmed === s.id ? "Confirmer ?" : ico("trash")}</button>
+        <span class="meta">${nCards(n)}${v ? ` · ≈ ${eur(v)}` : ""} · ${d}${s === current ? _t("app.enCours") : ""}</span></button>
+      <button class="del" data-act="del" aria-label="${_t("app.supprimerLaSession")}">${delArmed === s.id ? _t("app.confirmer") : ico("trash")}</button>
     </div>`;
   }).join("");
 }
@@ -4256,9 +4257,9 @@ $("sheet").addEventListener("click", (e) => {
   if (e.target === $("sheet")) { $("sheet").hidden = true; return; }
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const s = sessions.find((x) => x.id === b.closest("[data-sid]").dataset.sid); if (!s) return;
-  if (b.dataset.act === "open") { switchSession(s); $("sheet").hidden = true; toast(`Session « ${s.name} » ouverte`); return; }
+  if (b.dataset.act === "open") { switchSession(s); $("sheet").hidden = true; toast(_t("app.sessionOuverte", s.name)); return; }
   if (delArmed !== s.id) { delArmed = s.id; renderSessions(); setTimeout(() => { if (delArmed === s.id) { delArmed = null; renderSessions(); } }, 4000); return; }
-  delArmed = null; deleteSession(s); renderSessions(); toast("Session supprimée");
+  delArmed = null; deleteSession(s); renderSessions(); toast(_t("app.sessionSupprimee2"));
 });
 $("sessionTitle").addEventListener("change", (e) => {
   const v = e.target.value.trim(); if (!v) { e.target.value = current.name; return; }
@@ -4326,11 +4327,11 @@ $("exportBtn").addEventListener("click", async () => {
   if (listMode === "sale") saleLink(visibleItems(listSource()).filter((it) => it.rarity), "cm").catch((e) => console.warn(e));   // Cardmarket : en vente dans la collection
   // a Cardmarket export holds one game: with "Tous" and several games in the list, ask which one
   const games = new Set(listSource().map(gameOf));
-  if (games.size > 1) { toast("Cette liste mélange plusieurs jeux : choisis un jeu avec les logos en haut, puis exporte."); bump($("listGames")); return; }
+  if (games.size > 1) { toast(_t("app.cetteListeMelangePlusieursJeux")); bump($("listGames")); return; }
   const { csv, count, missing } = buildCsv();
-  if (!count) { toast("Rien à exporter (choisis la rareté des cartes en orange)."); return; }
-  if (missing && !confirm(`${missing} ${(missing) > 1 ? "cartes" : "carte"} sans identifiant Cardmarket : elles ne pourront pas être mises en vente automatiquement. Exporter quand même ?`)) return;
-  const slug = (listMode === "collection" ? "ma collection" : current.name).normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+  if (!count) { toast(_t("app.rienExporterChoisisLaRarete")); return; }
+  if (missing && !confirm(_t("app.sansIdentifiantCardmarketEllesNe", missing, (missing) > 1 ? _t("app.motCartePl") : _t("app.motCarte")))) return;
+  const slug = (listMode === "collection" ? _t("app.maCollection2") : current.name).normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
   const gname = games.size === 1 ? GAMES[[...games][0]].name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + "-" : "";
   const name = `cardmarket-${gname}${slug || "scan"}.csv`;
   const file = new File(["﻿" + csv], name, { type: "text/csv" });
@@ -4342,7 +4343,7 @@ $("exportBtn").addEventListener("click", async () => {
     const r = await saveInExportDir(file, name);
     if (r !== "fallback") return;
   }
-  toast(`Fichier téléchargé : ${name}`);
+  toast(_t("app.fichierTelecharge", name));
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name;
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 });
@@ -4358,13 +4359,13 @@ async function pickExportDir() {
 async function saveInExportDir(file, name) {
   try {
     let dir = await idb.get("exportDir").catch(() => null);
-    if (!dir) { toast("Choisis le dossier où ranger tes exports CSV (une seule fois)."); dir = await pickExportDir(); }
+    if (!dir) { toast(_t("app.choisisLeDossierOuRanger")); dir = await pickExportDir(); }
     let perm = await dir.queryPermission({ mode: "readwrite" });
     if (perm !== "granted") perm = await dir.requestPermission({ mode: "readwrite" });
     if (perm !== "granted") return "fallback";
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
     await w.write(file); await w.close();
-    toast(`Enregistré dans « ${dir.name} » : ${name}`);
+    toast(_t("app.enregistreDans", dir.name, name));
     return "ok";
   } catch (e) {
     if (e?.name === "AbortError") return "cancel";
@@ -4375,10 +4376,10 @@ async function renderExportDir() {
   const row = $("exportDirRow"); row.hidden = isPhone || !window.showDirectoryPicker;
   if (row.hidden) return;
   const dir = await idb.get("exportDir").catch(() => null);
-  $("exportDirName").textContent = dir ? `« ${dir.name} »` : "Pas encore choisi : il sera demandé au premier export.";
-  $("exportDirBtn").textContent = dir ? "Changer" : "Choisir";
+  $("exportDirName").textContent = dir ? `« ${dir.name} »` : _t("app.pasEncoreChoisiIlSera");
+  $("exportDirBtn").textContent = dir ? _t("app.changer") : _t("app.choisir");
 }
-$("exportDirBtn").addEventListener("click", async () => { try { const d = await pickExportDir(); toast(`Les exports iront dans « ${d.name} »`); } catch (e) { if (e?.name !== "AbortError") console.warn(e); } });
+$("exportDirBtn").addEventListener("click", async () => { try { const d = await pickExportDir(); toast(_t("app.lesExportsIrontDans", d.name)); } catch (e) { if (e?.name !== "AbortError") console.warn(e); } });
 renderExportDir();
 /* ================= settings & navigation ================= */
 function bindSettings() {
@@ -4402,19 +4403,19 @@ function bindSettings() {
 function ensureAudio() { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } audioCtx?.resume?.(); return audioCtx; }
 async function gemSoundInfo() {
   const b = await idb.get("gem-sound").catch(() => null);
-  $("setGemSound").querySelector('[value="custom"]').textContent = b ? "Mon son" : "Mon son (à enregistrer)";
-  if (b && settings.gemSound === "custom") $("gemSoundInfo").textContent = `Ton son : ${(b.size / 1024).toFixed(0)} Ko. Enregistre ou importe-en un autre pour le remplacer.`;
+  $("setGemSound").querySelector('[value="custom"]').textContent = b ? _t("app.monSon") : _t("app.monSonEnregistrer");
+  if (b && settings.gemSound === "custom") $("gemSoundInfo").textContent = _t("app.tonSonKoEnregistreOu", (b.size / 1024).toFixed(0));
 }
 async function saveGemSound(blob) {
-  if (!blob || !blob.size) { toast("Son vide : réessaie"); return; }
-  if (blob.size > 1.5e6) { toast("Son trop long : garde-le sous 3 secondes"); return; }
+  if (!blob || !blob.size) { toast(_t("app.sonVideReessaie")); return; }
+  if (blob.size > 1.5e6) { toast(_t("app.sonTropLongGardeLe")); return; }
   await idb.set("gem-sound", blob); gemBuf = null; gemBufFor = null;
   settings.gemSound = "custom"; store.set("cs-settings", settings); $("setGemSound").value = "custom";
-  await gemSoundInfo(); ensureAudio(); chime(true); toast("Son de la pépite enregistré");
+  await gemSoundInfo(); ensureAudio(); chime(true); toast(_t("app.sonDeLaPepiteEnregistre"));
 }
 $("gemPlay").addEventListener("click", async () => {
   ensureAudio();
-  if ($("setGemSound").value === "custom" && !(await idb.get("gem-sound").catch(() => null))) { toast("Enregistre ou importe d'abord ton son"); return; }
+  if ($("setGemSound").value === "custom" && !(await idb.get("gem-sound").catch(() => null))) { toast(_t("app.enregistreOuImporteAbordTon")); return; }
   chime(true);
 });
 $("gemFile").addEventListener("change", (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) saveGemSound(f); });
@@ -4422,25 +4423,25 @@ let gemRec = null;
 $("gemRec").addEventListener("click", async () => {
   const lbl = $("gemRec").querySelector("span:last-child");
   if (gemRec) { gemRec.stop(); return; }
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast("Enregistrement impossible sur ce navigateur : importe un fichier audio"); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast(_t("app.enregistrementImpossibleSurCeNavigateur")); return; }
   let mic;
-  try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast("Micro refusé : autorise-le dans les réglages du navigateur"); return; }
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast(_t("app.microRefuseAutoriseLeDans")); return; }
   const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
   const chunks = []; const rec = gemRec = new MediaRecorder(mic, type ? { mimeType: type } : undefined);
   rec.ondataavailable = (ev) => { if (ev.data?.size) chunks.push(ev.data); };
   rec.onstop = () => {
     clearTimeout(rec.t); mic.getTracks().forEach((t) => t.stop()); gemRec = null;
-    $("gemRec").classList.remove("on"); lbl.textContent = "Enregistrer";
+    $("gemRec").classList.remove("on"); lbl.textContent = _t("app.enregistrer");
     saveGemSound(new Blob(chunks, { type: rec.mimeType || type || "audio/webm" }));
   };
   rec.start(); rec.t = setTimeout(() => rec.state !== "inactive" && rec.stop(), 3000);
-  $("gemRec").classList.add("on"); lbl.textContent = "Arrêter (3 s max)";
+  $("gemRec").classList.add("on"); lbl.textContent = _t("app.arreter3Max");
 });
 let clearArmed = 0;
 $("clearBtn").addEventListener("click", () => {
-  const idle = `${ico("trash")} Supprimer`;
-  if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $("clearBtn").innerHTML = `${ico("trash")} Confirmer ?`; setTimeout(() => ($("clearBtn").innerHTML = idle), 4000); return; }
-  clearArmed = 0; deleteSession(current); $("clearBtn").innerHTML = idle; toast("Session supprimée");
+  const idle = _t("app.supprimer2", ico("trash"));
+  if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $("clearBtn").innerHTML = _t("app.confirmer5", ico("trash")); setTimeout(() => ($("clearBtn").innerHTML = idle), 4000); return; }
+  clearArmed = 0; deleteSession(current); $("clearBtn").innerHTML = idle; toast(_t("app.sessionSupprimee2"));
 });
 /* ================= Mise en vente (maquette app/web/maquette-appli-mise-en-vente.html) =================
    Scanner : interrupteur Session | Mise en vente, plateforme dans le tiroir, photo auto proposée pour eBay et Vinted.
@@ -4449,7 +4450,7 @@ $("clearBtn").addEventListener("click", () => {
    (les ventes réussies ne sont pas dans l'API publique d'eBay : Marketplace Insights, accès restreint). */
 function saleSession(pf, create = true) {
   let s = saleSess.filter((x) => salePfOf(x) === pf).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1))[0];
-  if (!s && create) { s = { id: `sale-${pf}-${uid()}`, name: `Mise en vente · ${SALE_PF[pf]}`, items: [], createdAt: Date.now(), updatedAt: Date.now() }; saleSess.push(s); }
+  if (!s && create) { s = { id: `sale-${pf}-${uid()}`, name: _t("app.miseEnVente", SALE_PF[pf]), items: [], createdAt: Date.now(), updatedAt: Date.now() }; saleSess.push(s); }
   return s;
 }
 /** Deux téléphones ont pu créer chacun leur liste pour la même plateforme : réunies dans la plus ancienne. */
@@ -4503,8 +4504,8 @@ $("scanModes").addEventListener("click", (e) => {
   const on = b.dataset.smode === "sale"; if (on === saleOn()) return;
   settings.saleMode = on; store.set("cs-settings", settings);
   applyScanMode();
-  if (on) { toast(`Mise en vente · ${SALE_PF[salePf()]} : chaque carte scannée va dans la liste`); askSalePhotos(salePf()); }
-  else { salePhotoOff(); toast("Session : les cartes vont dans la session"); }
+  if (on) { toast(_t("app.miseEnVenteChaqueCarte", SALE_PF[salePf()])); askSalePhotos(salePf()); }
+  else { salePhotoOff(); toast(_t("app.sessionLesCartesVontDans")); }
 });
 $("salePf").addEventListener("click", (e) => {
   const b = e.target.closest("[data-spf]"); if (!b || b.dataset.spf === salePf()) return;
@@ -4516,7 +4517,7 @@ function setCam(mode) {
   if (camMode === mode) return;
   camMode = mode; settings.camMode = mode; store.set("cs-settings", settings);
   renderCamMode();
-  if (mode === "photo") enterPhotoMode(); else setStatus(scanning ? "Place une carte dans le cadre" : "Touche ici pour lancer la caméra");
+  if (mode === "photo") enterPhotoMode(); else setStatus(scanning ? _t("app.placeUneCarteDansLe") : _t("app.toucheIciPourLancerLa"));
 }
 function salePhotoOn() { settings.photoMode = "auto"; settings.salePhotoSet = true; store.set("cs-settings", settings); setCam("photo"); renderDrawer(); enterPhotoMode(); renderSessionBar(); }
 function salePhotoOff() { if (!settings.salePhotoSet) return; settings.salePhotoSet = false; store.set("cs-settings", settings); setCam("scan"); renderSessionBar(); }
@@ -4533,11 +4534,11 @@ function openSaleAsk(pf) {
   const ov = document.createElement("div"); ov.className = "sale-ask"; ov.id = "saleAsk";
   const check = `<svg class="ico" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
   ov.innerHTML = `<div class="sale-dlg" role="dialog" aria-modal="true" aria-labelledby="saleAskT">
-    <div class="sale-hd"><span class="sale-lgb">${pfLogo(pf, pf === "eb" ? 18 : 30)}</span><h2 id="saleAskT">Photos pour les annonces ${SALE_PF[pf]} ?</h2></div>
-    <p>Le scanner peut prendre une photo de chaque carte au moment du scan (mode <b>Photo</b> en <b>Auto</b>). Elle reste reliée à la carte dans la liste ${SALE_PF[pf]}, pour l'annonce plus tard.</p>
+    <div class="sale-hd"><span class="sale-lgb">${pfLogo(pf, pf === "eb" ? 18 : 30)}</span><h2 id="saleAskT">${_t("app.photosPourLesAnnonces", SALE_PF[pf])}</h2></div>
+    <p>${_t("app.leScannerPeutPrendreUne2", SALE_PF[pf])}</p>
     ${it ? `<div class="sale-ill">${thumb(it, true)}${ico("chev")}<span class="sale-ill-ph">${thumb(it, true)}<i class="cam-dot">${ico("camera")}</i></span></div>` : ""}
-    <div class="sale-acts"><button class="fin-btn pri" data-ask="1" type="button">${ico("camera")} Oui, photo auto à chaque carte</button><button class="fin-btn" data-ask="0" type="button">Non, juste la liste</button></div>
-    <button class="sale-rem" type="button" data-ask="rem" role="checkbox" aria-checked="true"><span class="sale-box on">${check}</span>Ne plus demander pour ${SALE_PF[pf]} (modifiable dans Réglages)</button></div>`;
+    <div class="sale-acts"><button class="fin-btn pri" data-ask="1" type="button">${_t("app.ouiPhotoAutoChaqueCarte", ico("camera"))}</button><button class="fin-btn" data-ask="0" type="button">${_t("app.nonJusteLaListe")}</button></div>
+    <button class="sale-rem" type="button" data-ask="rem" role="checkbox" aria-checked="true"><span class="sale-box on">${check}</span>${_t("app.nePlusDemanderPourModifiable", SALE_PF[pf])}</button></div>`;
   ov.addEventListener("click", (e) => {
     const b = e.target.closest("[data-ask]");
     if (!b) { if (e.target === ov) ov.remove(); return; }
@@ -4548,7 +4549,7 @@ function openSaleAsk(pf) {
     const yes = b.dataset.ask === "1";
     settings.salePhoto = { ...(settings.salePhoto || {}), [pf]: yes }; settings.saleNoAsk = { ...(settings.saleNoAsk || {}), [pf]: remember };
     store.set("cs-settings", settings); ov.remove();
-    if (yes) { salePhotoOn(); toast("Mode Photo auto : une photo par carte, reliée à l'annonce"); } else { salePhotoOff(); toast(`Liste ${SALE_PF[pf]} sans photo`); }
+    if (yes) { salePhotoOn(); toast(_t("app.modePhotoAutoUnePhoto")); } else { salePhotoOff(); toast(_t("app.listeSansPhoto", SALE_PF[pf])); }
   });
   document.body.appendChild(ov);
 }
@@ -4566,7 +4567,7 @@ function renderSaleHubSubs() {
   for (const pf of Object.keys(SALE_PF)) $("hubBlocks").querySelector(`[data-pfn="${pf}"]`).textContent = saleSummary(pf).n;
   for (const pf of Object.keys(SALE_PF)) {
     const s = saleSummary(pf);
-    $("listHub").querySelector(`[data-pf-sub="${pf}"]`).textContent = s.n ? `${s.n} carte${s.n > 1 ? "s" : ""} · ${eur(s.v)}${s.ph ? ` · ${s.ph} photo${s.ph > 1 ? "s" : ""}` : ""}${s.on ? ` · ${s.on} en ligne` : ""}` : "Liste vide";
+    $("listHub").querySelector(`[data-pf-sub="${pf}"]`).textContent = s.n ? `${nCards(s.n)} · ${eur(s.v)}${s.ph ? ` · ${s.ph} photo${s.ph > 1 ? "s" : ""}` : ""}${s.on ? _t("app.enLigne2", s.on) : ""}` : _t("app.listeVide");
   }
 }
 function openSaleHub() {
@@ -4591,7 +4592,7 @@ function saleNote(it) {
   const r = it.ci && accOn() && accRowOf(it.ci), loc = r?.location_id && ACC.locs?.get(r.location_id), c = it.comment || r?.comment || "";
   return loc || c ? `<span class="sale-note">${loc ? `<b>${ico("box")}${esc(loc)}</b>` : ""}${c ? `<i>${esc(c)}</i>` : ""}</span>` : "";
 }
-function saleTag(it) { const v = saleSold(it); return !v && it.soldN ? `<span class="tag sold">${it.soldN} vendue${it.soldN > 1 ? "s" : ""}</span>${it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : ""}` : v ? `<span class="tag sold">vendue${v.sold_price != null ? " " + eur(+v.sold_price) : ""}</span>` : it.ebay?.listing ? `<span class="tag pub">en ligne</span>` : it.vtAt ? `<span class="tag pub">préparée</span>` : ""; }
+function saleTag(it) { const v = saleSold(it); return !v && it.soldN ? `<span class="tag sold">${_t("app.nVendue", it.soldN, it.soldN > 1 ? "s" : "")}</span>${it.ebay?.listing ? `<span class="tag pub">${_t("app.enLigne")}</span>` : ""}` : v ? `<span class="tag sold">${_t("app.vendueTag")}${v.sold_price != null ? " " + eur(+v.sold_price) : ""}</span>` : it.ebay?.listing ? `<span class="tag pub">${_t("app.enLigne")}</span>` : it.vtAt ? `<span class="tag pub">${_t("app.preparee")}</span>` : ""; }
 /** Haut de la liste d'une plateforme : plateformes, titre, stats, « Publier ». */
 function renderSaleChrome() {
   const sale = listMode === "sale", pf = salePfOf(current);
@@ -4599,30 +4600,30 @@ function renderSaleChrome() {
   $("salePfSeg").hidden = !sale;
   if (!sale || !pf) {
     $("saleSoldBtn").hidden = true;
-    if ($("exportBtn").dataset.sale) { $("exportBtn").innerHTML = EXPORT_HTML; delete $("exportBtn").dataset.sale; $("collTitle").textContent = "Ma collection"; $("statTodoBox").querySelector(".stat-l").textContent = "à vérifier"; }
+    if ($("exportBtn").dataset.sale) { $("exportBtn").innerHTML = EXPORT_HTML; delete $("exportBtn").dataset.sale; $("collTitle").textContent = _t("app.maCollection"); $("statTodoBox").querySelector(".stat-l").textContent = _t("app.verifier"); }
     return;
   }
   const src = listSource(), n = src.reduce((t, x) => t + x.qty, 0), on = src.filter(salePublished).length;
-  $("listModeName").textContent = `Mise en vente · ${SALE_PF[pf]}`;
+  $("listModeName").textContent = _t("app.miseEnVente", SALE_PF[pf]);
   $("listGames").hidden = true;
-  $("sessionTitle").closest(".title-box").hidden = true; $("collTitle").hidden = false; $("collTitle").textContent = `Liste ${SALE_PF[pf]}`;
+  $("sessionTitle").closest(".title-box").hidden = true; $("collTitle").hidden = false; $("collTitle").textContent = _t("app.liste2", SALE_PF[pf]);
   $("sessionDates").hidden = false;
-  $("sessionDates").textContent = `Cartes scannées en mode Mise en vente${on ? ` · ${on} ${pf === "eb" ? "en ligne" : "préparée" + (on > 1 ? "s" : "")}` : ""}`;
+  $("sessionDates").textContent = _t("app.cartesScanneesEnModeMise", on ? ` · ${on} ${pf === "eb" ? _t("app.enLigne") : _t("app.preparee") + (on > 1 ? "s" : "")}` : "");
   $("salePfSeg").querySelectorAll("[data-spf]").forEach((b) => { b.classList.toggle("on", b.dataset.spf === pf); b.querySelector(".pf-n").textContent = saleCount(b.dataset.spf); });
-  $("statValueL").textContent = pf === "cm" ? "cote Cardmarket" : "prix de vente";
-  if (pf !== "cm") { const noPh = src.filter((x) => !x.photos?.length).length; $("statTodo").textContent = noPh; $("statTodoBox").classList.toggle("has", noPh > 0); $("statTodoBox").querySelector(".stat-l").textContent = "sans photo"; }
-  else $("statTodoBox").querySelector(".stat-l").textContent = "à vérifier";
+  $("statValueL").textContent = pf === "cm" ? _t("app.coteCardmarket") : _t("app.prixDeVente");
+  if (pf !== "cm") { const noPh = src.filter((x) => !x.photos?.length).length; $("statTodo").textContent = noPh; $("statTodoBox").classList.toggle("has", noPh > 0); $("statTodoBox").querySelector(".stat-l").textContent = _t("app.sansPhoto2"); }
+  else $("statTodoBox").querySelector(".stat-l").textContent = _t("app.verifier");
   $("exportBtn").dataset.sale = "1";
-  $("exportBtn").innerHTML = `${ico("tag")} ${pf === "cm" ? "Exporter CSV" : "Publier"}${n ? " " + n : ""}`;
-  $("empty").querySelector("p").textContent = `Liste ${SALE_PF[pf]} vide : passe le scanner en « Mise en vente ».`;
+  $("exportBtn").innerHTML = `${ico("tag")} ${pf === "cm" ? _t("app.exporterCsv") : _t("app.publier")}${n ? " " + n : ""}`;
+  $("empty").querySelector("p").textContent = _t("app.listeVidePasseLeScanner", SALE_PF[pf]);
   const sold = src.filter(saleSold).length;
-  $("saleSoldBtn").hidden = !sold; $("saleSoldBtn").querySelector("span").textContent = `Retirer les vendues (${sold})`;
-  const w = $("wipeBtn").querySelector("span"); w.textContent = w.textContent.replace("cette session", "cette liste").replace("vider la session", "vider la liste");
+  $("saleSoldBtn").hidden = !sold; $("saleSoldBtn").querySelector("span").textContent = _t("app.retirerLesVendues", sold);
+  const w = $("wipeBtn").querySelector("span"); w.textContent = w.textContent.replace(_t("app.cetteSession"), _t("app.cetteListe")).replace(_t("app.viderLaSession"), _t("app.viderLaListe"));
 }
 $("saleSoldBtn").addEventListener("click", () => {
   const n = items.filter(saleSold).length; if (!n) return;
   items = items.filter((it) => !saleSold(it)); lastAdded = lastAdded && items.some((x) => x.id === lastAdded.id) ? lastAdded : null;
-  saveItems(); renderLast(); toast(`${n} carte${n > 1 ? "s" : ""} vendue${n > 1 ? "s" : ""} retirée${n > 1 ? "s" : ""} de la liste`);
+  saveItems(); renderLast(); toast(_t("app.carteVendueRetireeDeLa", n, n > 1 ? "s" : "", n > 1 ? "s" : "", n > 1 ? "s" : ""));
 });
 $("salePfSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-spf]"); if (b && b.dataset.spf !== salePfOf(current)) openSaleList(b.dataset.spf); });
 
@@ -4632,13 +4633,13 @@ function saleBulk(act) {
   if (act === "pub") { salePublish(picked()); return true; }
   if (act === "del" && picked().some((it) => it.ebay?.listing || it.ci)) { saleWithdraw(picked(), current, true); return true; }
   if (act === "price") {
-    openBulk(`Prix de ${n} carte${n > 1 ? "s" : ""}`, `<div class="chips big">${[["1", "Cote"], ["1.1", "Cote +10 %"], ["1.2", "Cote +20 %"], ["0.9", "Cote −10 %"], ["0", "Effacer"]].map(([f, l]) => `<button class="chip" data-sale-price="${f}">${l}</button>`).join("")}</div>
-      <form id="salePriceForm" class="acc-form"><input id="salePriceIn" inputmode="decimal" placeholder="Prix pour chaque carte (€)"><button class="btn primary wide" type="submit">Appliquer</button></form>
-      <p class="muted small">Cote = prix moyen 1 jour Cardmarket.${pf === "eb" ? " Les ventes réussies eBay ne sont pas dans l'API publique d'eBay : regarde-les depuis la fiche de la carte." : ""}</p>`);
+    openBulk(_t("app.prixDeCarte", n, n > 1 ? "s" : ""), `<div class="chips big">${[["1", _t("app.cote")], ["1.1", _t("app.cote102")], ["1.2", _t("app.cote20")], ["0.9", _t("app.cote10")], ["0", _t("app.effacer")]].map(([f, l]) => `<button class="chip" data-sale-price="${f}">${l}</button>`).join("")}</div>
+      <form id="salePriceForm" class="acc-form"><input id="salePriceIn" inputmode="decimal" placeholder="${_t("app.prixPourChaqueCarte")}"><button class="btn primary wide" type="submit">${_t("app.appliquer")}</button></form>
+      <p class="muted small">${_t("app.cotePrixMoyen1Jour", pf === "eb" ? _t("app.lesVentesReussiesEbayNe") : "")}</p>`);
     return true;
   }
   if (act === "pf") {
-    openBulk(`Déplacer ${n} carte${n > 1 ? "s" : ""} vers…`, `<div class="slist">${Object.keys(SALE_PF).filter((k) => k !== pf).map((k) => `<button class="sess-link" data-move-pf="${k}"><span class="pf-lg">${pfLogo(k, k === "eb" ? 12 : 18)}</span><span>Liste ${SALE_PF[k]}</span><span class="muted small">${saleCount(k)} cartes</span>${ico("chev")}</button>`).join("")}</div>`);
+    openBulk(_t("app.deplacerCarteVers", n, n > 1 ? "s" : ""), `<div class="slist">${Object.keys(SALE_PF).filter((k) => k !== pf).map((k) => `<button class="sess-link" data-move-pf="${k}"><span class="pf-lg">${pfLogo(k, k === "eb" ? 12 : 18)}</span><span>${_t("app.liste2", SALE_PF[k])}</span><span class="muted small">${_t("app.nCartesPl", saleCount(k))}</span>${ico("chev")}</button>`).join("")}</div>`);
     return true;
   }
   return false;
@@ -4648,7 +4649,7 @@ function saleSheetClick(e) {
   if (pr) {
     const f = Number(pr.dataset.salePrice); let k = 0;
     for (const it of picked()) { if (!f) { it.price = ""; k++; continue; } const p = cmPrice(it.cm); if (p && p.lo === p.hi) { it.price = (Math.round(p.lo * f * 100) / 100).toFixed(2); k++; } }
-    endBulk(f ? `Prix posé sur ${k} carte${k > 1 ? "s" : ""}` : "Prix effacés : la cote s'applique"); return true;
+    endBulk(f ? _t("app.prixPoseSurCarte", k, k > 1 ? "s" : "") : _t("app.prixEffacesLaCoteApplique")); return true;
   }
   const mv = e.target.closest("[data-move-pf]");
   if (mv) {
@@ -4657,15 +4658,15 @@ function saleSheetClick(e) {
     target.updatedAt = Date.now();
     items = items.filter((x) => !selected.has(x.id));
     if (lastAdded && selected.has(lastAdded.id)) lastAdded = null;
-    endBulk(`${moving.length} carte${moving.length > 1 ? "s" : ""} déplacée${moving.length > 1 ? "s" : ""} vers la liste ${SALE_PF[mv.dataset.movePf]}`); return true;
+    endBulk(_t("app.carteDeplaceeVersLaListe", moving.length, moving.length > 1 ? "s" : "", moving.length > 1 ? "s" : "", SALE_PF[mv.dataset.movePf])); return true;
   }
   return false;
 }
 function salePriceSubmit() {
   const v = parseFloat(String($("salePriceIn").value).replace(",", "."));
-  if (!(v > 0)) { toast("Prix invalide"); return; }
+  if (!(v > 0)) { toast(_t("app.prixInvalide")); return; }
   picked().forEach((it) => (it.price = v.toFixed(2)));
-  endBulk(`Prix ${eur(v)} appliqué`);
+  endBulk(_t("app.prixApplique", eur(v)));
 }
 
 /* ----- fiche d'annonce : la fiche carte, avec les photos et le texte de la plateforme ----- */
@@ -4694,27 +4695,27 @@ function renderSaleCard() {
   const { s, it } = cardCtx(); if (!it) { closeCardPage(); return; }
   const pf = salePfOf(s), ps = (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean), off = officialImg(it);
   refreshCands(it);
-  const extra = pf === "eb" ? `<label class="full">Titre de l'annonce eBay (80 caractères)<input data-f="ebTitle" maxlength="80" value="${esc(ebTitle(it))}"></label>`
-    : pf === "vt" ? `<label class="full">Description Vinted<textarea data-f="vtDesc" rows="3">${esc(vtDesc(it))}</textarea></label>` : "";
+  const extra = pf === "eb" ? `<label class="full">${_t("app.titreDeAnnonceEbay80")}<input data-f="ebTitle" maxlength="80" value="${esc(ebTitle(it))}"></label>`
+    : pf === "vt" ? `<label class="full">${_t("app.descriptionVinted")}<textarea data-f="vtDesc" rows="3">${esc(vtDesc(it))}</textarea></label>` : "";
   const panel = editPanel(it).replace('<div class="edit">', '<div class="edit">' + extra).replace(">Commentaire<input", pf === "cm" ? ">Commentaire Cardmarket<input" : ">Note<input");
   const price = salePrice(it, pf);
-  const pubTxt = pf === "eb" ? (it.ebay?.listing ? "Mettre à jour sur eBay" : "Publier sur eBay") : pf === "vt" ? "Préparer l'annonce Vinted" : "Exporter pour Cardmarket (CSV)";
+  const pubTxt = pf === "eb" ? (it.ebay?.listing ? _t("app.mettreJourSurEbay") : _t("app.publierSurEbay")) : pf === "vt" ? _t("app.preparerAnnonceVinted") : _t("app.exporterPourCardmarketCsv");
   $("cardPage").innerHTML = `
     <div class="card-hero">
       ${thumb(it, true)}
       <div class="card-hero-txt">
         <h1 class="card-name">${esc(cardName(it))}</h1>
         <span class="meta">${metaHtml(it)}</span>
-        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">Rareté à choisir</span>`}${ps.length ? `<span class="tag ph">photo du scan</span>` : ""}${saleTag(it)}</span>
-        <span class="muted small sale-of">${pfLogo(pf, pf === "eb" ? 11 : 16)} Annonce ${SALE_PF[pf]}</span>
+        <span class="tags">${it.rarity ? `<span class="tag">${esc(it.rarity)}</span>` : `<span class="tag warn">${_t("app.rareteChoisir2")}</span>`}${ps.length ? `<span class="tag ph">${_t("app.photoDuScan2")}</span>` : ""}${saleTag(it)}</span>
+        <span class="muted small sale-of">${_t("app.annonce", pfLogo(pf, pf === "eb" ? 11 : 16), SALE_PF[pf])}</span>
       </div>
       ${priceHtml(it)}
     </div>
-    <div class="sale-gal">${ps.map((p) => `<button type="button" data-act="photo" data-photo="${p.id}" aria-label="Photo du scan"><img src="${blobUrl(p)}" alt=""></button>`).join("")}${off ? `<span class="sg-off" title="Image officielle"><img src="${esc(off)}" alt="Image officielle" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>` : ""}<button type="button" data-act="ownphoto" aria-label="Ajouter une photo">${ico("camera")}</button></div>
-    <p class="muted small card-count">Ces réglages valent pour l'annonce ${SALE_PF[pf]} ; la carte de ta collection ne change pas.</p>
+    <div class="sale-gal">${ps.map((p) => `<button type="button" data-act="photo" data-photo="${p.id}" aria-label="${_t("app.photoDuScan")}"><img src="${blobUrl(p)}" alt=""></button>`).join("")}${off ? `<span class="sg-off" title="${_t("app.imageOfficielle")}"><img src="${esc(off)}" alt="${_t("app.imageOfficielle")}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>` : ""}<button type="button" data-act="ownphoto" aria-label="${_t("app.ajouterUnePhoto")}">${ico("camera")}</button></div>
+    <p class="muted small card-count">${_t("app.cesReglagesValentPourAnnonce", SALE_PF[pf])}</p>
     <div class="item card-item ${it.rarity ? "" : "todo"}" data-id="${esc(it.id)}">${panel}</div>
     ${pf === "eb" ? `<div class="sale-panel" id="ebLive"></div>` : ""}
-    ${it.ebay?.listing ? `<div class="sale-live"><a class="btn" href="${esc(ebListingUrl(it.ebay))}" target="_blank" rel="noopener">${ico("ext")} Voir mon annonce</a><button class="btn danger" data-act="ebdel" type="button">Retirer d'eBay</button></div>` : ""}
+    ${it.ebay?.listing ? `<div class="sale-live"><a class="btn" href="${esc(ebListingUrl(it.ebay))}" target="_blank" rel="noopener">${_t("app.voirMonAnnonce", ico("ext"))}</a><button class="btn danger" data-act="ebdel" type="button">${_t("app.retirerEbay")}</button></div>` : ""}
     <button class="btn primary wide sale-pub" data-act="salepub" type="button">${ico("tag")} ${pubTxt}${price ? ` · ${eur(price)}` : ""}</button>`;
   if (pf === "eb") renderEbayLive(it);
 }
@@ -4746,40 +4747,40 @@ const ebLive = new Map(); let ebTab = "live";
 async function renderEbayLive(it) {
   const box = $("ebLive"); if (!box) return;
   const q = ebayQuery(it), host = ebayHost(it);
-  const head = `<h3>${pfLogo("eb", 15)} Sur eBay <small id="ebLiveAt"></small></h3>`;
-  const links = `<div class="chips"><a class="chip" href="${esc(ebayUrl(host, q))}" target="_blank" rel="noopener">${ico("ext")} Annonces</a><a class="chip" href="${esc(ebayUrl(host, q, true))}" target="_blank" rel="noopener">${ico("ext")} Ventes réussies</a></div>`;
-  const tabs = `<div class="segmented" role="tablist"><button class="seg${ebTab === "live" ? " on" : ""}" data-act="ebtab" data-tab="live" type="button">Offres en cours</button><button class="seg${ebTab === "sold" ? " on" : ""}" data-act="ebtab" data-tab="sold" type="button">Ventes réussies</button></div>`;
-  if (ebTab === "sold") { box.innerHTML = head + tabs + `<p class="muted small">Les ventes réussies ne sont pas données par l'API publique d'eBay (Marketplace Insights, accès réservé aux partenaires) : ouvre-les sur eBay.</p>` + links; return; }
-  if (!sb || !user) { box.innerHTML = head + tabs + `<p class="muted small">Connecte-toi (Réglages › Compte) pour voir les offres en cours.</p>` + links; return; }
+  const head = `<h3>${_t("app.surEbay", pfLogo("eb", 15))} <small id="ebLiveAt"></small></h3>`;
+  const links = `<div class="chips"><a class="chip" href="${esc(ebayUrl(host, q))}" target="_blank" rel="noopener">${_t("app.annonces", ico("ext"))}</a><a class="chip" href="${esc(ebayUrl(host, q, true))}" target="_blank" rel="noopener">${_t("app.ventesReussies2", ico("ext"))}</a></div>`;
+  const tabs = `<div class="segmented" role="tablist"><button class="seg${ebTab === "live" ? " on" : ""}" data-act="ebtab" data-tab="live" type="button">${_t("app.offresEnCours")}</button><button class="seg${ebTab === "sold" ? " on" : ""}" data-act="ebtab" data-tab="sold" type="button">${_t("app.ventesReussies")}</button></div>`;
+  if (ebTab === "sold") { box.innerHTML = head + tabs + `<p class="muted small">${_t("app.lesVentesReussiesNeSont")}</p>` + links; return; }
+  if (!sb || !user) { box.innerHTML = head + tabs + `<p class="muted small">${_t("app.connecteToiReglagesComptePour4")}</p>` + links; return; }
   let r = ebLive.get(q);
   if (!r || Date.now() - r.at > 600e3) {
-    box.innerHTML = head + tabs + `<p class="muted small">Lecture des offres en cours…</p>`;
+    box.innerHTML = head + tabs + `<p class="muted small">${_t("app.lectureDesOffresEnCours")}</p>`;
     try { r = { at: Date.now(), d: await ebayApi("GET", "/buy/browse/v1/item_summary/search", { query: { q, limit: "50", sort: "price" } }) }; ebLive.set(q, r); }
     catch (e) {
       if ($("ebLive") !== box) return;
-      box.innerHTML = head + tabs + `<p class="muted small">${/refus/i.test(e.message) ? "Offres en cours : la fonction eBay de Supabase doit être mise à jour (Browse API)." : "eBay indisponible : " + esc(e.message)}</p>` + links; return;
+      box.innerHTML = head + tabs + `<p class="muted small">${/refus/i.test(e.message) ? _t("app.offresEnCoursLaFonction") : _t("app.ebayIndisponible") + esc(e.message)}</p>` + links; return;
     }
     if ($("ebLive") !== box || cardPg?.id !== it.id || ebTab !== "live") return;
   }
   const list = (r.d.itemSummaries || []).filter((x) => x.price?.currency === "EUR"), pr = list.map((x) => +x.price.value).sort((a, b) => a - b);
   const med = pr.length ? pr[Math.floor(pr.length / 2)] : null;
-  box.innerHTML = head + `<div class="sale-kpis"><div><b>${r.d.total ?? list.length}</b><small>annonces en ligne</small></div><div><b>${pr.length ? eur(pr[0]) : "—"}</b><small>moins chère</small></div><div><b>${med != null ? eur(med) : "—"}</b><small>prix médian</small></div></div>`
-    + tabs + (list.length ? list.slice(0, 6).map((x) => `<a class="sale-row" href="${esc(x.itemWebUrl || "#")}" target="_blank" rel="noopener"><b>${eur(+x.price.value)}</b><span>${esc(x.title || "")}</span><small>${esc([x.condition, x.itemLocation?.country].filter(Boolean).join(" · "))}</small></a>`).join("") : `<p class="muted small">Aucune offre en cours pour « ${esc(q)} ».</p>`) + links;
-  $("ebLiveAt").textContent = `relu à ${new Date(r.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  box.innerHTML = head + `<div class="sale-kpis"><div>${_t("app.annoncesEnLigne2", r.d.total ?? list.length)}</div><div>${_t("app.moinsChere2", pr.length ? eur(pr[0]) : "—")}</div><div>${_t("app.prixMedian2", med != null ? eur(med) : "—")}</div></div>`
+    + tabs + (list.length ? list.slice(0, 6).map((x) => `<a class="sale-row" href="${esc(x.itemWebUrl || "#")}" target="_blank" rel="noopener"><b>${eur(+x.price.value)}</b><span>${esc(x.title || "")}</span><small>${esc([x.condition, x.itemLocation?.country].filter(Boolean).join(" · "))}</small></a>`).join("") : `<p class="muted small">${_t("app.aucuneOffreEnCoursPour", esc(q))}</p>`) + links;
+  $("ebLiveAt").textContent = _t("app.relu", new Date(r.at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }));
 }
 /* publication : même annonce que le site (catégorie 183454, état « Non gradée » + état de la carte, SKU SKANR-<id>) */
 const EB_JEU = { ygo: "Yu-Gi-Oh!", pk: "Pokémon JCC", pj: "Pokémon JCC", op: "One Piece (JCC)", rb: "Riftbound: League of Legends TCG", nm: "Naruto (JCC)", mg: "Magic : l'assemblée (MTG)" };
 const EB_COND = { MT: "400010", NM: "400010", EX: "400015", GD: "400016", LP: "400016", PL: "400017", PO: "400017" };
 async function ebSeller() {
   const st = await ebayCall("status", undefined, "GET");
-  if (!st.connected) throw new Error("relie d'abord ton compte eBay sur le site (Réglages › eBay)");
+  if (!st.connected) throw new Error(_t("app.relieAbordTonCompteEbay"));
   EB_ENV = st.env || "production";
   const get = (p, q) => ebayApi("GET", p, { query: q }).catch(() => ({}));
   const [loc, fp, pp, rp] = await Promise.all([get("/sell/inventory/v1/location/SKANR"), get("/sell/account/v1/fulfillment_policy", { marketplace_id: "EBAY_FR" }),
     get("/sell/account/v1/payment_policy", { marketplace_id: "EBAY_FR" }), get("/sell/account/v1/return_policy", { marketplace_id: "EBAY_FR" })]);
   const cfg = ebCfg(), pick = (l, k, id) => ((l || []).find((p) => p[id] === cfg[k]) || (l || []).find((p) => /^SkanR/i.test(p.name)) || (l || [])[0])?.[id];
   const pol = { fulfillmentPolicyId: pick(fp.fulfillmentPolicies, "fulfillment", "fulfillmentPolicyId"), paymentPolicyId: pick(pp.paymentPolicies, "payment", "paymentPolicyId"), returnPolicyId: pick(rp.returnPolicies, "return", "returnPolicyId") };
-  if (!loc.location || !pol.fulfillmentPolicyId || !pol.paymentPolicyId || !pol.returnPolicyId) throw new Error("prépare ton compte vendeur eBay sur le site (lieu d'expédition et politiques)");
+  if (!loc.location || !pol.fulfillmentPolicyId || !pol.paymentPolicyId || !pol.returnPolicyId) throw new Error(_t("app.prepareTonCompteVendeurEbay"));
   return { env: EB_ENV, pol };
 }
 /** Photos de la carte hébergées chez eBay : envoyées au site si besoin, puis copiées par eBay depuis un lien signé. */
@@ -4787,24 +4788,24 @@ async function ebPhotoUrls(it) {
   const ps = (it.photos || []).map((id) => photoCache?.find((p) => p.id === id)).filter(Boolean).slice(0, 12);
   if (!ps.length) return [];
   const unsent = ps.filter((p) => !p.sent);
-  if (unsent.length) { await sendPhotos(unsent); if (unsent.some((p) => !p.sent)) throw new Error("photos non envoyées au site"); }
+  if (unsent.length) { await sendPhotos(unsent); if (unsent.some((p) => !p.sent)) throw new Error(_t("app.photosNonEnvoyeesAuSite")); }
   const out = [];
   for (const p of ps) {
     if (p.eps?.u && p.eps.e > Date.now() + 2 * 864e5) { out.push(p.eps.u); continue; }
     const { data, error } = await sb.storage.from("card-photos").createSignedUrl(`${user.id}/${p.id}.jpg`, 3600);
-    if (error || !data?.signedUrl) throw new Error("photo introuvable sur le site");
+    if (error || !data?.signedUrl) throw new Error(_t("app.photoIntrouvableSurLeSite"));
     const r = await ebayApi("POST", "/commerce/media/v1_beta/image/create_image_from_url", { body: { imageUrl: data.signedUrl } });
-    if (!/^https:\/\//.test(r?.imageUrl || "")) throw new Error("photo refusée par eBay");
+    if (!/^https:\/\//.test(r?.imageUrl || "")) throw new Error(_t("app.photoRefuseeParEbay"));
     p.eps = { u: r.imageUrl, e: Date.parse(r.expirationDate) || Date.now() + 30 * 864e5 }; await idb.putPhoto(p).catch(() => {}); out.push(r.imageUrl);
   }
   return out;
 }
 function ebBlockers(it) {
   const b = [], p = salePrice(it, "eb");
-  if (!it.rarity && !isSealed(it)) b.push("rareté à choisir");
-  if (!(p > 0)) b.push("pas de prix"); else if (p < 1) b.push("prix sous 1 €");
-  if (!EB_JEU[gameOf(it)] || isSealed(it)) b.push("pas vendue sur eBay depuis l'appli");
-  if (!it.photos?.length && !officialImg(it)) b.push("pas d'image");
+  if (!it.rarity && !isSealed(it)) b.push(_t("app.rareteChoisir"));
+  if (!(p > 0)) b.push(_t("app.pasDePrix")); else if (p < 1) b.push(_t("app.prixSous1"));
+  if (!EB_JEU[gameOf(it)] || isSealed(it)) b.push(_t("app.pasVendueSurEbayDepuis"));
+  if (!it.photos?.length && !officialImg(it)) b.push(_t("app.pasImage"));
   return b;
 }
 async function ebPublishOne(it, st, sku = "SKANR-" + (it.ci || it.id)) {
@@ -4887,9 +4888,9 @@ function saleSold(it) { const r = it.ci && accOn() && accRowOf(it.ci); return r 
    drop = true  : la carte quitte aussi la liste de vente (collection : « Collection »). */
 async function saleWithdraw(list, sess = current, drop = false) {
   const live = list.filter((it) => it.ebay?.listing && !saleSold(it));
-  if (live.length && !(sb && user)) { toast("Connecte-toi (Réglages › Compte) pour retirer tes annonces eBay"); return; }
-  if (!confirm(drop ? `Retirer ${list.length} carte${list.length > 1 ? "s" : ""} de la liste${live.length ? ` et terminer ${live.length} annonce${live.length > 1 ? "s" : ""} eBay en ligne` : ""} ?`
-    : `Terminer ${live.length > 1 ? `les ${live.length} annonces` : "l'annonce"} sur eBay ? La carte reste dans ta liste eBay.`)) return;
+  if (live.length && !(sb && user)) { toast(_t("app.connecteToiReglagesComptePour3")); return; }
+  if (!confirm(drop ? _t("app.retirerCarteDeLaListe", list.length, list.length > 1 ? "s" : "", live.length ? _t("app.etTerminerAnnonceEbayEn", live.length, live.length > 1 ? "s" : "") : "")
+    : _t("app.terminerSurEbayLaCarte", live.length > 1 ? _t("app.lesAnnonces", live.length) : _t("app.lAnnonce")))) return;
   let done = 0, fail = "";
   if (live.length) await accLoad(true);
   for (const it of live) {
@@ -4910,7 +4911,7 @@ async function saleWithdraw(list, sess = current, drop = false) {
   }
   saveSession(sess); renderLast();
   if (view === "card") { if (drop) closeCardPage(); else renderCardPage(); } else renderList();
-  toast(fail ? `${done} retirée${done > 1 ? "s" : ""} · arrêt : ${fail}` : drop ? `${ok.length} carte${ok.length > 1 ? "s" : ""} retirée${ok.length > 1 ? "s" : ""} de la liste${done ? ` · ${done} annonce${done > 1 ? "s" : ""} eBay terminée${done > 1 ? "s" : ""}` : ""}` : `Annonce terminée sur eBay`, fail ? 7000 : 3500);
+  toast(fail ? _t("app.retireeArret", done, done > 1 ? "s" : "", fail) : drop ? _t("app.carteRetireeDeLaListe", ok.length, ok.length > 1 ? "s" : "", ok.length > 1 ? "s" : "", done ? _t("app.annonceEbayTerminee", done, done > 1 ? "s" : "", done > 1 ? "s" : "") : "") : _t("app.annonceTermineeSurEbay"), fail ? 7000 : 3500);
 }
 /* ----- ventes eBay relevées depuis l'appli (même règle que la page Ventes du site) : chaque ligne de commande
    d'une carte SkanR est notée une fois (extra.ebay_line) ; une vente partielle détache les exemplaires vendus. */
@@ -4949,13 +4950,13 @@ async function saleEbaySales(force = false) {
       seen.add(l.line); n++;
     } catch (e) { console.warn("vente eBay", e); }
   }
-  if (n) { saveSession(sess); accChanged(); if (view === "list" && listMode === "sale") renderList(); toast(`${n} vente${n > 1 ? "s" : ""} eBay notée${n > 1 ? "s" : ""}`); }
+  if (n) { saveSession(sess); accChanged(); if (view === "list" && listMode === "sale") renderList(); toast(_t("app.venteEbayNotee", n, n > 1 ? "s" : "", n > 1 ? "s" : "")); }
 }
 let salePublishing = false;
 async function salePublish(list, sess = current) {
   const pf = salePfOf(sess);
   if (!pf) return;
-  if (!list.length) { toast("Rien à publier"); return; }
+  if (!list.length) { toast(_t("app.rienPublier")); return; }
   if (pf === "cm") {   // Cardmarket : l'export CSV habituel (à importer sur Cardmarket ou avec l'extension)
     if (view === "card") closeCardPage();
     exportCsvNow(); return;
@@ -4967,26 +4968,26 @@ async function salePublish(list, sess = current) {
     for (const it of list) it.vtAt = Date.now();
     saleLink(list, "vt", sess).catch((e) => console.warn(e));
     saveSession(sess); if (view === "card") renderCardPage();
-    toast(`Description copiée${ps.length ? ` · ${ps.length} photo${ps.length > 1 ? "s" : ""} partagée${ps.length > 1 ? "s" : ""}` : ""} : colle-la dans l'annonce Vinted`, 5000); return;
+    toast(_t("app.descriptionCopieeColleLaDans", ps.length ? _t("app.photoPartagee", ps.length, ps.length > 1 ? "s" : "", ps.length > 1 ? "s" : "") : ""), 5000); return;
   }
-  if (!sb || !user) { toast("Connecte-toi (Réglages › Compte) pour publier sur eBay"); return; }
+  if (!sb || !user) { toast(_t("app.connecteToiReglagesComptePour2")); return; }
   if (salePublishing) return;
   const bad = list.map((it) => [it, ebBlockers(it)]).filter(([, b]) => b.length), ok = list.filter((it) => !bad.some(([x]) => x === it));
-  if (!ok.length) { toast(`Impossible de publier « ${bad[0][0].nameFR} » : ${bad[0][1].join(", ")}`, 5000); return; }
-  if (!confirm(`Publier ${ok.length} annonce${ok.length > 1 ? "s" : ""} sur eBay (${eur(ok.reduce((t, it) => t + salePrice(it, "eb") * it.qty, 0))}) ?${bad.length ? `\n${bad.length} carte${bad.length > 1 ? "s" : ""} mise${bad.length > 1 ? "s" : ""} de côté : ${bad[0][1][0]}…` : ""}`)) return;
+  if (!ok.length) { toast(_t("app.impossibleDePublier", bad[0][0].nameFR, bad[0][1].join(", ")), 5000); return; }
+  if (!confirm(_t("app.publierAnnonceSurEbay", ok.length, ok.length > 1 ? "s" : "", eur(ok.reduce((t, it) => t + salePrice(it, "eb") * it.qty, 0)), bad.length ? _t("app.carteMiseDeCote", bad.length, bad.length > 1 ? "s" : "", bad.length > 1 ? "s" : "", bad[0][1][0]) : ""))) return;
   salePublishing = true; let done = 0, fail = "";
   try {
-    toast("Connexion à eBay…");
+    toast(_t("app.connexionEbay"));
     const st = await ebSeller();
-    await saleLink(ok, "eb", sess).catch((e) => { console.warn(e); toast("Collection non mise à jour : " + (e.message || e)); });
+    await saleLink(ok, "eb", sess).catch((e) => { console.warn(e); toast(_t("app.collectionNonMiseJour") + (e.message || e)); });
     for (const it of ok) {
-      toast(`Publication ${done + 1}/${ok.length}…`);
+      toast(_t("app.publication", done + 1, ok.length));
       try { await ebPublishOne(it, st); saleLinkEbay(it); done++; saveSession(sess); } catch (e) { console.warn(e); fail = `${it.nameFR} : ${e.message}`; break; }
     }
   } catch (e) { fail = e.message; }
   salePublishing = false;
   if (view === "card") renderCardPage(); else renderList();
-  toast(fail ? `${done} publiée${done > 1 ? "s" : ""} · arrêt : ${fail}` : `${done} annonce${done > 1 ? "s" : ""} en ligne sur eBay`, fail ? 7000 : 4000);
+  toast(fail ? _t("app.publieeArret", done, done > 1 ? "s" : "", fail) : _t("app.annonceEnLigneSurEbay", done, done > 1 ? "s" : ""), fail ? 7000 : 4000);
 }
 
 /* ----- pages: auth → home → scanner / lists / settings ----- */
@@ -5012,11 +5013,11 @@ function showView(v, keepList = false) {
   if (v === "scan") autoStartCamera(); // the camera starts by itself when the Scanner opens
   if (v === "scan" && !store.get("cs-offline-asked", false)) { // first visit: which games to keep on the phone
     store.set("cs-offline-asked", true);
-    offline.open("Choisis les jeux à garder sur ton téléphone : ils se scanneront même sans réseau. Tu pourras changer ça avec le bouton de téléchargement du scanner ou dans les Réglages.");
+    offline.open(_t("app.choisisLesJeuxGarderSur"));
   }
   if (v === "settings") { offline.summary().then((t) => { $("offlineInfo").textContent = t; }); accLoad(); renderLocSettings(); setOpen(null); }
   if (v === "home") renderHome();
-  if (v === "grade") import("./grade.js?v=5").then((m) => m.open($("view-grade"))).catch((e) => { console.error(e); toast("Pré-grading indisponible : vérifie ta connexion"); });
+  if (v === "grade") import("./grade.js?v=6").then((m) => m.open($("view-grade"))).catch((e) => { console.error(e); toast(_t("app.preGradingIndisponibleVerifieTa")); });
   if (v === "list") { if (keepList) setListHub(false); else setListHub(true); growTitle(); }
   fitText();
 }
@@ -5071,7 +5072,7 @@ function renderInstallTip() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), phone = ios || /Android/.test(navigator.userAgent);
   tip.hidden = installed || !phone || store.get("cs-install-tip", "") !== "" || (!ios && !installEvt);
   if (tip.hidden) return;
-  $("installTxt").textContent = ios ? "Dans Safari : bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil »." : "Elle s'ouvrira comme une vraie appli, en plein écran, même sans réseau.";
+  $("installTxt").textContent = ios ? _t("app.dansSafariBoutonPartagerCarre") : _t("app.elleOuvriraCommeUneVraie");
   $("installBtn").hidden = !installEvt;
 }
 $("installBtn").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === "accepted") store.set("cs-install-tip", "done"); renderInstallTip(); });
@@ -5123,16 +5124,16 @@ function ordHead(l, { open = false, n = 0, amt = 0, got = 0 } = {}) {
   // mode d'envoi (relevé sur Cardmarket par l'extension, envoyé sans l'adresse) : « Ajouter le suivi » seulement si l'envoi
   // est suivi ; mode pas encore connu : le bouton reste, au cas où
   const m = ORD.rel?.modes?.[l.orderId], nonSuivi = m && !m.suivi;
-  const right = s ? `<button class="btn small ord-trackbtn${s.draft ? " draft" : s.sent_at ? " sent" : ""}" type="button" data-trackinfo="${esc(l.orderId)}" data-pos="${pos}" title="Changer ou supprimer le numéro de suivi"><span>${esc(s.tracking)}</span><small>${esc(CARRIER_NAME[s.carrier] || "")}${s.draft ? " · à confirmer" : s.sent_at ? " · sur Cardmarket ✓" : " · en attente"}</small></button>`
-    : nonSuivi ? `<span class="ord-nontrack">Pas de suivi</span>`
-    : `<button class="btn small ord-addtrack" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}"><svg class="ico sm"><use href="#i-scan"/></svg> Ajouter le suivi</button>`;
+  const right = s ? `<button class="btn small ord-trackbtn${s.draft ? " draft" : s.sent_at ? " sent" : ""}" type="button" data-trackinfo="${esc(l.orderId)}" data-pos="${pos}" title="${_t("app.changerOuSupprimerLeNumero")}"><span>${esc(s.tracking)}</span><small>${esc(CARRIER_NAME[s.carrier] || "")}${s.draft ? _t("app.confirmer4") : s.sent_at ? _t("app.surCardmarket") : _t("app.enAttente")}</small></button>`
+    : nonSuivi ? `<span class="ord-nontrack">${_t("app.pasDeSuivi")}</span>`
+    : `<button class="btn small ord-addtrack" type="button" data-track="${esc(l.orderId)}" data-pos="${pos}"><svg class="ico sm"><use href="#i-scan"/></svg> ${_t("app.ajouterLeSuivi")}</button>`;
   return `<div class="ord-ohead" data-otog="${esc(l.orderId)}" role="button" tabindex="0" aria-expanded="${open}"><svg class="ico sm ord-chev"><use href="#i-chev"/></svg>
-    <span class="ord-otxt"><b class="ord-group">Commande ${pos}</b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${got ? ` · ${got === n ? "prête ✓" : `${got}/${n} prélevée${got > 1 ? "s" : ""}`}` : ""}</small>${m ? `<small class="ord-mode${m.suivi ? " suivi" : ""}">${esc(m.methode || "Envoi")} · ${m.suivi ? "suivi" : "non suivi"}</small>` : ""}</span>${right}</div>`;
+    <span class="ord-otxt">${_t("app.commandeCarte2", pos, n, n > 1 ? "s" : "", esc(eur(amt)), got ? ` · ${got === n ? _t("app.prete") : _t("app.nPrelevee", got, n, got > 1 ? "s" : "")}` : "", m ? `<small class="ord-mode${m.suivi ? " suivi" : ""}">${esc(m.methode || _t("app.envoi2"))} · ${m.suivi ? _t("app.suiviMot") : _t("app.nonSuivi")}</small>` : "")}</span>${right}</div>`;
 }
 function ordAgo(t) {
   t = typeof t === "number" ? t : Date.parse(t || "") || 0;   // la relève est datée en texte (ISO) par le programme local
   const m = Math.round((Date.now() - t) / 60000);
-  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  return m < 1 ? _t("app.instant") : m < 60 ? _t("app.ilMin", m) : m < 1440 ? _t("app.il", Math.round(m / 60)) : new Date(t).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" });
 }
 function renderOrders() {
   const box = $("ordersBody"), L = ORD.rel ? releveLines(ORD.rel) : [];
@@ -5145,10 +5146,10 @@ function renderOrders() {
   if (view === "home") renderHomeTodo();
   if (view !== "orders") return;
   const empty = (t, s, btn = "") => `<div class="empty ord-empty"><svg class="ico xl" aria-hidden="true"><use href="#i-box"/></svg><p>${t}</p><p class="muted small">${s}</p>${btn}</div>`;
-  if (ORD.err === "compte") { box.innerHTML = empty("Connecte-toi pour voir tes commandes", "Les commandes viennent de ton compte SkanR.", `<button class="btn primary" type="button" data-ord="auth">Se connecter</button>`); return; }
-  if (ORD.loading && !ORD.rel) { box.innerHTML = `<p class="muted center">Lecture des commandes…</p>`; return; }
-  if (ORD.err === "erreur") { box.innerHTML = empty("Commandes indisponibles", "Pas de réseau, ou la page n'est pas encore prête sur ton compte. Réessaie avec « Relire »."); return; }
-  if (ORD.err === "vide" || !ORD.rel?.at) { box.innerHTML = empty("Pas encore de commandes ici", "Ouvre SkanR sur ton ordinateur (page Ventes) : il envoie tes commandes Cardmarket payées sur ton compte."); return; }
+  if (ORD.err === "compte") { box.innerHTML = empty(_t("app.connecteToiPourVoirTes"), _t("app.lesCommandesViennentDeTon"), `<button class="btn primary" type="button" data-ord="auth">${_t("app.seConnecter")}</button>`); return; }
+  if (ORD.loading && !ORD.rel) { box.innerHTML = `<p class="muted center">${_t("app.lectureDesCommandes")}</p>`; return; }
+  if (ORD.err === "erreur") { box.innerHTML = empty(_t("app.commandesIndisponibles"), _t("app.pasDeReseauOuLa")); return; }
+  if (ORD.err === "vide" || !ORD.rel?.at) { box.innerHTML = empty(_t("app.pasEncoreDeCommandesIci"), _t("app.ouvreSkanrSurTonOrdinateur")); return; }
   // cases cochées : on oublie celles des commandes expédiées depuis
   const pk = ordPicked(), keys = new Set(L.map((l) => l.key));
   if ([...pk].some((k) => !keys.has(k))) { for (const k of [...pk]) if (!keys.has(k)) pk.delete(k); store.set(ORD_PICK, [...pk]); }
@@ -5157,10 +5158,10 @@ function renderOrders() {
   const blocked = "";   // l'erreur de relève est dans les notifications de l'Accueil (cloche), plus en bandeau
   const byLoc = (x, y) => (!ordBinder(x.comment)) - (!ordBinder(y.comment)) || ordNat.compare(x.comment || "", y.comment || "");
   const list = [...L].sort(ORD.view === "order" ? (x, y) => x.pos - y.pos || byLoc(x, y) : byLoc);
-  const group = (l) => ORD.view === "order" ? `Commande ${l.pos || ""}` : ordBinder(l.comment) ? `Classeur ${ordBinder(l.comment)}` : "Sans emplacement";
+  const group = (l) => ORD.view === "order" ? _t("app.commande", l.pos || "") : ordBinder(l.comment) ? _t("app.classeur", ordBinder(l.comment)) : _t("app.sansEmplacement");
   const row = (l) => {
     const on = pk.has(l.key), name = l.nameOther || l.name;
-    return `<label class="ord-it${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""} aria-label="Carte prélevée, commande ${esc(String(l.pos || ""))}">${ORD.view === "order" ? `<span class="ord-th" aria-hidden="true">${thumb({ game: l.game || "ygo", cm: l.pid, name: l.name, nameEN: l.name, nameFR: l.nameOther, rarity: l.rarity, qty: l.qty })}<i class="ord-ok"><svg class="ico"><use href="#i-check"/></svg></i></span>` : `<span class="ord-num" aria-hidden="true">${esc(String(l.pos || "—"))}</span>`}
+    return `<label class="ord-it${on ? " done" : ""}" data-key="${esc(l.key)}"><input type="checkbox"${on ? " checked" : ""} aria-label="${_t("app.cartePreleveeCommande", esc(String(l.pos || "")))}">${ORD.view === "order" ? `<span class="ord-th" aria-hidden="true">${thumb({ game: l.game || "ygo", cm: l.pid, name: l.name, nameEN: l.name, nameFR: l.nameOther, rarity: l.rarity, qty: l.qty })}<i class="ord-ok"><svg class="ico"><use href="#i-check"/></svg></i></span>` : `<span class="ord-num" aria-hidden="true">${esc(String(l.pos || "—"))}</span>`}
       <span class="ord-main"><b>${l.qty > 1 ? `<em class="ord-q">×${l.qty}</em> ` : ""}${esc(name)}</b>
         <small>${ordExt(l)}${l.rarity && ORD.view !== "order" ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}<span class="ord-lang">${esc(LANG_SHORT[l.lang] || l.lang || "")}</span>${l.first ? `<span class="ord-lang">1re</span>` : ""}</small></span>
       <span class="ord-side"><b class="ord-loc">${esc(l.comment || "—")}</b><span class="price">${esc(eur(l.price))}</span></span></label>`;
@@ -5176,21 +5177,21 @@ function renderOrders() {
     }).join("");
   } else {
     let last = ""; const per = {}; for (const l of list) per[group(l)] = (per[group(l)] || 0) + l.qty;
-    rows = list.map((l) => { const g = group(l), head = g === last ? "" : `<h3 class="ord-group ord-gt">${esc(g)}<span>${per[g]} carte${per[g] > 1 ? "s" : ""}</span></h3>`; last = g; return head + row(l); }).join("");
+    rows = list.map((l) => { const g = group(l), head = g === last ? "" : `<h3 class="ord-group ord-gt">${esc(g)}<span>${nCards(per[g])}</span></h3>`; last = g; return head + row(l); }).join("");
   }
   const nTrack = [...orders.keys()].filter((id) => trackOf(id)).length;
   // suivis à confirmer : ceux des commandes parties depuis sont oubliés
   const dr = trackDrafts(); if (Object.keys(dr).some((id) => !orders.has(id))) { for (const id of Object.keys(dr)) if (!orders.has(id)) delete dr[id]; store.set(ORD_DRAFT, dr); }
   const nDraft = Object.keys(dr).length;
-  const confirm = nDraft ? `<div class="ord-confirm"><span><b>${nDraft} suivi${nDraft > 1 ? "s" : ""} à confirmer</b><small>${nDraft > 1 ? "Ils partent" : "Il part"} sur Cardmarket une fois confirmé${nDraft > 1 ? "s" : ""}</small></span><button class="btn primary small" type="button" data-ord="confirm">Confirmer</button></div>` : "";
-  box.innerHTML = `<div class="ord-when-row"><p class="muted small ord-when">Relève ${esc(ordAgo(rel.at))}${ORD.loading ? " · lecture…" : ""}</p>
-      <button class="ord-remote${REMOTE.state === "wait" ? " busy" : ""}" type="button" data-ord="remote"${REMOTE.state === "wait" ? " disabled" : ""}><svg class="ico sm"><use href="#i-refresh"/></svg> Relever sur le PC</button></div>
+  const confirm = nDraft ? `<div class="ord-confirm"><span>${_t("app.suiviConfirmerSurCardmarketUne", nDraft, nDraft > 1 ? "s" : "", nDraft > 1 ? _t("app.ilsPartent") : _t("app.ilPart"), nDraft > 1 ? "s" : "")}</span><button class="btn primary small" type="button" data-ord="confirm">${_t("app.confirmer3")}</button></div>` : "";
+  box.innerHTML = `<div class="ord-when-row"><p class="muted small ord-when">${_t("app.releve", esc(ordAgo(rel.at)), ORD.loading ? " · lecture…" : "")}</p>
+      <button class="ord-remote${REMOTE.state === "wait" ? " busy" : ""}" type="button" data-ord="remote"${REMOTE.state === "wait" ? " disabled" : ""}><svg class="ico sm"><use href="#i-refresh"/></svg> ${_t("app.releverSurLePc")}</button></div>
     ${REMOTE.state ? `<p class="ord-remote-st ${REMOTE.state}">${esc(REMOTE.msg)}</p>` : ""}${blocked}
-    <div class="ord-kpis"><div class="tile b-sale"><span class="tile-t"><strong>${orders.size}</strong><span>Commande${orders.size > 1 ? "s" : ""}</span></span></div><div class="tile b-lists"><span class="tile-t"><strong>${arts}</strong><span>Article${arts > 1 ? "s" : ""}</span></span></div><div class="tile b-coll"><span class="tile-t"><strong>${esc(eur(Math.round(tot)).replace(/,00/, ""))}</strong><span>Montant</span></span></div></div>
-    ${L.length ? `<div class="segmented ord-view" role="tablist"><button class="seg${ORD.view === "loc" ? " on" : ""}" type="button" data-ov="loc">Par emplacement</button><button class="seg${ORD.view === "order" ? " on" : ""}" type="button" data-ov="order">Par commande</button></div>
-    <p class="muted small ord-tracks">Suivis : <b>${nTrack}</b> / ${orders.size}${ORD.view === "order" ? "" : " · ajoute-les dans « Par commande »"}</p>
-    <div class="ord-prog"><span><b>${done}</b> / ${arts} carte${arts > 1 ? "s" : ""} prélevée${done > 1 ? "s" : ""}</span><i><i style="width:${arts ? (done / arts) * 100 : 0}%"></i></i>${done ? `<button class="link-btn" type="button" data-ord="reset">Tout décocher</button>` : ""}</div>
-    ${confirm}<div class="ord-list">${rows}</div>` : `<div class="empty ord-empty"><p>Aucune commande payée en attente</p><p class="muted small">Tout est expédié.</p></div>`}`;
+    <div class="ord-kpis"><div class="tile b-sale"><span class="tile-t"><strong>${orders.size}</strong><span>${_t("app.commande2", orders.size > 1 ? "s" : "")}</span></span></div><div class="tile b-lists"><span class="tile-t"><strong>${arts}</strong><span>${_t("app.article", arts > 1 ? "s" : "")}</span></span></div><div class="tile b-coll"><span class="tile-t"><strong>${esc(eur(Math.round(tot)).replace(/,00/, ""))}</strong><span>${_t("app.montant")}</span></span></div></div>
+    ${L.length ? `<div class="segmented ord-view" role="tablist"><button class="seg${ORD.view === "loc" ? " on" : ""}" type="button" data-ov="loc">${_t("app.parEmplacement")}</button><button class="seg${ORD.view === "order" ? " on" : ""}" type="button" data-ov="order">${_t("app.parCommande")}</button></div>
+    <p class="muted small ord-tracks">${_t("app.suivis2", nTrack, orders.size, ORD.view === "order" ? "" : _t("app.ajouteLesDansParCommande"))}</p>
+    <div class="ord-prog"><span><b>${done}</b> / ${_t("app.nCartePrelevee", arts, arts > 1 ? "s" : "", done > 1 ? "s" : "")}</span><i><i style="width:${arts ? (done / arts) * 100 : 0}%"></i></i>${done ? `<button class="link-btn" type="button" data-ord="reset">${_t("app.toutDecocher")}</button>` : ""}</div>
+    ${confirm}<div class="ord-list">${rows}</div>` : `<div class="empty ord-empty"><p>${_t("app.aucuneCommandePayeeEnAttente")}</p><p class="muted small">${_t("app.toutEstExpedie")}</p></div>`}`;
 }
 $("ordersBody").addEventListener("change", (e) => {
   const row = e.target.closest(".ord-it"); if (!row) return;
@@ -5214,22 +5215,22 @@ $("ordersReload").addEventListener("click", () => loadOrders());
    (releve_ack). Ici : on suit la réponse, puis l'arrivée de la nouvelle relève (4 min au plus). */
 function remoteSet(state, msg) { REMOTE.state = state; REMOTE.msg = msg; renderOrders(); }
 async function askRemoteReleve() {
-  if (!user || !sb) { toast("Connecte-toi pour relever depuis ton ordinateur"); return; }
+  if (!user || !sb) { toast(_t("app.connecteToiPourReleverDepuis")); return; }
   const req = Date.now();
   const { error } = await sb.auth.updateUser({ data: { releve_req: req } }).catch((e) => ({ error: e }));
-  if (error) { remoteSet("err", "Demande non envoyée (réseau ?)"); return; }
-  Object.assign(REMOTE, { req }); remoteSet("wait", "Demande envoyée : le site SkanR ouvert sur ton ordinateur va la recevoir…");
+  if (error) { remoteSet("err", _t("app.demandeNonEnvoyeeReseau")); return; }
+  Object.assign(REMOTE, { req }); remoteSet("wait", _t("app.demandeEnvoyeeLeSiteSkanr"));
   clearTimeout(REMOTE.t);
   const tick = async (n) => {
     if (REMOTE.req !== req) return;
-    if (n > 24) { remoteSet("err", "Pas de réponse de l'ordinateur : le site SkanR et un onglet Cardmarket y sont-ils ouverts ?"); return; }
+    if (n > 24) { remoteSet("err", _t("app.pasDeReponseDeOrdinateur")); return; }
     const { data } = await sb.auth.getUser().catch(() => ({ data: null }));
     const ack = data?.user?.user_metadata?.releve_ack;
-    if (ack?.req === req && !ack.ok) { remoteSet("err", `L'ordinateur ne peut pas relever : ${ack.message}`); return; }
-    if (ack?.req === req && REMOTE.state === "wait" && !/relève en cours/.test(REMOTE.msg)) remoteSet("wait", "Relève en cours sur l'ordinateur (une minute environ)…");
+    if (ack?.req === req && !ack.ok) { remoteSet("err", _t("app.ordinateurNePeutPasRelever", ack.message)); return; }
+    if (ack?.req === req && REMOTE.state === "wait" && !/relève en cours/.test(REMOTE.msg)) remoteSet("wait", _t("app.releveEnCoursSurOrdinateur"));
     if (ack?.req === req) {
       await loadOrders();
-      if (Date.parse(ORD.rel?.at || "") > req) { remoteSet("ok", "Relève faite ✓"); toast("Commandes à jour"); return; }
+      if (Date.parse(ORD.rel?.at || "") > req) { remoteSet("ok", _t("app.releveFaite")); toast(_t("app.commandesJour")); return; }
     }
     REMOTE.t = setTimeout(() => tick(n + 1), 10000);
   };
@@ -5241,7 +5242,7 @@ async function askRemoteReleve() {
    libéré à la fermeture. Un numéro n'est retenu que s'il passe le chiffre de contrôle (format international) ou s'il
    est lu deux fois de suite à l'identique ; on le vérifie et on le valide avant qu'il parte sur le compte. */
 const TRACK = { order: null, pos: "", stream: null, loop: 0, last: "", det: null, hadEngine: false };
-const CARRIER_NAME = { colissimo: "Colissimo", laposte: "La Poste", mondialrelay: "Mondial Relay", autre: "Autre" };
+const CARRIER_NAME = { colissimo: _t("app.colissimo"), laposte: _t("app.laPoste"), mondialrelay: _t("app.mondialRelay"), autre: _t("app.autre") };
 /** Format international (UPU S10, ex. LA123456785FR) : chiffre de contrôle. */
 function s10ok(s) {
   const m = s.match(/^[A-Z]{2}(\d{8})(\d)[A-Z]{2}$/); if (!m) return false;
@@ -5304,19 +5305,19 @@ function trackOrders() {
 }
 function trackSet(orderId, pos) {
   TRACK.order = orderId; TRACK.pos = pos || ""; TRACK.last = ""; TRACK.kind = trackKind(orderId); TRACK.menu = false;
-  $("trackTitle").textContent = `Suivi · commande ${TRACK.pos || orderId}`;
+  $("trackTitle").textContent = _t("app.suiviCommande", TRACK.pos || orderId);
   $("trackRes").hidden = true; $("trackCam").classList.remove("res");
   renderTrackOrd();
 }
 /** Lecture de l'étiquette (le lecteur est chargé une fois, puis gardé jusqu'à la fermeture). */
 function trackGo() {
   const tok = ++TRACK.loop;
-  if (!TRACK.ready) $("trackInfo").textContent = "Chargement du lecteur…";
+  if (!TRACK.ready) $("trackInfo").textContent = _t("app.chargementDuLecteur");
   getEngine().then(() => {
     TRACK.ready = true; if (tok !== TRACK.loop) return;
-    $("trackInfo").textContent = `Vise le numéro de l'étiquette${TRACK.kind ? ` · ${CARRIER_NAME[TRACK.kind]}` : ""}`;
-    TRACK.how = visualScanner?.engine === "gpu" && visualScanner.ocr ? "moteur GPU" : "moteur CPU"; trackTick(tok);
-  }).catch((e) => { console.warn(e); $("trackInfo").textContent = "Lecteur indisponible : saisis le numéro à la main"; });
+    $("trackInfo").textContent = _t("app.viseLeNumeroDeEtiquette", TRACK.kind ? ` · ${CARRIER_NAME[TRACK.kind]}` : "");
+    TRACK.how = visualScanner?.engine === "gpu" && visualScanner.ocr ? _t("app.moteurGpu") : _t("app.moteurCpu"); trackTick(tok);
+  }).catch((e) => { console.warn(e); $("trackInfo").textContent = _t("app.lecteurIndisponibleSaisisLeNumero"); });
 }
 /** Récapitulatif de la commande sous le cadre : cartes à mettre dans le colis ; menu pour choisir une autre commande. */
 function renderTrackOrd() {
@@ -5325,13 +5326,13 @@ function renderTrackOrd() {
   box.hidden = false;
   const n = o.ls.reduce((t, l) => t + l.qty, 0), amt = o.ls.reduce((t, l) => t + (l.price || 0) * l.qty, 0), md = ORD.rel?.modes?.[o.id], s = trackOf(o.id);
   const left = all.filter((x) => !trackOf(x.id)).length;
-  const head = `<div class="to-head"><button class="to-nav" type="button" data-tnav="-1" aria-label="Commande précédente"${i > 0 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button>
-    <button class="to-pick" type="button" data-tmenu aria-expanded="${!!TRACK.menu}"><b>Commande ${esc(String(o.pos))} <svg class="ico sm"><use href="#i-chev"/></svg></b><small>${n} carte${n > 1 ? "s" : ""} · ${esc(eur(amt))}${md?.methode ? ` · ${esc(md.methode)}` : ""}</small></button>
-    <button class="to-nav" type="button" data-tnav="1" aria-label="Commande suivante"${i < all.length - 1 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button></div>`;
-  const state = `<p class="to-state">${s ? `Suivi ${s.draft ? "à confirmer" : "déjà saisi"} : <b>${esc(s.tracking)}</b> (un nouveau scan le remplace)` : `${i + 1} / ${all.length} · ${left ? `${left} sans suivi` : "tous les suivis sont saisis ✓"}`}</p>`;
+  const head = `<div class="to-head"><button class="to-nav" type="button" data-tnav="-1" aria-label="${_t("app.commandePrecedente")}"${i > 0 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button>
+    <button class="to-pick" type="button" data-tmenu aria-expanded="${!!TRACK.menu}">${_t("app.commande3", esc(String(o.pos)))} <svg class="ico sm"><use href="#i-chev"/></svg></b><small>${nCards(n)} · ${esc(eur(amt))}${md?.methode ? ` · ${esc(md.methode)}` : ""}</small></button>
+    <button class="to-nav" type="button" data-tnav="1" aria-label="${_t("app.commandeSuivante")}"${i < all.length - 1 ? "" : " disabled"}><svg class="ico"><use href="#i-chev"/></svg></button></div>`;
+  const state = `<p class="to-state">${s ? _t("app.suiviUnNouveauScanLe", s.draft ? _t("app.confirmer2") : _t("app.dejaSaisi"), esc(s.tracking)) : `${i + 1} / ${all.length} · ${left ? _t("app.sansSuivi2", left) : _t("app.tousLesSuivisSontSaisis")}`}</p>`;
   const body = TRACK.menu
     ? `<div class="to-list">${all.map((x) => { const sx = trackOf(x.id), nx = x.ls.reduce((t, l) => t + l.qty, 0);
-        return `<button class="to-row${x.id === o.id ? " on" : ""}" type="button" data-tgo="${esc(x.id)}"><b>Commande ${esc(String(x.pos))}</b><small>${nx} carte${nx > 1 ? "s" : ""}</small><span class="${sx ? "ok" : ""}">${sx ? esc(sx.tracking) : "sans suivi"}</span></button>`; }).join("")}</div>`
+        return `<button class="to-row${x.id === o.id ? " on" : ""}" type="button" data-tgo="${esc(x.id)}">${_t("app.commandeCarte", esc(String(x.pos)), nx, nx > 1 ? "s" : "")}<span class="${sx ? "ok" : ""}">${sx ? esc(sx.tracking) : _t("app.sansSuivi")}</span></button>`; }).join("")}</div>`
     : `<div class="to-list">${[...o.ls].sort((a, b) => ordNat.compare(a.comment || "", b.comment || "")).map((l) => `<div class="to-card">${l.qty > 1 ? `<em>×${l.qty}</em>` : ""}<span><b>${esc(l.nameOther || l.name)}</b><small>${ordExt(l)}${l.rarity ? rarIcon(l.rarity, l.game || "ygo") : ""}${l.cond ? `<span class="ord-cond ${esc(l.cond)}">${esc(l.cond)}</span>` : ""}</small></span><i>${esc(l.comment || "—")}</i></div>`).join("")}</div>`;
   box.innerHTML = head + state + body;
 }
@@ -5347,14 +5348,14 @@ $("trackOrd").addEventListener("click", (e) => {
 });
 async function openTrack(orderId, pos) {
   trackSet(orderId, pos); TRACK.ready = false;
-  $("trackCam").hidden = false; $("trackInfo").textContent = "Ouverture de la caméra…";
+  $("trackCam").hidden = false; $("trackInfo").textContent = _t("app.ouvertureDeLaCamera");
   TRACK.hadEngine = !!engineP;   // déjà chargé pour le scan de cartes : on le garde à la fermeture
   try {
     TRACK.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     const v = $("trackVideo"); v.srcObject = TRACK.stream; await v.play(); await waitForVideo(v);
   } catch (e) {
     console.warn(e); closeTrack();
-    toast(e && e.name === "NotAllowedError" ? "Accès à la caméra refusé (Réglages › Safari › Caméra)" : "La caméra ne répond pas : saisis le numéro à la main");
+    toast(e && e.name === "NotAllowedError" ? _t("app.accesLaCameraRefuseReglages") : _t("app.laCameraNeRepondPas"));
     return;
   }
   if ("BarcodeDetector" in window) {
@@ -5379,24 +5380,24 @@ async function trackTick(tok) {
         for (const s of texts) found.push(...trackFind(s, mr).filter(trackFits));
         // ce que le lecteur voit, affiché sous le titre : aide à viser (et à comprendre une étiquette qui ne passe pas)
         const seen = texts.map((s) => s.replace(/\s+/g, "")).filter((s) => /\d{4}/.test(s)).sort((a, b) => b.length - a.length)[0];
-        if (!found.length) $("trackInfo").textContent = raw.length ? `Lu : ${seen || "pas de numéro"} · ${TRACK.how}` : `Aucun texte vu · ${TRACK.how}`;
+        if (!found.length) $("trackInfo").textContent = raw.length ? `Lu : ${seen || _t("app.pasDeNumero")} · ${TRACK.how}` : _t("app.aucunTexteVu", TRACK.how);
       }
       const best = found.find((f) => f.sure) || found[0];
       if (best && tok === TRACK.loop) {
         if (best.sure || best.num === TRACK.last) { trackShow(best); return; }
-        TRACK.last = best.num; $("trackInfo").textContent = "Numéro trouvé, garde l'étiquette immobile…";
+        TRACK.last = best.num; $("trackInfo").textContent = _t("app.numeroTrouveGardeEtiquetteImmobile");
       }
-    } catch (e) { console.warn(e); if (tok === TRACK.loop) $("trackInfo").textContent = `Erreur du lecteur : ${String(e?.message || e).slice(0, 60)}`; }
+    } catch (e) { console.warn(e); if (tok === TRACK.loop) $("trackInfo").textContent = _t("app.erreurDuLecteur", String(e?.message || e).slice(0, 60)); }
   }
   setTimeout(() => trackTick(tok), 150);
 }
 function trackShow(f) {
   TRACK.loop++;   // la lecture s'arrête
-  $("trackInfo").textContent = f ? "Numéro lu" : "Saisie à la main";
+  $("trackInfo").textContent = f ? _t("app.numeroLu") : _t("app.saisieLaMain");
   $("trackNum").value = f?.num || "";
   const car = TRACK.kind || f?.carrier || "colissimo";
   $("trackCarrier").querySelectorAll("[data-carrier]").forEach((b) => b.classList.toggle("on", b.dataset.carrier === car));
-  $("trackHint").textContent = f ? "Vérifie le numéro : l'acheteur le verra sur Cardmarket." : "Tape le numéro tel qu'il est sur l'étiquette.";
+  $("trackHint").textContent = f ? _t("app.verifieLeNumeroAcheteurLe") : _t("app.tapeLeNumeroTelQu");
   $("trackRes").hidden = false; $("trackCam").classList.add("res");
   if (!f) $("trackNum").focus();
 }
@@ -5413,20 +5414,20 @@ async function releaseOcrEngine() {
 }
 async function saveTrack() {
   const num = $("trackNum").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (num.length < 8) { toast("Numéro trop court"); return; }
+  if (num.length < 8) { toast(_t("app.numeroTropCourt")); return; }
   const carrier = $("trackCarrier").querySelector(".on")?.dataset.carrier || "autre";
   // gardé sur le téléphone : il partira avec « Confirmer les suivis »
   const dr = trackDrafts(); dr[TRACK.order] = { order_id: TRACK.order, tracking: num, carrier, draft: true }; store.set(ORD_DRAFT, dr);
   renderOrders();
   const all = trackOrders(), i = all.findIndex((o) => o.id === TRACK.order);
   const next = [...all.slice(i + 1), ...all.slice(0, Math.max(0, i))].find((o) => !trackOf(o.id));
-  if (next) { toast(`Suivi noté : ${num} · commande ${next.pos}`); trackSet(next.id, next.pos); trackGo(); }
-  else { closeTrack(); toast("Tous les suivis sont notés : confirme-les en haut de la liste"); }
+  if (next) { toast(_t("app.suiviNoteCommande", num, next.pos)); trackSet(next.id, next.pos); trackGo(); }
+  else { closeTrack(); toast(_t("app.tousLesSuivisSontNotes")); }
 }
 /** Envoie les suivis à confirmer sur le compte : le site les donnera à l'extension, qui les saisira sur Cardmarket. */
 async function confirmTracks(btn) {
   const dr = trackDrafts(), rows = Object.values(dr); if (!rows.length) return;
-  if (!user || !sb) { toast("Connecte-toi pour confirmer les suivis"); return; }
+  if (!user || !sb) { toast(_t("app.connecteToiPourConfirmerLes")); return; }
   if (btn) btn.disabled = true;
   try {
     const at = new Date().toISOString();
@@ -5434,8 +5435,8 @@ async function confirmTracks(btn) {
     if (error) throw error;
     for (const r of rows) ORD.suivis[r.order_id] = { order_id: r.order_id, tracking: r.tracking, carrier: r.carrier, sent_at: null };
     store.set(ORD_DRAFT, {}); renderOrders();
-    toast(`${rows.length} suivi${rows.length > 1 ? "s" : ""} confirmé${rows.length > 1 ? "s" : ""} : le site les saisira sur Cardmarket`);
-  } catch (e) { console.warn(e); toast("Suivis non envoyés (réseau ?) : réessaie"); if (btn) btn.disabled = false; }
+    toast(_t("app.suiviConfirmeLeSiteLes", rows.length, rows.length > 1 ? "s" : "", rows.length > 1 ? "s" : ""));
+  } catch (e) { console.warn(e); toast(_t("app.suivisNonEnvoyesReseauReessaie")); if (btn) btn.disabled = false; }
 }
 /* Feuille d'un suivi déjà enregistré : le changer (nouveau scan) ou le supprimer du compte. Supprimer ici ne l'enlève pas de
    Cardmarket s'il y a déjà été saisi : à retirer à la main sur la commande. */
@@ -5443,11 +5444,11 @@ let trackSheetId = null, trackDelArmed = 0;
 function openTrackSheet(id, pos) {
   const s = trackOf(id); if (!s) return;
   trackSheetId = id; trackDelArmed = 0;
-  $("trackSheetTitle").textContent = `Suivi · commande ${pos || id}`;
+  $("trackSheetTitle").textContent = _t("app.suiviCommande", pos || id);
   $("trackSheetBody").innerHTML = `<div class="ts-num">${esc(s.tracking)}</div>
-    <p class="muted small">${esc(CARRIER_NAME[s.carrier] || "Transporteur inconnu")} · ${s.draft ? "à confirmer : pas encore envoyé (bouton « Confirmer » en haut de la liste)" : s.sent_at ? "saisi sur Cardmarket ✓" : "en attente : l'extension le saisira sur Cardmarket"}</p>
-    ${s.sent_at ? `<p class="ts-warn small">Déjà saisi sur Cardmarket : le supprimer ici ne l'enlève pas de la commande Cardmarket.</p>` : ""}
-    <div class="ts-acts"><button class="btn" type="button" data-ts="change"><svg class="ico sm"><use href="#i-scan"/></svg> Changer</button><button class="btn danger" type="button" data-ts="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span>Supprimer</span></button></div>`;
+    <p class="muted small">${esc(CARRIER_NAME[s.carrier] || _t("app.transporteurInconnu"))} · ${s.draft ? _t("app.confirmerPasEncoreEnvoyeBouton") : s.sent_at ? _t("app.saisiSurCardmarket") : _t("app.enAttenteExtensionLeSaisira")}</p>
+    ${s.sent_at ? `<p class="ts-warn small">${_t("app.dejaSaisiSurCardmarketLe")}</p>` : ""}
+    <div class="ts-acts"><button class="btn" type="button" data-ts="change"><svg class="ico sm"><use href="#i-scan"/></svg> ${_t("app.changer")}</button><button class="btn danger" type="button" data-ts="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span>${_t("app.supprimer")}</span></button></div>`;
   $("trackSheet").hidden = false;
 }
 const closeTrackSheet = () => { $("trackSheet").hidden = true; trackSheetId = null; };
@@ -5458,15 +5459,15 @@ $("trackSheet").addEventListener("click", async (e) => {
   if (a === "change") { const pos = ($("trackSheetTitle").textContent.match(/commande (.+)$/) || [])[1]; closeTrackSheet(); openTrack(id, pos); return; }
   if (a === "del") {
     const b = e.target.closest("[data-ts]");
-    if (Date.now() - trackDelArmed > 4000) { trackDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => { if (b.isConnected) b.querySelector("span").textContent = "Supprimer"; }, 4000); return; }
+    if (Date.now() - trackDelArmed > 4000) { trackDelArmed = Date.now(); b.querySelector("span").textContent = _t("app.confirmer"); setTimeout(() => { if (b.isConnected) b.querySelector("span").textContent = _t("app.supprimer"); }, 4000); return; }
     const dr = trackDrafts();
-    if (dr[id]) { delete dr[id]; store.set(ORD_DRAFT, dr); closeTrackSheet(); renderOrders(); toast("Suivi retiré"); return; }   // pas encore envoyé : rien sur le compte
-    if (!user || !sb) { toast("Connecte-toi pour supprimer le suivi"); return; }
+    if (dr[id]) { delete dr[id]; store.set(ORD_DRAFT, dr); closeTrackSheet(); renderOrders(); toast(_t("app.suiviRetire")); return; }   // pas encore envoyé : rien sur le compte
+    if (!user || !sb) { toast(_t("app.connecteToiPourSupprimerLe")); return; }
     try {
       const { error } = await sb.from("suivis").delete().eq("user_id", user.id).eq("order_id", id);
       if (error) throw error;
-      delete ORD.suivis[id]; closeTrackSheet(); renderOrders(); toast("Suivi supprimé");
-    } catch (er) { console.warn(er); toast("Suivi non supprimé (réseau ?)"); }
+      delete ORD.suivis[id]; closeTrackSheet(); renderOrders(); toast(_t("app.suiviSupprime"));
+    } catch (er) { console.warn(er); toast(_t("app.suiviNonSupprimeReseau")); }
   }
 });
 $("trackClose").addEventListener("click", closeTrack);
@@ -5481,21 +5482,21 @@ function renderHome() {
   const name = (md.full_name || md.name || md.custom_claims?.global_name || "").split(" ")[0] || (user?.email ? user.email.split("@")[0] : "");
   HOME_NAME = name;
   const { n, v } = sessionStats(current);
-  $("homeScanSub").textContent = n ? `Reprendre « ${current.name} »` : `Session « ${current.name} »`;
-  $("homeScanVal").textContent = n ? `${n} carte${n > 1 ? "s" : ""}${v ? " · " + eur(v) : ""}` : "Aucune carte pour l'instant";
+  $("homeScanSub").textContent = n ? _t("app.reprendre", current.name) : _t("app.session", current.name);
+  $("homeScanVal").textContent = n ? `${nCards(n)}${v ? " · " + eur(v) : ""}` : _t("app.aucuneCartePourInstant");
   $("homeListN").textContent = sessions.length;
   let cards = 0, val = 0, own = 0;
   if (accOn()) ({ n: cards, v: val } = accTotals());   // collection du compte : mêmes totaux que le site (cote du jour)
   else for (const s of sessions) { const st = sessionStats(s); cards += st.n; val += st.v; for (const x of s.items) if (ownPrice(x) != null) own += x.qty; }
-  $("homeCards").textContent = cards; $("homeCardsL").textContent = cards > 1 ? "cartes" : "carte"; $("homeCollN").textContent = cards;
+  $("homeCards").textContent = cards; $("homeCardsL").textContent = cards > 1 ? _t("app.motCartePl") : _t("app.motCarte"); $("homeCollN").textContent = cards;
   $("homeStats").hidden = !cards; $("homeStatsEmpty").hidden = !!cards;   // collection vide : une phrase au lieu de « 0 cartes · — »
   $("homeValue").textContent = val ? eur(val) : "—";
-  $("homeCollSub").textContent = val ? `${eur(val)} de cote` : "Toutes tes cartes";
+  $("homeCollSub").textContent = val ? _t("app.deCote", eur(val)) : _t("app.toutesTesCartes");
   const sale = Object.keys(SALE_PF).map((pf) => [pf, saleSummary(pf).n]);
   $("homeSaleN").textContent = sale.reduce((t, x) => t + x[1], 0);
   $("homeSaleSub").textContent = sale.map(([pf, k]) => `${pf === "cm" ? "CM" : SALE_PF[pf]} ${k}`).join(" · ");
   // même règle que l'écran Ma collection : surtout tes prix → « valeur (tes prix) », sinon la cote
-  $("homeValueL").textContent = own && own >= cards * 0.5 ? "de valeur (tes prix)" : "de cote estimée";
+  $("homeValueL").textContent = own && own >= cards * 0.5 ? _t("app.deValeurTesPrix") : _t("app.deCoteEstimee");
   renderRanger(); accLoad();
   fitText();
   updateHomeSync();
@@ -5507,8 +5508,8 @@ let HOME_NAME = "";
    Chaque alerte a un id ; ouvrir la fenêtre les marque lues (pastille rouge = non lues), « ✕ » l'efface pour de bon. */
 const NOTIF_KEY = "cs-notifs";
 const NOTIF_KINDS = [   // ordre d'affichage
-  { k: "err", t: "Erreurs Cardmarket", c: "warn" },
-  { k: "order", t: "Nouvelles commandes", c: "ok" }];
+  { k: "err", t: _t("app.erreursCardmarket"), c: "warn" },
+  { k: "order", t: _t("app.nouvellesCommandes"), c: "ok" }];
 const notifState = () => { const s = store.get(NOTIF_KEY, null) || {}; s.seen = s.seen || []; s.gone = s.gone || []; s.fresh = s.fresh || {}; return s; };
 const notifSave = (st) => { st.seen = st.seen.slice(-80); st.gone = st.gone.slice(-80); store.set(NOTIF_KEY, st); };
 /* commandes apparues depuis la dernière relève lue : la première fois, on retient celles qui sont là sans rien signaler */
@@ -5524,12 +5525,12 @@ function notifTrackOrders() {
 function notifList() {
   const out = [], rel = ORD.rel, st = notifState();
   if (rel?.erreur && Date.parse(rel.erreur_at || "") > Date.parse(rel.at || "")) out.push({
-    id: "rel:" + rel.erreur_at, kind: "err", t: rel.erreur_at, title: "Relève des commandes arrêtée",
-    text: `Cause : ${rel.erreur}. Dernière relève réussie : ${ordAgo(rel.at)}. Relance-la depuis l'ordinateur.`, go: "orders", act: "Commandes" });
+    id: "rel:" + rel.erreur_at, kind: "err", t: rel.erreur_at, title: _t("app.releveDesCommandesArretee"),
+    text: _t("app.causeDerniereReleveReussieRelance", rel.erreur, ordAgo(rel.at)), go: "orders", act: _t("app.commandes") });
   if (rel) {
     const by = new Map(); for (const l of releveLines(rel)) { if (!st.fresh[l.orderId]) continue; const o = by.get(l.orderId) || { n: 0, v: 0, pos: l.pos }; o.n += l.qty; o.v += (l.price || 0) * l.qty; by.set(l.orderId, o); }
-    for (const [id, o] of by) out.push({ id: "cmd:" + id, kind: "order", t: st.fresh[id], title: `Commande ${o.pos ? "n° " + o.pos : id}`,
-      text: `${o.n} carte${o.n > 1 ? "s" : ""}${o.v ? " · " + eur(o.v) : ""} à préparer.`, go: "orders", act: "Préparer" });
+    for (const [id, o] of by) out.push({ id: "cmd:" + id, kind: "order", t: st.fresh[id], title: _t("app.commande", o.pos ? "n° " + o.pos : id),
+      text: _t("app.cartePreparer", o.n, o.n > 1 ? "s" : "", o.v ? " · " + eur(o.v) : ""), go: "orders", act: _t("app.preparer2") });
   }
   return out.filter((n) => !st.gone.includes(n.id)).sort((a, b) => (Date.parse(b.t || "") || 0) - (Date.parse(a.t || "") || 0));
 }
@@ -5540,10 +5541,10 @@ function renderNotifs() {
   $("notifBtn").classList.toggle("has", !!L.length);
   $("notifClear").hidden = !L.length;
   const item = (n, c) => `<div class="notif-it ${c}${st.seen.includes(n.id) ? "" : " new"}"><i class="notif-dot" aria-hidden="true"></i>
-      <div class="notif-tx"><b>${esc(n.title)}</b><span>${esc(n.text)}</span><small>${esc(ordAgo(n.t))}</small>${n.go ? `<button class="notif-go" type="button" data-ngo="${esc(n.go)}">${esc(n.act || "Voir")}</button>` : ""}</div>
-      <button class="notif-x" type="button" data-nx="${esc(n.id)}" aria-label="Effacer cette notification"><svg class="ico sm"><use href="#i-x"/></svg></button></div>`;
+      <div class="notif-tx"><b>${esc(n.title)}</b><span>${esc(n.text)}</span><small>${esc(ordAgo(n.t))}</small>${n.go ? `<button class="notif-go" type="button" data-ngo="${esc(n.go)}">${esc(n.act || _t("app.voir"))}</button>` : ""}</div>
+      <button class="notif-x" type="button" data-nx="${esc(n.id)}" aria-label="${_t("app.effacerCetteNotification")}"><svg class="ico sm"><use href="#i-x"/></svg></button></div>`;
   $("notifList").innerHTML = L.length ? NOTIF_KINDS.map((g) => { const G = L.filter((n) => n.kind === g.k); return G.length ? `<section class="notif-grp"><h3>${g.t}<em>${G.length}</em></h3>${G.map((n) => item(n, g.c)).join("")}</section>` : ""; }).join("")
-    : `<div class="notif-empty"><svg class="ico"><use href="#i-bell"/></svg><p>Rien de nouveau.</p><small>Les nouvelles commandes et les erreurs de Cardmarket s'afficheront ici.</small></div>`;
+    : `<div class="notif-empty"><svg class="ico"><use href="#i-bell"/></svg><p>${_t("app.rienDeNouveau")}</p>${_t("app.lesNouvellesCommandesEtLes2")}</div>`;
 }
 function notifOpen(open) {
   renderNotifs();   // affichée avant de marquer lues : les nouvelles gardent leur point
@@ -5581,17 +5582,17 @@ const notifFade = () => fadeBox($("notifList"));
 function updateHomeSync(state) {
   const pill = $("homeSync");
   pill.className = "sync-pill " + (user ? (state || (lastSync ? "ok" : "")) : "");
-  $("homeSyncTxt").textContent = !user ? "Sans compte" : state === "busy" ? "Synchro…" : state === "err" ? "Synchro en échec" : HOME_NAME || "Synchronisé";
-  pill.title = !user ? "Tes cartes restent sur ce téléphone" : state === "err" ? "Synchro en échec" : "Synchronisé avec ton compte";
+  $("homeSyncTxt").textContent = !user ? _t("app.sansCompte") : state === "busy" ? _t("app.synchro") : state === "err" ? _t("app.synchroEnEchec") : HOME_NAME || _t("app.synchronise2");
+  pill.title = !user ? _t("app.tesCartesRestentSurCe") : state === "err" ? _t("app.synchroEnEchec") : _t("app.synchroniseAvecTonCompte");
 }
 /** Accueil › « À faire » : seulement ce qui attend (commandes, cartes à classer, annonces sans photo) ; chaque ligne ouvre la bonne liste. */
 function renderHomeTodo() {
   const rows = [], pl = (k, a, b) => `${k} ${k > 1 ? b : a}`;
-  if (ORD.n) rows.push({ go: "orders", k: "#1f6fff", ico: "box", t: `${pl(ORD.n, "commande", "commandes")} à expédier`, s: `${pl(ORD.cards, "carte", "cartes")} à préparer` });
-  if (tidyHas()) { const c = toClassify().reduce((t, x) => t + x.it.qty, 0); if (c) rows.push({ go: "tidy", k: "#8f4dff", ico: "stack", t: `${pl(c, "carte", "cartes")} à classer`, s: "Collection ou mise en vente" }); }
+  if (ORD.n) rows.push({ go: "orders", k: "#1f6fff", ico: "box", t: _t("app.expedier", pl(ORD.n, _t("app.motCommande"), _t("app.motCommandePl"))), s: _t("app.preparer", pl(ORD.cards, _t("app.motCarte"), _t("app.motCartePl"))) });
+  if (tidyHas()) { const c = toClassify().reduce((t, x) => t + x.it.qty, 0); if (c) rows.push({ go: "tidy", k: "#8f4dff", ico: "stack", t: _t("app.classer", pl(c, _t("app.motCarte"), _t("app.motCartePl"))), s: _t("app.collectionOuMiseEnVente") }); }
   for (const pf of ["eb", "vt"]) {
     const l = saleSession(pf, false)?.items || [], miss = l.filter((x) => !x.photos?.length && !salePublished(x)).length;
-    if (miss) rows.push({ go: "sale:" + pf, k: "#ff5b3a", ico: "camera", t: `${pl(miss, "annonce", "annonces")} ${SALE_PF[pf]} sans photo`, s: `Liste ${SALE_PF[pf]} · ${pl(l.reduce((t, x) => t + x.qty, 0), "carte", "cartes")}` });
+    if (miss) rows.push({ go: "sale:" + pf, k: "#ff5b3a", ico: "camera", t: _t("app.sansPhoto", pl(miss, _t("app.motAnnonce"), _t("app.motAnnoncePl")), SALE_PF[pf]), s: _t("app.liste", SALE_PF[pf], pl(l.reduce((t, x) => t + x.qty, 0), _t("app.motCarte"), _t("app.motCartePl"))) });
   }
   $("homeTodoT").hidden = $("homeTodo").hidden = !rows.length;
   $("homeTodo").innerHTML = rows.map((r) => `<button class="todo-row" type="button" data-todo="${r.go}" style="--k:${r.k}">${ico(r.ico)}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>`).join("");
@@ -5628,16 +5629,16 @@ $("status").addEventListener("click", () => { if (!scanning && !starting && view
 /* ================= photo mode: pictures of cards for listings ================= */
 function renderGame() {
   $("gameMode").querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b.dataset.game === game));
-  $("manualCode").placeholder = game === "rb" ? "Code, ex. VEN-136a" : game === "op" ? "Code, ex. OP12-118" : game === "pk" ? "Numéro, ex. 21/149 ou PBL 071" : game === "pj" ? "Numéro, ex. SV4a 360 ou 021/100" : game === "nm" ? "Numéro, ex. 108/130" : game === "mg" ? "Code, ex. FDN 0526 ou M21-123" : "Code ou nom de carte";
+  $("manualCode").placeholder = game === "rb" ? _t("app.codeExVen136a") : game === "op" ? _t("app.codeExOp12118") : game === "pk" ? _t("app.numeroEx21149Ou") : game === "pj" ? _t("app.numeroExSv4a360Ou") : game === "nm" ? _t("app.numeroEx108130") : game === "mg" ? _t("app.codeExFdn0526Ou") : _t("app.codeOuNomDeCarte");
   $("sealedWrap").hidden = !SEALED_GAMES.includes(game);
   $("binderBtn").hidden = game !== "ygo";
   $("foilBtn").hidden = !FOIL_GAMES.includes(game);
   $("foilBtn").classList.toggle("on", scanFoil); $("foilBtn").setAttribute("aria-pressed", scanFoil);
   renderLangBtns();
-  $("gameBtnImg").src = GAME_LOGO[game] || GAME_LOGO.ygo; $("gameBtn").setAttribute("aria-label", `Jeu : ${GAME_NAME[game] || ""} (changer)`);
+  $("gameBtnImg").src = GAME_LOGO[game] || GAME_LOGO.ygo; $("gameBtn").setAttribute("aria-label", _t("app.jeuChanger", GAME_NAME[game] || ""));
   $("railBinder").hidden = game !== "ygo";
-  $("sealedSummary").textContent = `Ajouter un produit scellé ${GAME_NAME[game] || ""}`;
-  $("sealedQuery").placeholder = game === "op" ? "Ex. display OP-05, starter deck" : "Ex. display règne de glace, ETB 151";
+  $("sealedSummary").textContent = _t("app.ajouterUnProduitScelle", GAME_NAME[game] || "");
+  $("sealedQuery").placeholder = game === "op" ? _t("app.exDisplayOp05Starter") : _t("app.exDisplayRegneDeGlace");
   if (SEALED_GAMES.includes(game) && $("sealedWrap").open) ensureSealed(game);
   ensureGame(game);
 }
@@ -5648,8 +5649,8 @@ function renderLangBtns() {
   if (!lb.hidden) {
     const l = scanLangOf(game) === "English" ? "English" : "French";
     lb.innerHTML = `<span class="fin-btn on">${flagSvg(l)}</span>${l === "English" ? "EN" : "FR"}`;
-    lb.setAttribute("aria-label", `Langue des cartes scannées : ${l === "English" ? "anglais" : "français"} (changer)`);
-    lb.title = "Langue des cartes scannées";
+    lb.setAttribute("aria-label", _t("app.langueDesCartesScanneesChanger", l === "English" ? "anglais" : _t("app.francais")));
+    lb.title = _t("app.langueDesCartesScannees");
   }
   us.hidden = game !== "ygo";
   us.innerHTML = `<span class="fin-btn ${scanUS ? "on" : ""}">${US_FLAG}</span>US`;
@@ -5659,16 +5660,16 @@ $("langBtn").addEventListener("click", () => {
   const l = scanLangOf(game) === "English" ? "French" : "English";
   settings.scanLang = { ...(settings.scanLang || {}), [game]: l }; store.set("cs-settings", settings);
   renderLangBtns();
-  toast(`Cartes ${GAME_NAME[game] || ""} scannées en ${l === "English" ? "anglais" : "français"}`);
+  toast(_t("app.cartesScanneesEn", GAME_NAME[game] || "", l === "English" ? "anglais" : _t("app.francais")));
 });
 $("usBtn").addEventListener("click", () => {
   scanUS = !scanUS; renderLangBtns();
-  toast(scanUS ? `American activé : commentaire « ${withUS(settings.comment)} »` : "American désactivé");
+  toast(scanUS ? _t("app.americanActiveCommentaire", withUS(settings.comment)) : _t("app.americanDesactive"));
 });
 $("foilBtn").addEventListener("click", () => {
   scanFoil = !scanFoil;
   $("foilBtn").classList.toggle("on", scanFoil); $("foilBtn").setAttribute("aria-pressed", scanFoil);
-  toast(scanFoil ? "Foil activé : les cartes scannées seront en Foil" : "Foil désactivé");
+  toast(scanFoil ? _t("app.foilActiveLesCartesScannees") : _t("app.foilDesactive"));
 });
 $("gameMode").addEventListener("click", (e) => {
   const b = e.target.closest("[data-game]"); if (!b || b.dataset.game === game) return;
@@ -5677,9 +5678,9 @@ $("gameMode").addEventListener("click", (e) => {
   if (view === "scan") warmVisualScanner(); // no-op unless the new game is Yu-Gi-Oh
   reads = []; last = null; changed = true; failStreak = 0; showHint(null);
   renderGame();
-  toast(`Jeu : ${GAME_NAME[game]}`);
+  toast(_t("app.jeu", GAME_NAME[game]));
   offerOffline(game);
-  if (!scanning) setStatus(`${GAME_NAME[game]} — touche ici pour lancer la caméra`);
+  if (!scanning) setStatus(_t("app.toucheIciPourLancerLa2", GAME_NAME[game]));
 });
 let camMode = settings.camMode === "photo" ? "photo" : "scan";
 /* Mode Photo : « Auto » = chaque carte reconnue est photographiée ; « Manuel » = la carte est scannée, puis le
@@ -5690,21 +5691,21 @@ function renderCamMode() {
   $("stage").classList.toggle("photo-mode", camMode === "photo");
   $("importPhotoBtn").hidden = camMode === "photo";
   $("railCamIco").innerHTML = `<use href="#i-${camMode === "photo" ? "camera" : "scan"}"/>`;
-  $("railCamTxt").textContent = camMode === "photo" ? "Photo" : "Scan";
+  $("railCamTxt").textContent = camMode === "photo" ? _t("app.photo") : _t("app.scan");
   $("railCam").classList.toggle("on", camMode === "photo");
   renderDrawer();
 }
 function enterPhotoMode() {
-  setStatus(!scanning ? "Mode photo : touche ici pour lancer la caméra"
-    : settings.photoMode === "manuel" ? "Photo manuelle : scanne la carte, puis appuie sur le déclencheur"
-    : "Mode photo : chaque carte reconnue est photographiée et ajoutée");
+  setStatus(!scanning ? _t("app.modePhotoToucheIciPour")
+    : settings.photoMode === "manuel" ? _t("app.photoManuelleScanneLaCarte")
+    : _t("app.modePhotoChaqueCarteReconnue"));
 }
 $("camMode").addEventListener("click", (e) => {
   const b = e.target.closest("[data-cam]"); if (!b || b.dataset.cam === camMode) return;
   camMode = b.dataset.cam; settings.camMode = camMode; store.set("cs-settings", settings);
   renderCamMode();
   if (camMode === "photo") enterPhotoMode();
-  else setStatus(scanning ? "Place une carte dans le cadre" : "Touche ici pour lancer la caméra");
+  else setStatus(scanning ? _t("app.placeUneCarteDansLe") : _t("app.toucheIciPourLancerLa"));
 });
 /* ===== Scanner « rail + tiroir » : menu des jeux, rail à droite, tiroir en bas (replié / déplié) ===== */
 const GAME_LOGO = { ygo: "icons/games/yugioh-cut.png", rb: "icons/games/riftbound.svg", op: "icons/games/onepiece-cut.png", pk: "icons/games/pokemon.png", pj: "icons/games/pokemon-jp.png", nm: "icons/games/mythos.png", mg: "icons/games/magic.svg" };
@@ -5727,10 +5728,10 @@ $("photoPm").addEventListener("click", (e) => {
 });
 $("shotBtn").addEventListener("click", () => {
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
-  if (!it) { toast("Scanne d'abord une carte"); return; }
-  if (!scanning) { toast("Lance d'abord la caméra"); return; }
+  if (!it) { toast(_t("app.scanneAbordUneCarte")); return; }
+  if (!scanning) { toast(_t("app.lanceAbordLaCamera")); return; }
   attachPhoto(capturePhoto(), it, it.id);
-  toast(`Photo rangée avec « ${it.nameFR} »`);
+  toast(_t("app.photoRangeeAvec", it.nameFR));
 });
 // le rail reste juste au-dessus du tiroir, quelle que soit sa hauteur
 if (window.ResizeObserver) new ResizeObserver(() => { $("scanRail").style.bottom = `calc(var(--safe-b) + ${$("drawer").offsetHeight + 22}px)`; }).observe($("drawer"));
@@ -5741,21 +5742,21 @@ function renderDrawer() {
   $("drawer").classList.toggle("solid", open || $("last").classList.contains("full"));
   $("drawerMore").hidden = !open;
   $("drawerGrab").setAttribute("aria-expanded", String(open));
-  $("drawerGrab").setAttribute("aria-label", open ? "Replier le tiroir" : "Déplier le tiroir");
+  $("drawerGrab").setAttribute("aria-label", open ? _t("app.replierLeTiroir") : _t("app.deplierLeTiroir"));
   $("scanRail").hidden = open;
   $("photoPm").hidden = !photo;
   $("photoPm").querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b.dataset.pm === (manual ? "manuel" : "auto")));
   const it = lastAdded && items.find((x) => x.id === lastAdded.id);
   $("shotWrap").hidden = !manual || open;   // tiroir déplié : pas de déclencheur
-  $("shotLbl").textContent = it ? `Photographier « ${it.nameFR} »` : "Scanne d'abord une carte";
+  $("shotLbl").textContent = it ? _t("app.photographier", it.nameFR) : _t("app.scanneAbordUneCarte");
   if (!open) return;
   const { n, v } = sessionStats(current);
   $("drName").textContent = current.name; $("drCount").textContent = n; $("drVal").textContent = v ? eur(v) : "";
   $("drList").innerHTML = items.length ? items.slice(0, 40).map((x) => `<div class="dr-it ${lastAdded?.id === x.id ? "sel" : ""}" data-id="${esc(x.id)}">
-      <button class="dr-pick" type="button" aria-label="Voir la fiche">${thumb(x)}<span class="dr-txt"><b>${esc(cardName(x))}</b><small>${metaHtml(x)}</small></span></button>
-      <span class="dr-qty"><button type="button" data-q="-1" aria-label="Un de moins">${ico("minus")}</button><b>${x.qty}</b><button type="button" data-q="1" aria-label="Un de plus">${ico("plus")}</button></span>
-      ${priceHtml(x)}</div>`).join("") + (items.length > 40 ? `<p class="muted small dr-more">… et ${items.length - 40} autres lignes dans Listes</p>` : "")
-    : `<p class="muted small dr-more">Session vide : scanne une carte.</p>`;
+      <button class="dr-pick" type="button" aria-label="${_t("app.voirLaFiche")}">${thumb(x)}<span class="dr-txt"><b>${esc(cardName(x))}</b><small>${metaHtml(x)}</small></span></button>
+      <span class="dr-qty"><button type="button" data-q="-1" aria-label="${_t("app.unDeMoins")}">${ico("minus")}</button><b>${x.qty}</b><button type="button" data-q="1" aria-label="${_t("app.unDePlus")}">${ico("plus")}</button></span>
+      ${priceHtml(x)}</div>`).join("") + (items.length > 40 ? `<p class="muted small dr-more">${_t("app.etAutresLignesDansListes", items.length - 40)}</p>` : "")
+    : `<p class="muted small dr-more">${_t("app.sessionVideScanneUneCarte")}</p>`;
 }
 $("drList").addEventListener("click", (e) => {
   const row = e.target.closest(".dr-it"); if (!row) return;
@@ -5810,18 +5811,18 @@ async function attachPhoto(full, it, itemId, sess = current) {
     const line = sess.items.find((x) => x.id === itemId);
     if (line) { line.photos = [...(line.photos || []), p.id]; saveSession(sess); renderLast(); }
     if (view === "photos") renderPhotos();
-  } catch (e) { console.warn(e); toast("Photo non enregistrée (mémoire du téléphone pleine ?)"); }
+  } catch (e) { console.warn(e); toast(_t("app.photoNonEnregistreeMemoireDu")); }
 }
 $("galleryBtn").addEventListener("click", () => showView("photos"));
 /** Own picture of a sealed product (camera or gallery): stored on this phone, shown first in the list. */
 function pickOwnPhoto(it, sess = current) {
   // Recent Android shows only the photo picker for accept="image/*" (no camera): ask first, then use capture for the camera.
   const ov = document.createElement("div"); ov.className = "vpick photo-src";
-  ov.innerHTML = `<div class="pick-card" role="dialog" aria-label="Ajouter une photo">
-    <p class="pick-title">Ajouter une photo</p>
-    <div class="pick-list"><button type="button" class="pick-opt" data-src="cam">${ico("camera")}<span class="pick-rar">Prendre une photo</span></button>
-    <button type="button" class="pick-opt" data-src="gal">${ico("image")}<span class="pick-rar">Choisir dans la galerie</span></button></div>
-    <button type="button" class="pick-later" data-src="no">Annuler</button></div>`;
+  ov.innerHTML = `<div class="pick-card" role="dialog" aria-label="${_t("app.ajouterUnePhoto")}">
+    <p class="pick-title">${_t("app.ajouterUnePhoto")}</p>
+    <div class="pick-list"><button type="button" class="pick-opt" data-src="cam">${ico("camera")}<span class="pick-rar">${_t("app.prendreUnePhoto")}</span></button>
+    <button type="button" class="pick-opt" data-src="gal">${ico("image")}<span class="pick-rar">${_t("app.choisirDansLaGalerie")}</span></button></div>
+    <button type="button" class="pick-later" data-src="no">${_t("app.annuler")}</button></div>`;
   ov.addEventListener("click", (e) => {
     const b = e.target.closest("[data-src]"); if (!b && e.target !== ov) return;
     ov.remove(); if (b && b.dataset.src !== "no") openOwnPhotoInput(it, sess, b.dataset.src === "cam");
@@ -5841,8 +5842,8 @@ function openOwnPhotoInput(it, sess, camera) {
       const line = sess.items.find((x) => x.id === it.id);
       if (line?.photos?.length > before.length) { const id = line.photos[line.photos.length - 1]; line.photos = [id, ...before]; saveSession(sess); renderLast(); }
       if (cardPg) renderCardPage();
-      toast("Photo ajoutée");
-    } catch (e) { console.warn(e); toast("Cette image n'a pas pu être lue"); }
+      toast(_t("app.photoAjoutee"));
+    } catch (e) { console.warn(e); toast(_t("app.cetteImagePasPuEtre")); }
   });
   inp.click();
 }
@@ -5856,19 +5857,19 @@ async function renderPhotos() {
   const bytes = ps.reduce((n, p) => n + (p.blob?.size || 0) + (p.thumb?.size || 0), 0);
   const size = bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes >= 1e8 ? 0 : 1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(bytes / 1e3))} Ko`;
   $("photoClearBtn").hidden = !ps.length;
-  $("photoInfo").textContent = ps.length ? `${ps.length} photo${ps.length > 1 ? "s" : ""} · ${size} sur ce téléphone (non synchronisées). Touche une photo pour l'ouvrir, la partager ou l'enregistrer dans ta galerie.` : "";
+  $("photoInfo").textContent = ps.length ? _t("app.photoSurCeTelephoneNon", ps.length, ps.length > 1 ? "s" : "", size) : "";
   $("photoSelectBtn").hidden = !ps.length;
-  $("photoSelectBtn").querySelector("span").textContent = photoSelecting ? "Terminer" : "Sélectionner";
+  $("photoSelectBtn").querySelector("span").textContent = photoSelecting ? _t("app.terminer") : _t("app.selectionner");
   $("view-photos").classList.toggle("selecting", photoSelecting);
   $("photoActions").hidden = !photoSelecting;
-  $("photoSelCount").textContent = `${photoSel.size} sélectionnée${photoSel.size > 1 ? "s" : ""}`;
+  $("photoSelCount").textContent = _t("app.selectionnee", photoSel.size, photoSel.size > 1 ? "s" : "");
   $("photoActions").querySelectorAll('[data-pa="share"],[data-pa="del"],[data-pa="send"]').forEach((b) => (b.disabled = !photoSel.size));
   $("photoGrid").innerHTML = ps.map((p) => `
-    <button class="ph ${photoSel.has(p.id) ? "selected" : ""}" data-pid="${p.id}" aria-label="${esc(p.name || p.code || "Photo")}">
+    <button class="ph ${photoSel.has(p.id) ? "selected" : ""}" data-pid="${p.id}" aria-label="${esc(p.name || p.code || _t("app.photo"))}">
       <img src="${blobUrl(p)}" alt="" loading="lazy">
       ${photoSelecting ? `<span class="pick">${photoSel.has(p.id) ? ico("check") : ""}</span>` : ""}
       ${p.code ? `<span class="ph-code">${esc(p.code)}</span>` : ""}
-      ${p.sent && !photoSelecting ? `<span class="ph-sent" title="Sur le site">${ico("cloud")}</span>` : ""}
+      ${p.sent && !photoSelecting ? `<span class="ph-sent" title="${_t("app.surLeSite2")}">${ico("cloud")}</span>` : ""}
     </button>`).join("");
 }
 $("photoSelectBtn").addEventListener("click", () => { photoSelecting = !photoSelecting; photoSel.clear(); renderPhotos(); });
@@ -5891,18 +5892,18 @@ async function sharePhotos(list) {
     fiche dans card_photos (supabase/schema-photos.sql). La photo reste aussi sur le téléphone ; p.sent la marque envoyée. */
 let sendingPhotos = false; const PHOTO_MAX = 200;
 async function sendPhotos(list, btn) {
-  if (!sb || !user) { toast("Connecte-toi (Réglages › Compte) pour envoyer tes photos au site"); return; }
+  if (!sb || !user) { toast(_t("app.connecteToiReglagesComptePour")); return; }
   if (sendingPhotos) return;
   // 200 photos au plus par compte sur le site (aussi vérifié par Supabase) ; une photo déjà là est renvoyée quand même
   const { data: there, error: ec } = await sb.from("card_photos").select("id").eq("deleted", false);
-  if (ec) { toast("Envoi impossible : " + ec.message); return; }
+  if (ec) { toast(_t("app.envoiImpossible") + ec.message); return; }
   const on = new Set((there || []).map((r) => r.id)), fresh = list.filter((p) => !on.has(p.id)), room = Math.max(0, PHOTO_MAX - on.size);
   const todo = [...list.filter((p) => on.has(p.id)), ...fresh.slice(0, room)], over = fresh.length - Math.min(fresh.length, room);
-  if (!todo.length) { toast(`Limite de ${PHOTO_MAX} photos sur le site atteinte : supprimes-en sur le site pour en envoyer d'autres`); return; }
+  if (!todo.length) { toast(_t("app.limiteDePhotosSurLe", PHOTO_MAX)); return; }
   sendingPhotos = true; const span = btn?.querySelector("span"), label = span?.textContent;
   let ok = 0, fail = "";
   for (const p of todo) {
-    if (span) span.textContent = `Envoi ${ok + 1}/${todo.length}…`;
+    if (span) span.textContent = _t("app.envoi", ok + 1, todo.length);
     try {
       const bmp = await createImageBitmap(p.blob), c = grab(bmp, 0, 0, bmp.width, bmp.height, 1600); bmp.close?.();
       const big = await toBlob(c, 0.85), path = `${user.id}/${p.id}.jpg`, thumbPath = `${user.id}/${p.id}-t.jpg`;
@@ -5920,8 +5921,8 @@ async function sendPhotos(list, btn) {
   }
   sendingPhotos = false; if (span) span.textContent = label;
   if (view === "photos") renderPhotos();
-  toast(fail ? `${ok} envoyée${ok > 1 ? "s" : ""}, envoi interrompu : ${fail}`
-    : `${ok} photo${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""} au site${over ? ` · ${over} non envoyée${over > 1 ? "s" : ""} (limite de ${PHOTO_MAX} photos atteinte)` : ""}`, over ? 6000 : undefined);
+  toast(fail ? _t("app.envoyeeEnvoiInterrompu", ok, ok > 1 ? "s" : "", fail)
+    : _t("app.photoEnvoyeeAuSite", ok, ok > 1 ? "s" : "", ok > 1 ? "s" : "", over ? _t("app.nonEnvoyeeLimiteDePhotos", over, over > 1 ? "s" : "", PHOTO_MAX) : ""), over ? 6000 : undefined);
 }
 async function deletePhotos(ids) {
   for (const id of ids) { try { await idb.delPhoto(id); } catch {} dropUrls(id); }
@@ -5930,9 +5931,9 @@ async function deletePhotos(ids) {
 /** Free the space: delete every picture, keep every card, quantity and session (only the links to the pictures go). */
 let photoClearArmed = 0;
 $("photoClearBtn").addEventListener("click", async (e) => {
-  const b = e.currentTarget, label = "Vider toutes les photos";
+  const b = e.currentTarget, label = _t("app.viderToutesLesPhotos");
   if (Date.now() - photoClearArmed > 4000) {
-    photoClearArmed = Date.now(); b.textContent = "Confirmer ? Tes cartes et listes sont conservées";
+    photoClearArmed = Date.now(); b.textContent = _t("app.confirmerTesCartesEtListes");
     setTimeout(() => (b.textContent = label), 4000); return;
   }
   photoClearArmed = 0; b.textContent = label;
@@ -5944,7 +5945,7 @@ $("photoClearBtn").addEventListener("click", async (e) => {
     if (touched) saveSession(s);
   }
   photoSel.clear(); photoSelecting = false; renderPhotos(); renderLast();
-  toast(`${ids.length} photo${ids.length > 1 ? "s" : ""} supprimée${ids.length > 1 ? "s" : ""} · tes cartes sont conservées`);
+  toast(_t("app.photoSupprimeeTesCartesSont", ids.length, ids.length > 1 ? "s" : "", ids.length > 1 ? "s" : ""));
 });
 let photoDelArmed = 0;
 $("photoActions").addEventListener("click", async (e) => {
@@ -5954,8 +5955,8 @@ $("photoActions").addEventListener("click", async (e) => {
   if (b.dataset.pa === "share") return sharePhotos(list);
   if (b.dataset.pa === "send") return sendPhotos(list, b);
   if (b.dataset.pa === "del") {
-    if (Date.now() - photoDelArmed > 4000) { photoDelArmed = Date.now(); b.querySelector("span").textContent = "Confirmer ?"; setTimeout(() => (b.querySelector("span").textContent = "Supprimer"), 4000); return; }
-    photoDelArmed = 0; await deletePhotos(list.map((p) => p.id)); photoSel.clear(); photoSelecting = false; renderPhotos(); toast(`${list.length} photo${list.length > 1 ? "s" : ""} supprimée${list.length > 1 ? "s" : ""}`);
+    if (Date.now() - photoDelArmed > 4000) { photoDelArmed = Date.now(); b.querySelector("span").textContent = _t("app.confirmer"); setTimeout(() => (b.querySelector("span").textContent = _t("app.supprimer")), 4000); return; }
+    photoDelArmed = 0; await deletePhotos(list.map((p) => p.id)); photoSel.clear(); photoSelecting = false; renderPhotos(); toast(_t("app.photoSupprimee", list.length, list.length > 1 ? "s" : "", list.length > 1 ? "s" : ""));
   }
 });
 function openViewer(i) {
@@ -5965,8 +5966,8 @@ function openViewer(i) {
   $("viewerPos").textContent = `${i + 1} / ${photoCache.length}`;
   const d = new Date(p.createdAt);
   const fake = { code: p.code, nameFR: p.name, nameEN: p.name, lang: REGION[(p.code.split("-")[1] || "").replace(/\d.*$/, "")] || "French", cm: 0 };
-  $("viewerInfo").innerHTML = `<strong>${esc(p.name || "Carte non identifiée")}</strong>
-    <span class="muted small">${p.code ? `<span class="code">${esc(p.code)}</span> · ` : ""}${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${p.w}×${p.h}${p.sent ? " · sur le site" : ""}</span>
+  $("viewerInfo").innerHTML = `<strong>${esc(p.name || _t("app.carteNonIdentifiee"))}</strong>
+    <span class="muted small">${p.code ? `<span class="code">${esc(p.code)}</span> · ` : ""}${_t("app.dateA", d.toLocaleDateString(LOCALE), d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }))} · ${p.w}×${p.h}${p.sent ? _t("app.surLeSite") : ""}</span>
     ${p.code ? `<div class="edit-row">${marketLinks(fake)}</div>` : ""}`;
   $("viewer").hidden = false;
 }
@@ -5980,7 +5981,7 @@ $("viewer").addEventListener("click", async (e) => {
   if (a === "share") return sharePhotos([photoCache[viewerIdx]]);
   if (a === "send") { await sendPhotos([photoCache[viewerIdx]]); return openViewer(viewerIdx); }
   if (a === "del") {
-    if (Date.now() - viewerDelArmed > 4000) { viewerDelArmed = Date.now(); toast("Appuie encore sur la corbeille pour supprimer cette photo"); return; }
+    if (Date.now() - viewerDelArmed > 4000) { viewerDelArmed = Date.now(); toast(_t("app.appuieEncoreSurLaCorbeille")); return; }
     viewerDelArmed = 0; await deletePhotos([photoCache[viewerIdx].id]);
     if (!photoCache.length) { $("viewer").hidden = true; renderPhotos(); return; }
     openViewer(Math.min(viewerIdx, photoCache.length - 1));
@@ -6029,12 +6030,12 @@ function suggestCards(q) {
       <span class="thumb sm">${id ? `<img src="img/${id}.webp" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
       <span class="row-text"><span class="name">${esc(fr || en)}</span>${fr && fr !== en ? `<span class="meta">${esc(en)}</span>` : ""}</span>
       <span class="muted small">${(cardPrints.get(i) || []).length} version${(cardPrints.get(i) || []).length > 1 ? "s" : ""}</span></button>`;
-  }).join("") : `<p class="muted small sug-empty">Aucune carte trouvée pour « ${esc(q)} ».</p>`);
+  }).join("") : `<p class="muted small sug-empty">${_t("app.aucuneCarteTrouveePour", esc(q))}</p>`);
 }
 function suggestPrints(i) {
   const [en, fr] = DATA.cards[i];
   const prints = (cardPrints.get(i) || []).slice().sort((a, b) => a.set.localeCompare(b.set, "fr"));
-  showSuggest(`<p class="sug-head"><button type="button" class="link-btn" data-back="1">← Retour</button><strong>${esc(fr || en)}</strong> · choisis la version</p>
+  showSuggest(`<p class="sug-head"><button type="button" class="link-btn" data-back="1">${_t("app.retour")}</button>${_t("app.choisisLaVersion2", esc(fr || en))}</p>
     ${prints.map((p) => `<button type="button" class="sug" data-key="${esc(p.key)}" data-rar="${esc(p.rarity)}" data-cardidx="${i}">
       ${rarBadge(p.rarity, game)}<span class="row-text"><span class="name code">${esc(p.key.replace("-", `-${REGION_OF[settings.lang] || "FR"}`))}</span><span class="meta">${esc(p.set)}</span></span></button>`).join("")}`);
 }
@@ -6057,16 +6058,16 @@ $("manualForm").addEventListener("submit", (e) => {
   const v = $("manualCode").value;
   const m = matchManual(v);
   if (m) { $("manualCode").value = ""; showSuggest(""); commit(makeItem(m), "manual"); return; }
-  if (game === "rb") { toast("Code Riftbound non reconnu. Exemple : VEN-136a ou SFD 087/221"); return; }
-  if (game === "op") { toast("Code One Piece non reconnu. Exemple : OP12-118 ou ST01-001"); return; }
-  if (game === "pk") { toast("Numéro Pokémon non reconnu. Exemple : 21/149 ou PBL 071"); return; }
-  if (game === "pj") { toast("Numéro Pokémon JP non reconnu. Exemple : SV4a 360 ou 021/100"); return; }
-  if (game === "nm") { toast("Numéro Naruto Mythos non reconnu. Exemple : 108/130 ou S2-045"); return; }
-  if (game === "mg") { toast("Code Magic non reconnu. Exemple : FDN 0526 ou M21-123 (pour un nom : « + Singles » dans la liste)"); return; }
+  if (game === "rb") { toast(_t("app.codeRiftboundNonReconnuExemple")); return; }
+  if (game === "op") { toast(_t("app.codeOnePieceNonReconnu")); return; }
+  if (game === "pk") { toast(_t("app.numeroPokemonNonReconnuExemple")); return; }
+  if (game === "pj") { toast(_t("app.numeroPokemonJpNonReconnu")); return; }
+  if (game === "nm") { toast(_t("app.numeroNarutoMythosNonReconnu")); return; }
+  if (game === "mg") { toast(_t("app.codeMagicNonReconnuExemple")); return; }
   const hits = looksLikeCode(v) ? [] : searchNames(v);
   if (hits.length === 1) return suggestPrints(hits[0]);
   if (hits.length) return suggestCards(v);
-  toast("Ni code ni nom reconnu. Exemple : MP20-FR167 ou Galant Granite");
+  toast(_t("app.niCodeNiNomReconnu"));
 });
 let sealedT;
 $("sealedWrap").addEventListener("toggle", () => { if ($("sealedWrap").open) { ensureSealed(game); $("sealedQuery").focus(); } });
@@ -6082,10 +6083,10 @@ $("sealedSuggest").addEventListener("click", (e) => {
 let sheetGame = "pk";
 function openSealedSheet() {
   sheetGame = SEALED_GAMES.includes(listGame) ? listGame : SEALED_GAMES.includes(game) ? game : sheetGame;
-  openBulk("Ajouter un item scellé", `
+  openBulk(_t("app.ajouterUnItemScelle"), `
     <div class="segmented" id="sealedGames" role="tablist">${SEALED_GAMES.map((g) => `<button type="button" class="seg ${g === sheetGame ? "on" : ""}" data-sgame="${g}">${GAME_NAME[g]}</button>`).join("")}</div>
-    <form class="manual" id="sheetSealedForm" autocomplete="off"><input id="sheetSealedQuery" type="search" placeholder="Ex. display règne de glace, ETB 151" aria-label="Rechercher un produit scellé" autocapitalize="off" spellcheck="false"></form>
-    <p class="muted small">Ajouté à la session « ${esc(current.name)} », donc à ta collection.</p>
+    <form class="manual" id="sheetSealedForm" autocomplete="off"><input id="sheetSealedQuery" type="search" placeholder="${_t("app.exDisplayRegneDeGlace")}" aria-label="${_t("app.rechercherUnProduitScelle")}" autocapitalize="off" spellcheck="false"></form>
+    <p class="muted small">${_t("app.ajouteLaSessionDoncTa", esc(current.name))}</p>
     <div class="suggest" id="sheetSealedSuggest" hidden></div>`);
   ensureSealed(sheetGame);
   setTimeout(() => $("sheetSealedQuery")?.focus(), 50);
@@ -6101,7 +6102,7 @@ $("bulkBody").addEventListener("click", (e) => {
   if (sg) {
     sheetGame = sg.dataset.sgame; ensureSealed(sheetGame);
     $("sealedGames").querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b === sg));
-    $("sheetSealedQuery").placeholder = sheetGame === "op" ? "Ex. display OP-05, starter deck" : "Ex. display règne de glace, ETB 151";
+    $("sheetSealedQuery").placeholder = sheetGame === "op" ? _t("app.exDisplayOp05Starter") : _t("app.exDisplayRegneDeGlace");
     suggestSealed($("sheetSealedQuery").value, sheetGame, $("sheetSealedSuggest")); return;
   }
   const b = e.target.closest("[data-sealed]"); if (!b || !SEALED[b.dataset.sg]) return;
@@ -6157,15 +6158,15 @@ function singleVersions(hits, head) {
     return `<button type="button" class="sug" data-single="${i}"><span class="thumb sm">${singleImg(singleGame, h.card)}</span>
       <span class="row-text"><span class="name">${esc(nm[1] || nm[0])}</span><span class="meta"><span class="code">${esc(singleCode(singleGame, h.key))}</span> · ${esc(h.set)}</span><span class="meta">${rarBadge(h.rarity, singleGame)} ${esc(h.rarity)}</span></span>
       ${p ? `<span class="sug-price">${esc(pricePlain(p))}</span>` : ""}</button>`;
-  }).join("") + (hits.length > singleHits.length ? `<p class="muted small sug-empty">${hits.length - singleHits.length} autres versions : précise avec le code d'extension.</p>` : "")
-    : `<p class="muted small sug-empty">Aucune version trouvée.</p>`));
+  }).join("") + (hits.length > singleHits.length ? `<p class="muted small sug-empty">${_t("app.autresVersionsPreciseAvecLe", hits.length - singleHits.length)}</p>` : "")
+    : `<p class="muted small sug-empty">${_t("app.aucuneVersionTrouvee")}</p>`));
 }
 /** Versions of one name (all cards bearing it), newest sets last as in the database. */
 function singleGroup(i) {
   const gr = singleGroups[i], S = singleIndex(singleGame); if (!gr || !S) return;
   const D = dataFor(singleGame), nm = D.cards[gr.cards[0]];
   const hits = gr.cards.flatMap((c) => S.prints.get(c) || []).sort((a, b) => a.set.localeCompare(b.set, "fr") || a.key.localeCompare(b.key));
-  singleVersions(hits, `<p class="sug-head"><button type="button" class="link-btn" data-sback="1">← Retour</button><strong>${esc(nm[1] || nm[0])}</strong> · choisis la version</p>`);
+  singleVersions(hits, `<p class="sug-head"><button type="button" class="link-btn" data-sback="1">${_t("app.retour")}</button>${_t("app.choisisLaVersion2", esc(nm[1] || nm[0]))}</p>`);
 }
 /** Versions matching a set code: exact code first, otherwise every code starting with what was typed. */
 function singleByCode(q) {
@@ -6184,7 +6185,7 @@ function singleByCode(q) {
 async function singleSearch() {
   const q = ($("singleQuery")?.value || "").trim(), g = singleGame;
   if (!q) return singleShow("");
-  if (!dataFor(g)) { singleShow(`<p class="muted small sug-empty">Chargement de la base ${esc(GAME_NAME[g])}…</p>`); await (g === "ygo" ? null : ensureGame(g)); if (g !== singleGame || !dataFor(g)) return; }
+  if (!dataFor(g)) { singleShow(`<p class="muted small sug-empty">${_t("app.chargementDeLaBase", esc(GAME_NAME[g]))}</p>`); await (g === "ygo" ? null : ensureGame(g)); if (g !== singleGame || !dataFor(g)) return; }
   const S = singleIndex(g); if (!S) return;
   if (/\d/.test(q)) {
     const hits = singleByCode(q);
@@ -6206,15 +6207,15 @@ async function singleSearch() {
     return `<button type="button" class="sug" data-sgroup="${i}"><span class="thumb sm">${singleImg(g, gr.cards[0])}</span>
       <span class="row-text"><span class="name">${esc(fr || en)}</span>${fr && fr !== en ? `<span class="meta">${esc(en)}</span>` : ""}</span>
       <span class="muted small">${nv} version${nv > 1 ? "s" : ""}</span></button>`;
-  }).join("") : `<p class="muted small sug-empty">Aucune carte trouvée pour « ${esc(q)} ».</p>`);
+  }).join("") : `<p class="muted small sug-empty">${_t("app.aucuneCarteTrouveePour", esc(q))}</p>`);
 }
-const SINGLE_PH = { ygo: "Ex. MP20-FR167 ou Galant Granite", pk: "Ex. PBL 071, 21/149 ou Pikachu", pj: "Ex. SV4a 360, 021/100 ou Pikachu", op: "Ex. OP05-119 ou Luffy", rb: "Ex. VEN-136 ou Jinx", nm: "Ex. 108/130 ou Naruto" };
+const SINGLE_PH = { ygo: _t("app.exMp20Fr167OuGalant"), pk: _t("app.exPbl07121149"), pj: _t("app.exSv4a360021100"), op: _t("app.exOp05119OuLuffy"), rb: _t("app.exVen136OuJinx"), nm: _t("app.ex108130OuNaruto") };
 function openSinglesSheet() {
   singleGame = SINGLE_GAMES.includes(listGame) ? listGame : SINGLE_GAMES.includes(game) ? game : "ygo";
-  openBulk("Ajouter des cartes à l'unité", `
+  openBulk(_t("app.ajouterDesCartesUnite"), `
     <div class="segmented" id="singleGames" role="tablist">${SINGLE_GAMES.map((g) => `<button type="button" class="seg ${g === singleGame ? "on" : ""}" data-singlegame="${g}">${GAME_NAME[g]}</button>`).join("")}</div>
-    <form class="manual" id="singleForm" autocomplete="off"><input id="singleQuery" type="search" placeholder="${esc(SINGLE_PH[singleGame])}" aria-label="Code d'extension ou nom de la carte" autocapitalize="off" spellcheck="false"></form>
-    <p class="muted small">Ajoutée à la session « ${esc(current.name)} ». Tu règles ensuite langue, état, prix et commentaire.</p>
+    <form class="manual" id="singleForm" autocomplete="off"><input id="singleQuery" type="search" placeholder="${esc(SINGLE_PH[singleGame])}" aria-label="${_t("app.codeExtensionOuNomDe")}" autocapitalize="off" spellcheck="false"></form>
+    <p class="muted small">${_t("app.ajouteeLaSessionTuRegles", esc(current.name))}</p>
     <div class="suggest" id="singleSuggest" hidden></div>`);
   if (singleGame !== "ygo") ensureGame(singleGame);
   setTimeout(() => $("singleQuery")?.focus(), 50);
@@ -6343,13 +6344,13 @@ async function sync() {
     }
     lastSync = Date.now(); store.set("cs-lastsync", lastSync);
     if (skipped.length) {
-      const e = skipped[0].e, name = skipped[0].row.name || "session supprimée";
-      setCloud("err", `${skipped.length} ${(skipped.length) > 1 ? "sessions" : "session"} non envoyée(s), dont « ${name} » (${[e.code, e.message].filter(Boolean).join(" · ").slice(0, 140)}). Les autres sont synchronisées.`);
+      const e = skipped[0].e, name = skipped[0].row.name || _t("app.sessionSupprimee");
+      setCloud("err", _t("app.nonEnvoyeeDontLesAutres", skipped.length, (skipped.length) > 1 ? "sessions" : "session", name, [e.code, e.message].filter(Boolean).join(" · ").slice(0, 140)));
     } else setCloud("ok");
   } catch (e) {
     console.warn(e);
     const detail = [e?.code, e?.message || String(e)].filter(Boolean).join(" · ").slice(0, 160);
-    setCloud("err", `La synchronisation a échoué (${detail}). Nouvel essai automatique.`);
+    setCloud("err", _t("app.laSynchronisationEchoueNouvelEssai", detail));
   } finally {
     syncing = false;
     if (syncAgain) { syncAgain = false; scheduleSync(500); }
@@ -6360,15 +6361,15 @@ function setCloud(state, msg) {
   if (!user) return;
   updateHomeSync(state);
   if (view === "home" && state === "ok") renderHome();
-  $("accStatus").textContent = msg || (state === "busy" ? "Synchronisation…" : lastSync ? `Synchronisé à ${new Date(lastSync).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "Connecté");
+  $("accStatus").textContent = msg || (state === "busy" ? _t("app.synchronisation") : lastSync ? _t("app.synchronise", new Date(lastSync).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })) : _t("app.connecte"));
 }
 function renderAccount() {
   const on = !!user;
-  $("accTitle").textContent = on ? (user.email || user.user_metadata?.full_name || "Compte connecté") : "Compte";
+  $("accTitle").textContent = on ? (user.email || user.user_metadata?.full_name || _t("app.compteConnecte")) : _t("app.compte");
   $("accGuest").hidden = on; $("accActions").hidden = !on; $("accPw").hidden = !on;
-  if (on) $("pwBtn").textContent = hasPassword() ? "Changer mon mot de passe" : "Ajouter un mot de passe";
+  if (on) $("pwBtn").textContent = hasPassword() ? _t("app.changerMonMotDePasse") : _t("app.ajouterUnMotDePasse");
   if (on) setCloud(lastSync ? "ok" : "");
-  else { $("cloudDot").className = "cloud"; $("accStatus").textContent = "Sans compte : tes sessions restent sur cet appareil."; }
+  else { $("cloudDot").className = "cloud"; $("accStatus").textContent = _t("app.sansCompteTesSessionsRestent"); }
   updateHomeSync();
 }
 let authMode = "in";
@@ -6376,7 +6377,7 @@ $("authMode").addEventListener("click", (e) => {
   const b = e.target.closest("[data-mode]"); if (!b) return;
   authMode = b.dataset.mode;
   $("authMode").querySelectorAll(".seg").forEach((s) => s.classList.toggle("on", s === b));
-  $("authSubmit").textContent = authMode === "up" ? "Créer mon compte" : "Se connecter";
+  $("authSubmit").textContent = authMode === "up" ? _t("app.creerMonCompte") : _t("app.seConnecter");
   $("forgotBtn").hidden = authMode === "up";
   $("loginPass").setAttribute("autocomplete", authMode === "up" ? "new-password" : "current-password");
 });
@@ -6384,34 +6385,34 @@ $("guestBtn").addEventListener("click", () => { store.set("cs-guest", true); sho
 $("toAuthBtn").addEventListener("click", () => showView("auth"));
 // E-mail + password: works without an e-mail sending service (Supabase "Confirm email" turned off).
 function authError(m = "") {
-  if (/invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect.";
-  if (/already registered|already exists/i.test(m)) return "Ce compte existe déjà : utilise « Se connecter ».";
-  if (/password should be|at least/i.test(m)) return "Mot de passe trop court : 8 caractères minimum.";
-  if (/email not confirmed/i.test(m)) return "Compte non confirmé : désactive « Confirm email » dans Supabase (voir le guide).";
-  if (/rate limit|too many/i.test(m)) return "Trop de tentatives : réessaie dans une minute.";
-  if (/link is invalid|has expired|otp_expired/i.test(m)) return "Ce lien n'est plus valable : redemande « Mot de passe oublié ? ».";
-  if (/different from the old/i.test(m)) return "C'est déjà ton mot de passe actuel.";
-  if (/reauthenticat/i.test(m)) return "Par sécurité, déconnecte-toi puis reconnecte-toi avant de changer ton mot de passe.";
-  if (/weak|pwned|leaked/i.test(m)) return "Mot de passe trop facile à deviner : choisis-en un autre.";
-  if (/fetch|network/i.test(m)) return "Pas de connexion internet.";
-  if (/provider is not enabled|unsupported provider/i.test(m)) return "Ce mode de connexion n'est pas encore activé.";
-  if (/access_denied|denied|cancel/i.test(m)) return "Connexion annulée.";
-  return "Connexion impossible : " + m;
+  if (/invalid login credentials/i.test(m)) return _t("app.mailOuMotDePasse");
+  if (/already registered|already exists/i.test(m)) return _t("app.ceCompteExisteDejaUtilise");
+  if (/password should be|at least/i.test(m)) return _t("app.motDePasseTropCourt");
+  if (/email not confirmed/i.test(m)) return _t("app.compteNonConfirmeDesactiveConfirm");
+  if (/rate limit|too many/i.test(m)) return _t("app.tropDeTentativesReessaieDans");
+  if (/link is invalid|has expired|otp_expired/i.test(m)) return _t("app.ceLienEstPlusValable");
+  if (/different from the old/i.test(m)) return _t("app.estDejaTonMotDe");
+  if (/reauthenticat/i.test(m)) return _t("app.parSecuriteDeconnecteToiPuis");
+  if (/weak|pwned|leaked/i.test(m)) return _t("app.motDePasseTropFacile");
+  if (/fetch|network/i.test(m)) return _t("app.pasDeConnexionInternet");
+  if (/provider is not enabled|unsupported provider/i.test(m)) return _t("app.ceModeDeConnexionEst");
+  if (/access_denied|denied|cancel/i.test(m)) return _t("app.connexionAnnulee");
+  return _t("app.connexionImpossible") + m;
 }
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!sb) { toast("Connexion indisponible pour le moment. Vérifie ta connexion internet."); return; }
+  if (!sb) { toast(_t("app.connexionIndisponiblePourLeMoment")); return; }
   const email = $("loginEmail").value.trim(), password = $("loginPass").value;
-  if (!email || password.length < 8) { toast("Entre ton e-mail et un mot de passe d'au moins 8 caractères."); return; }
+  if (!email || password.length < 8) { toast(_t("app.entreTonMailEtUn")); return; }
   const signup = authMode === "up";
-  $("authSubmit").disabled = true; $("authSubmit").textContent = signup ? "Création…" : "Connexion…";
+  $("authSubmit").disabled = true; $("authSubmit").textContent = signup ? _t("app.creation") : _t("app.connexion");
   const { data, error } = signup ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
-  $("authSubmit").disabled = false; $("authSubmit").textContent = signup ? "Créer mon compte" : "Se connecter";
+  $("authSubmit").disabled = false; $("authSubmit").textContent = signup ? _t("app.creerMonCompte") : _t("app.seConnecter");
   if (error) { toast(authError(error.message)); return; }
   if (signup && !data.session) { toast(authError("email not confirmed")); return; }
   user = data.session.user; store.set("cs-guest", false);
   $("loginPass").value = ""; renderAccount(); showView("home");
-  toast(signup ? "Compte créé, bienvenue !" : "Connecté");
+  toast(signup ? _t("app.compteCreeBienvenue") : _t("app.connecte"));
 });
 // Google / Discord: shown only once turned on in Supabase (Authentication → Providers).
 async function showOAuthButtons() {
@@ -6425,7 +6426,7 @@ async function showOAuthButtons() {
 }
 $("oauthBox").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-provider]"); if (!b) return;
-  if (!sb || !navigator.onLine) { toast("Pas de connexion internet."); return; }
+  if (!sb || !navigator.onLine) { toast(_t("app.pasDeConnexionInternet")); return; }
   b.disabled = true;
   const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: location.origin + location.pathname } });
   if (error) { b.disabled = false; toast(authError(error.message)); }
@@ -6438,33 +6439,33 @@ if (sb && oauthReturn.at) {
     .then(({ data, error }) => {
       if (error) { toast(authError(error.message)); return; }
       // Back from the "forgot password" e-mail: signed in, now choose the new password.
-      if (oauthReturn.recovery) { user = data.session?.user || user; openPw(true); } else toast("Connecté");
+      if (oauthReturn.recovery) { user = data.session?.user || user; openPw(true); } else toast(_t("app.connecte"));
     });
 } else if (oauthReturn.err) setTimeout(() => toast(authError(oauthReturn.err)), 600);
 $("syncBtn").addEventListener("click", () => sync());
 $("logoutBtn").addEventListener("click", async () => {
   await sb.auth.signOut(); store.set("cs-guest", false);
-  showView("auth"); toast("Déconnecté. Tes sessions restent sur cet appareil.");
+  showView("auth"); toast(_t("app.deconnecteTesSessionsRestentSur"));
 });
 // Forgot password: Supabase e-mails a link that brings the person back here signed in (#…&type=recovery),
 // then the new-password sheet opens. Needs an e-mail sender in Supabase (Authentication → SMTP).
 $("forgotBtn").addEventListener("click", async () => {
-  if (!sb || !navigator.onLine) { toast("Pas de connexion internet."); return; }
+  if (!sb || !navigator.onLine) { toast(_t("app.pasDeConnexionInternet")); return; }
   const email = $("loginEmail").value.trim();
-  if (!/^\S+@\S+\.\S+$/.test(email)) { toast("Écris ton e-mail ci-dessus, puis touche « Mot de passe oublié ? »."); $("loginEmail").focus(); return; }
+  if (!/^\S+@\S+\.\S+$/.test(email)) { toast(_t("app.ecrisTonMailCiDessus")); $("loginEmail").focus(); return; }
   const b = $("forgotBtn"); b.disabled = true;
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
   b.disabled = false;
-  toast(error ? authError(error.message) : "Si un compte existe pour cet e-mail, un lien vient de t'être envoyé (regarde aussi les spams).");
+  toast(error ? authError(error.message) : _t("app.siUnCompteExistePour"));
 });
 // Accounts made with Google / Discord have no password yet: the same sheet adds one.
 const hasPassword = () => (user?.app_metadata?.providers || [user?.app_metadata?.provider]).includes("email");
 function openPw(recovery = false) {
   const add = !recovery && !hasPassword();
-  $("pwTitle").textContent = add ? "Ajouter un mot de passe" : "Nouveau mot de passe";
-  $("pwHint").textContent = recovery ? `Choisis un nouveau mot de passe pour ${user?.email || "ton compte"}.`
-    : add ? "Tu pourras aussi te connecter avec ton e-mail et ce mot de passe."
-    : "Il remplacera l'ancien sur tous tes appareils.";
+  $("pwTitle").textContent = add ? _t("app.ajouterUnMotDePasse") : _t("app.nouveauMotDePasse");
+  $("pwHint").textContent = recovery ? _t("app.choisisUnNouveauMotDe", user?.email || _t("app.tonCompte"))
+    : add ? _t("app.tuPourrasAussiTeConnecter")
+    : _t("app.ilRemplaceraAncienSurTous");
   $("pwUser").value = user?.email || "";
   $("pwNew").value = $("pwNew2").value = "";
   $("pwSheet").hidden = false;
@@ -6475,16 +6476,16 @@ $("pwClose").addEventListener("click", () => ($("pwSheet").hidden = true));
 $("pwForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const password = $("pwNew").value;
-  if (password.length < 8) { toast("Mot de passe trop court : 8 caractères minimum."); return; }
-  if (password !== $("pwNew2").value) { toast("Les deux mots de passe ne sont pas identiques."); return; }
-  if (!sb || !navigator.onLine) { toast("Pas de connexion internet."); return; }
-  const b = $("pwSubmit"); b.disabled = true; b.textContent = "Enregistrement…";
+  if (password.length < 8) { toast(_t("app.motDePasseTropCourt")); return; }
+  if (password !== $("pwNew2").value) { toast(_t("app.lesDeuxMotsDePasse")); return; }
+  if (!sb || !navigator.onLine) { toast(_t("app.pasDeConnexionInternet")); return; }
+  const b = $("pwSubmit"); b.disabled = true; b.textContent = _t("app.enregistrement");
   const { data, error } = await sb.auth.updateUser({ password });
-  b.disabled = false; b.textContent = "Enregistrer";
+  b.disabled = false; b.textContent = _t("app.enregistrer");
   if (error) { toast(authError(error.message)); return; }
   if (data?.user) user = data.user;
   $("pwNew").value = $("pwNew2").value = ""; $("pwSheet").hidden = true;
-  renderAccount(); toast("Mot de passe enregistré");
+  renderAccount(); toast(_t("app.motDePasseEnregistre"));
 });
 // First screen: the home page when signed in (or when the person chose to go on without an account), else sign-in.
 let routed = false;
@@ -6497,10 +6498,24 @@ function route() {
   showView(user || hasStoredSession() || oauthReturn.at || store.get("cs-guest", false) ? "home" : "auth");
   $("splash").hidden = true;
 }
+/* ----- Langue de l'interface (FR / EN) : gardée sur le téléphone et dans le compte (user_metadata.ui_lang) ----- */
+$("setUiLang").value = LANG;
+$("setUiLang").addEventListener("change", async (e) => {
+  const v = e.target.value;
+  if (user && sb) await sb.auth.updateUser({ data: { ui_lang: v } }).catch(() => {});
+  setLang(v);
+});
+/** À la connexion : le compte donne la langue si ce téléphone n'en a pas encore choisi ; sinon le choix du téléphone va dans le compte. */
+function syncUiLang() {
+  const acc = user?.user_metadata?.ui_lang;
+  if (acc && acc !== LANG && !langChosen()) setLang(acc);
+  else if (langChosen() && acc !== LANG && sb) sb.auth.updateUser({ data: { ui_lang: LANG } }).catch(() => {});
+}
 setTimeout(route, 2500); // never stay on the splash (no network, auth library missing…)
 if (sb) {
   sb.auth.onAuthStateChange((ev, session) => {
     const was = user?.id; user = session?.user || null; renderAccount();
+    if (user && user.id !== was) syncUiLang();
     if (user && user.id !== was) { scheduleSync(200); setTimeout(() => accLoad(), 1500); }
     if (!user && was) { accReset(); renderList(); }
     renderStockInfo(); renderRanger();
@@ -6527,10 +6542,10 @@ window.__cs = { // debug helpers
     let i = 0;
     ACC.rows = sessions.flatMap((x) => x.items.flatMap((it) => (i++, [
       { ...ACC.ci.fromSession(it, x.id), id: "demo-" + it.id, source: "demo", location_id: null },
-      { ...ACC.ci.fromSession(it, x.id), id: "demo2-" + it.id, source: "demo", location_id: null, qty: 2, comment: `C1-${i + 3} abîmé` },
+      { ...ACC.ci.fromSession(it, x.id), id: "demo2-" + it.id, source: "demo", location_id: null, qty: 2, comment: _t("app.c1Abime", i + 3) },
       { ...ACC.ci.fromSession(it, x.id), id: "demo3-" + it.id, source: "demo", location_id: null, qty: 1, comment: `CM1-0${i + 10}`, status: "cm" },
       { ...ACC.ci.fromSession(it, x.id), id: "demo4-" + it.id, source: "demo", location_id: null, qty: 1, comment: "pour Lucas" }])));
-    setLocRows([{ id: "demo-a", name: "Classeur 1", kind: "classeur", comment: "C1" }, { id: "demo-b", name: "Boîte des doubles", kind: "boite", comment: "BX" }]);
+    setLocRows([{ id: "demo-a", name: _t("app.classeur1"), kind: "classeur", comment: "C1" }, { id: "demo-b", name: _t("app.boiteDesDoubles"), kind: "boite", comment: "BX" }]);
     accChanged(); openTidyHub();
   },
   demoOrders(rel, suivis = {}) { ORD.rel = rel; ORD.err = ""; ORD.loaded = Date.now(); ORD.suivis = suivis; renderOrders(); },

@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "./i18n/i18n.js?v=1";
 import { CodeEvidence } from "./visual-scan/code-evidence.js";
 
 /* Yu-Gi-Oh scanner by artwork (visual-scan/embed-worker.js finds the card and its closest cards),
@@ -46,7 +47,7 @@ export function createVisualScanner(readArea, record = () => {}, { prints, cards
       else if (data.type === "step") record("visual-gpu-step", { step: data.step });
       else pending?.(data);
     };
-    w.onerror = (event) => onFail(event.message || "Erreur du worker");
+    w.onerror = (event) => onFail(event.message || _t("vs.erreurDuWorker"));
   }
 
   // one request at a time (frames and the code reader share the worker): they wait in line
@@ -60,7 +61,7 @@ export function createVisualScanner(readArea, record = () => {}, { prints, cards
   function send(data, transfer, ms) {
     if (stopped || !worker) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const timeout = setTimeout(() => onFail(`Délai dépassé : ${data.type}`), ms);
+      const timeout = setTimeout(() => onFail(_t("vs.delaiDepasse", data.type)), ms);
       pending = (result) => { clearTimeout(timeout); pending = null; resolve(result); };
       worker.postMessage(data, transfer);
     });
@@ -141,7 +142,7 @@ export function createVisualScanner(readArea, record = () => {}, { prints, cards
     async ocr(model, data, dims) {
       if (!usingGpu || stopped) throw new Error("moteur WebGPU indisponible");
       const r = await request({ type: "ocr", model, data, dims }, [data.buffer]);
-      if (!r || r.type !== "ocr") throw new Error(r?.message || "lecture impossible");
+      if (!r || r.type !== "ocr") throw new Error(r?.message || _t("vs.lectureImpossible"));
       return r;
     },
     /** Memory held by the engine (MB): its WebAssembly memory and, with WebGPU, the graphics chip buffers. */

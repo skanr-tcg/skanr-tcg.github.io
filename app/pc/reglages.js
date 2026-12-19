@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — Réglages : emplacements (boîtes, classeurs, racks) et étiquettes de rangement.
    Les emplacements sont dans la table locations (supabase/schema-site.sql) ; le « commentaire » d'un classeur
    est son préfixe Cardmarket (CM12 → pages CM12-01, CM12-02…), le même que lit la vue Classeur de la collection. */
@@ -5,7 +6,7 @@ import { $, esc, toast, S, saveLocation, changed, ask } from "./store.js";
 import { binderPage, nat } from "./binders.js";
 import { mountEbay, renderEbay } from "./ebay.js";
 
-const KIND = { classeur: "Classeur", boite: "Boîte", rack: "Rack" };
+const KIND = { classeur: _t("pc.classeur3"), boite: _t("pc.boite"), rack: _t("pc.rack") };
 
 /* cartes rattachées à un emplacement : choisi dans la fiche, ou repéré par le préfixe dans le commentaire */
 function counts() {
@@ -26,16 +27,16 @@ function detected() {
 export function renderReglages() {
   const { byLoc, byPre } = counts(), det = detected(), locs = [...S.locations].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   $("rgLocs").innerHTML = locs.length ? locs.map((l) => { const n = (byLoc.get(l.id) || 0), p = l.comment ? byPre.get(l.comment.toUpperCase()) || 0 : 0;
-    return `<div class="loc2" draggable="true" data-id="${esc(l.id)}"><span class="grip" title="Glisser pour changer l'ordre">⋮⋮</span>
-      <input data-f="name" value="${esc(l.name)}" aria-label="Nom">
+    return `<div class="loc2" draggable="true" data-id="${esc(l.id)}"><span class="grip" title="${_t("pc.glisserPourChangerOrdre")}">⋮⋮</span>
+      <input data-f="name" value="${esc(l.name)}" aria-label="${_t("pc.nom2")}">
       <select class="in2" data-f="kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}"${l.kind === k ? " selected" : ""}>${v}</option>`).join("")}</select>
-      <input data-f="comment" class="mono" value="${esc(l.comment || "")}" placeholder="Préfixe (ex. CM5)" title="Commentaire Cardmarket : préfixe des pages (CM5 → CM5-01, CM5-02…)">
-      <small>${n + p ? `<a class="lnk" href="#collection?${n ? "loc=" + encodeURIComponent(l.id) : "com=" + encodeURIComponent(l.comment || "")}" title="Voir ces cartes dans la collection">${n + p} carte${n + p > 1 ? "s" : ""} ›</a>` : "0 carte"}${p ? ` <span class="faint">(${p} par commentaire)</span>` : ""}</small>
-      <span class="acts">${l.kind === "classeur" ? '<button class="lnk" data-a="lbl">Étiquettes</button>' : ""}<button class="lnk del" data-a="del" title="Supprimer l'emplacement (les cartes ne bougent pas)">Supprimer</button></span></div>`; }).join("")
-    : '<div class="faint" style="padding:10px 0">Aucun emplacement pour l\'instant.</div>';
+      <input data-f="comment" class="mono" value="${esc(l.comment || "")}" placeholder="${_t("pc.prefixeExCm5")}" title="${_t("pc.commentaireCardmarketPrefixeDesPages")}">
+      <small>${n + p ? `<a class="lnk" href="#collection?${n ? "loc=" + encodeURIComponent(l.id) : "com=" + encodeURIComponent(l.comment || "")}" title="${_t("pc.voirCesCartesDansLa")}">${_t("pc.nCarte", n + p, n + p > 1 ? "s" : "")} ›</a>` : "0 carte"}${p ? ` <span class="faint">${_t("pc.parCommentaire", p)}</span>` : ""}</small>
+      <span class="acts">${l.kind === "classeur" ? '<button class="lnk" data-a="lbl">' + _t("pc.etiquettes") + '</button>' : ""}<button class="lnk del" data-a="del" title="${_t("pc.supprimerEmplacementLesCartesNe2")}">${_t("pc.supprimer")}</button></span></div>`; }).join("")
+    : '<div class="faint" style="padding:10px 0">' + _t("pc.aucunEmplacementPourInstant") + '</div>';
   $("rgDet").hidden = !det.length;
-  if (det.length) $("rgDet").innerHTML = `<div><b>${det.length} classeur${det.length > 1 ? "s" : ""} repéré${det.length > 1 ? "s" : ""} dans tes commentaires</b><small>Choisis lesquels dans Collection → vue Classeur → « Choisir les classeurs ». ${det.slice(0, 12).map(([b, e]) => `<span class="mono">${esc(e.label)}</span> (${e.pages.size ? e.pages.size + " p." : e.n + " cartes"})`).join(" · ")}${det.length > 12 ? " …" : ""}</small></div><button class="btn primary sm" id="rgAddDet">Les ajouter en emplacements</button>`;
-  $("lbBinder").innerHTML = `<option value="">— préfixe libre —</option>` + locs.filter((l) => l.kind === "classeur" && l.comment).map((l) => `<option value="${esc(l.comment)}">${esc(l.name)} (${esc(l.comment)})</option>`).join("");
+  if (det.length) $("rgDet").innerHTML = `<div>${_t("pc.classeurRepereDansTesCommentaires", det.length, det.length > 1 ? "s" : "", det.length > 1 ? "s" : "", det.slice(0, 12).map(([b, e]) => `<span class="mono">${esc(e.label)}</span> (${e.pages.size ? e.pages.size + " p." : e.n + " cartes"})`).join(" · "), det.length > 12 ? " …" : "")}</div><button class="btn primary sm" id="rgAddDet">${_t("pc.lesAjouterEnEmplacements")}</button>`;
+  $("lbBinder").innerHTML = `<option value="">${_t("pc.prefixeLibre")}</option>` + locs.filter((l) => l.kind === "classeur" && l.comment).map((l) => `<option value="${esc(l.comment)}">${esc(l.name)} (${esc(l.comment)})</option>`).join("");
   if (!$("lbl").hidden) lbl();
   renderEbay();
 }
@@ -52,16 +53,16 @@ function lbl() {
   const labels = []; for (let i = 0; i < all.length; i += n) labels.push(all.slice(i, i + n));
   const lenOf = (l) => L || Math.round(Math.ceil(l.length / rows) * segL + 2);
   LAB = { labels, W, L, F, rows, segL, rowH, lenOf };
-  $("lbEx").textContent = all.length > 1 ? `${all[0]} (page ${from}) … ${all[all.length - 1]} (page ${to})` : all[0];
-  $("lblPrev").innerHTML = labels.slice(0, 40).map((l) => `<div class="lab" style="height:${W * MM}px;width:${lenOf(l) * MM}px;grid-template-rows:repeat(${rows},${rowH * MM}px);grid-auto-columns:${segL * MM}px">${l.map((c) => `<span style="font-size:${F * MM}px">${esc(c)}</span>`).join("")}</div>`).join("") + (labels.length > 40 ? `<div class="faint">… et ${labels.length - 40} autres</div>` : "");
-  $("lbSum").innerHTML = `${all.length} commentaire${all.length > 1 ? "s" : ""} → <b>${labels.length} étiquette${labels.length > 1 ? "s" : ""}</b> de ${n} (${rows} ligne${rows > 1 ? "s" : ""}) · ${W} × ${lenOf(labels[0])} mm${L ? "" : " (continu)"}` + (n < per ? ` <span style="color:var(--o)">· ${cap} commentaires max sur ce format</span>` : "");
+  $("lbEx").textContent = all.length > 1 ? _t("pc.pagePage", all[0], from, all[all.length - 1], to) : all[0];
+  $("lblPrev").innerHTML = labels.slice(0, 40).map((l) => `<div class="lab" style="height:${W * MM}px;width:${lenOf(l) * MM}px;grid-template-rows:repeat(${rows},${rowH * MM}px);grid-auto-columns:${segL * MM}px">${l.map((c) => `<span style="font-size:${F * MM}px">${esc(c)}</span>`).join("")}</div>`).join("") + (labels.length > 40 ? `<div class="faint">${_t("pc.etAutres", labels.length - 40)}</div>` : "");
+  $("lbSum").innerHTML = _t("pc.commentaireEtiquetteDeLigneMm", all.length, all.length > 1 ? "s" : "", labels.length, labels.length > 1 ? "s" : "", n, rows, rows > 1 ? "s" : "", W, lenOf(labels[0]), L ? "" : " (continu)") + (n < per ? ` <span style="color:var(--o)">${_t("pc.commentairesMaxSurCeFormat", cap)}</span>` : "");
 }
 /* impression aux vraies dimensions : une page par étiquette (pilote de l'imprimante d'étiquettes, marges à zéro) */
 function printLabels() {
   const { labels, W, F, rows, segL, rowH, lenOf } = LAB; if (!labels.length) return;
-  const w = open("", "_blank"); if (!w) { toast("Autorise les fenêtres pour imprimer"); return; }
+  const w = open("", "_blank"); if (!w) { toast(_t("pc.autoriseLesFenetresPourImprimer")); return; }
   const pages = labels.map((l) => `<div class="lab" style="width:${lenOf(l)}mm"><div class="g" style="grid-template-rows:repeat(${rows},${rowH}mm);grid-auto-columns:${segL}mm">${l.map((c) => `<span>${esc(c)}</span>`).join("")}</div></div>`).join("");
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Étiquettes</title><style>
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${_t("pc.etiquettes")}</title><style>
     @page{size:${lenOf(labels[0])}mm ${W}mm;margin:0}
     html,body{margin:0;padding:0}
     .lab{height:${W}mm;display:flex;align-items:center;page-break-after:always;break-after:page;overflow:hidden}
@@ -82,8 +83,8 @@ function openLbl(loc) {
 /* ---------- branchement ---------- */
 const locOf = (el) => S.locations.find((l) => l.id === el.closest(".loc2")?.dataset.id);
 async function save(loc, ch, msg) {
-  try { await saveLocation({ ...loc, ...ch }); renderReglages(); changed(); if (msg) toast(msg); $("rgSaved").textContent = "Enregistré · " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
-  catch (e) { toast("Non enregistré : " + esc(e.message)); }
+  try { await saveLocation({ ...loc, ...ch }); renderReglages(); changed(); if (msg) toast(msg); $("rgSaved").textContent = _t("pc.enregistre") + new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }); }
+  catch (e) { toast(_t("pc.nonEnregistre") + esc(e.message)); }
 }
 export function mountReglages() {
   const L = $("rgLocs");
@@ -93,19 +94,19 @@ export function mountReglages() {
     save(l, { [f]: v }); });
   L.addEventListener("click", async (e) => { const b = e.target.closest("[data-a]"), l = b && locOf(b); if (!l) return;
     if (b.dataset.a === "lbl") openLbl(l);
-    if (b.dataset.a === "del") { if (!(await ask(`Supprimer l'emplacement « ${l.name} » ? Les cartes ne sont pas touchées.`, { ok: "Supprimer", danger: true }))) return; await save(l, { deleted: true }, `« ${esc(l.name)} » supprimé`); } });
+    if (b.dataset.a === "del") { if (!(await ask(_t("pc.supprimerEmplacementLesCartesNe", l.name), { ok: _t("pc.supprimer"), danger: true }))) return; await save(l, { deleted: true }, _t("pc.supprime", esc(l.name))); } });
   let drag = null;
   L.addEventListener("dragstart", (e) => { drag = e.target.closest(".loc2")?.dataset.id; });
   L.addEventListener("dragover", (e) => e.preventDefault());
   L.addEventListener("drop", async (e) => { e.preventDefault(); const t = e.target.closest(".loc2"); if (!t || !drag || t.dataset.id === drag) return;
     const list = [...S.locations].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), from = list.findIndex((l) => l.id === drag), to = list.findIndex((l) => l.id === t.dataset.id);
     const [m] = list.splice(from, 1); list.splice(to, 0, m); drag = null;
-    try { await Promise.all(list.map((l, i) => l.position === i ? null : saveLocation({ ...l, position: i }))); renderReglages(); changed(); toast("Ordre mis à jour"); } catch (er) { toast("Non enregistré : " + esc(er.message)); } });
-  $("rgAdd").onclick = () => save({ name: "Nouvel emplacement", kind: "boite" }, {}, "Emplacement ajouté");
+    try { await Promise.all(list.map((l, i) => l.position === i ? null : saveLocation({ ...l, position: i }))); renderReglages(); changed(); toast(_t("pc.ordreMisJour")); } catch (er) { toast(_t("pc.nonEnregistre") + esc(er.message)); } });
+  $("rgAdd").onclick = () => save({ name: _t("pc.nouvelEmplacement"), kind: "boite" }, {}, _t("pc.emplacementAjoute"));
   $("rgDet").addEventListener("click", async (e) => { if (e.target.id !== "rgAddDet") return; e.target.disabled = true;
     const det = detected(); let pos = S.locations.length;
-    try { for (const [, e] of det) await saveLocation({ name: "Classeur " + e.label, kind: "classeur", comment: e.label, position: pos++ }); renderReglages(); changed(); toast(`${det.length} ${(det.length) > 1 ? "classeurs ajoutés" : "classeur ajouté"}`); }
-    catch (er) { toast("Non enregistré : " + esc(er.message)); e.target.disabled = false; } });
+    try { for (const [, e] of det) await saveLocation({ name: _t("pc.classeur2") + e.label, kind: "classeur", comment: e.label, position: pos++ }); renderReglages(); changed(); toast(`${det.length} ${(det.length) > 1 ? _t("pc.classeursAjoutes") : _t("pc.classeurAjoute")}`); }
+    catch (er) { toast(_t("pc.nonEnregistre") + esc(er.message)); e.target.disabled = false; } });
   $("lblBtn").onclick = () => openLbl(null);
   $("lbClose").onclick = () => $("lbl").hidden = true;
   $("lbBinder").onchange = (e) => { if (e.target.value) openLbl({ comment: e.target.value }); };

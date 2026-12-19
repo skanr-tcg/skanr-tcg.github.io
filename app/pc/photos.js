@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — Photos : les photos de cartes envoyées depuis l'appli (Mes photos › « Envoyer au site »).
    Fiches : table card_photos ; images : stockage privé « card-photos » (supabase/schema-photos.sql), lues par liens signés
    valables une heure. Chaque photo est reliée à sa carte de la collection (item_id = identifiant de la ligne de scan). */
@@ -26,13 +27,13 @@ export function photosLike(itemId) {
   return PH.filter((p) => { if (p.item_id === itemId || p.game !== it.game || p.card_key !== it.card_key) return false;
     const src = itemOf(p); return !src?.rarity || !it.rarity || src.rarity === it.rarity; });
 }
-const thumbs = (ps) => ps.map((p) => `<button data-phopen="${esc(p.id)}" title="Photo du ${when(p.taken_at)}"><img data-phpath="${esc(p.thumb_path)}" alt=""></button>`).join("");
+const thumbs = (ps) => ps.map((p) => `<button data-phopen="${esc(p.id)}" title="${_t("pc.photoDu", when(p.taken_at))}"><img data-phpath="${esc(p.thumb_path)}" alt=""></button>`).join("");
 /** blocs « Mes photos » et « Même carte, autre exemplaire » de la fiche carte ; les vignettes arrivent ensuite par fillPhotoStrip */
 export function photoStrip(itemId) {
   const ps = photosOf(itemId), like = photosLike(itemId);
-  return (ps.length ? `<div class="sec dph" data-phitem="${esc(itemId)}"><h4>Mes photos <small>${ps.length}</small></h4><div class="dphs">${thumbs(ps)}</div></div>` : "")
-    + (like.length ? `<div class="sec dph like" data-phlike="${esc(itemId)}"><h4>Même carte, autre exemplaire <small>${like.length}</small></h4><div class="dphs">${thumbs(like)}</div>
-        <p class="hint">Photos prises sur une autre ligne de ta collection (autre état, langue ou commentaire possible) : vérifie avant de t'en servir pour une annonce.</p></div>` : "");
+  return (ps.length ? `<div class="sec dph" data-phitem="${esc(itemId)}"><h4>${_t("pc.mesPhotos", ps.length)}</h4><div class="dphs">${thumbs(ps)}</div></div>` : "")
+    + (like.length ? `<div class="sec dph like" data-phlike="${esc(itemId)}"><h4>${_t("pc.memeCarteAutreExemplaire", like.length)}</h4><div class="dphs">${thumbs(like)}</div>
+        <p class="hint">${_t("pc.photosPrisesSurUneAutre")}</p></div>` : "");
 }
 /** liens des images (1600 px) de ces photos pour une annonce : eBay les télécharge, ils restent valables 1 an */
 export async function listingPhotoUrls(list, days = 365) {
@@ -58,7 +59,7 @@ async function sign(paths) {
   const need = paths.filter((p) => { const x = URLS.get(p); return !x || Date.now() - x.t > (TTL - 600) * 1000; });
   for (let i = 0; i < need.length; i += 100) {
     const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(need.slice(i, i + 100), TTL);
-    if (error) { toast("Photos indisponibles : " + esc(error.message)); return; }
+    if (error) { toast(_t("pc.photosIndisponibles") + esc(error.message)); return; }
     for (const r of data || []) if (r.signedUrl) URLS.set(r.path, { u: r.signedUrl, t: Date.now() });
   }
 }
@@ -69,28 +70,28 @@ const shown = () => {
   return PH.filter((p) => (fg === "all" || p.game === fg) && (!qq || `${p.code} ${p.name} ${itemOf(p)?.name || ""}`.toLowerCase().includes(qq)));
 };
 const size = (b) => b >= 1e9 ? `${(b / 1e9).toFixed(2).replace(".", ",")} Go` : b >= 1e6 ? `${(b / 1e6).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(b / 1e3))} Ko`;
-const when = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const when = (t) => new Date(t).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 
 export async function renderPhotos(reload) {
   if (!S.user || $("view-photos").hidden) return;
   if (loaded !== true || reload) {
-    $("phBody").innerHTML = '<p class="faint">Chargement des photos…</p>';
+    $("phBody").innerHTML = '<p class="faint">' + _t("pc.chargementDesPhotos") + '</p>';
     const err = await load();
-    if (err) { $("phBody").innerHTML = `<div class="issuebar"><i>!</i><div><b>Table des photos absente</b><small>Applique <span class="mono">supabase/schema-photos.sql</span> dans Supabase › SQL Editor, puis recharge.</small></div></div>`; return; }
+    if (err) { $("phBody").innerHTML = `<div class="issuebar"><i>!</i><div>${_t("pc.tableDesPhotosAbsenteApplique")} <span class="mono">supabase/schema-photos.sql</span> ${_t("pc.dansSupabaseSqlEditorPuis")}</div></div>`; return; }
   }
   const list = shown();
   await sign(list.map((p) => p.thumb_path));
   const games = [...new Set(PH.map((p) => p.game))], bytes = PH.reduce((a, p) => a + (p.bytes || 0), 0);
-  $("phInfo").textContent = PH.length ? `${PH.length} / ${MAX} photos · ${size(bytes)} sur ton compte${PH.length >= MAX ? " · limite atteinte : supprimes-en pour en envoyer d'autres" : ""}` : "";
+  $("phInfo").textContent = PH.length ? `${PH.length} / ${MAX} photos · ${size(bytes)} sur ton compte${PH.length >= MAX ? _t("pc.limiteAtteinteSupprimesEnPour") : ""}` : "";
   $("phBody").innerHTML = !PH.length
-    ? `<div class="empty"><b>Aucune photo sur le site</b>Dans l'appli : Mes photos › Sélectionner, choisis tes photos puis « Envoyer au site ».<br>Une photo ouverte a aussi son bouton nuage.</div>`
-    : `<div class="bar2"><label class="find" style="flex:1;max-width:420px"><input id="phQ" placeholder="Chercher un code ou un nom" value="${esc(q)}"></label>
-        ${games.length > 1 ? `<div class="seg" id="phGames">${[["all", "Tous"], ...games.map((g) => [g, GAMES[g]?.name || g])].map(([k, t]) => `<button data-pg="${k}" class="${fg === k ? "on" : ""}">${esc(t)}</button>`).join("")}</div>` : ""}
-        <span class="spacer"></span><small class="faint">${list.length} affichée${list.length > 1 ? "s" : ""}</small></div>
+    ? `<div class="empty">${_t("pc.aucunePhotoSurLeSite")}</div>`
+    : `<div class="bar2"><label class="find" style="flex:1;max-width:420px"><input id="phQ" placeholder="${_t("pc.chercherUnCodeOuUn")}" value="${esc(q)}"></label>
+        ${games.length > 1 ? `<div class="seg" id="phGames">${[["all", _t("pc.tous")], ...games.map((g) => [g, GAMES[g]?.name || g])].map(([k, t]) => `<button data-pg="${k}" class="${fg === k ? "on" : ""}">${esc(t)}</button>`).join("")}</div>` : ""}
+        <span class="spacer"></span>${_t("pc.affichee", list.length, list.length > 1 ? "s" : "")}</div>
       <div class="phgrid">${list.map((p) => { const it = itemOf(p);
         return `<button class="phc" data-ph="${esc(p.id)}"><span class="phim">${url(p.thumb_path) ? `<img src="${esc(url(p.thumb_path))}" alt="" loading="lazy">` : ""}</span>
-          <span class="phtx"><span class="mono">${esc(p.code || "—")}</span><b>${esc(p.name || it?.name || "Carte non identifiée")}</b>
-          <small class="faint">${when(p.taken_at)}${it ? "" : ' · <i class="phno">hors collection</i>'}</small></span></button>`; }).join("") || '<p class="faint">Aucune photo ne correspond.</p>'}</div>`;
+          <span class="phtx"><span class="mono">${esc(p.code || "—")}</span><b>${esc(p.name || it?.name || _t("pc.carteNonIdentifiee"))}</b>
+          <small class="faint">${when(p.taken_at)}${it ? "" : _t("pc.horsCollection")}</small></span></button>`; }).join("") || '<p class="faint">' + _t("pc.aucunePhotoNeCorrespond") + '</p>'}</div>`;
 }
 
 /* ---------- visionneuse ---------- */
@@ -100,17 +101,17 @@ async function openViewer(id, from) {
   const it = itemOf(p), m = $("mPhoto");
   m.innerHTML = `<div class="mbox phbox">
     <div class="phbig"><img src="${esc(url(p.path) || url(p.thumb_path))}" alt="">
-      ${list.length > 1 ? `<button class="phnav prev" data-pv="prev" aria-label="Photo précédente">‹</button><button class="phnav next" data-pv="next" aria-label="Photo suivante">›</button>` : ""}</div>
+      ${list.length > 1 ? `<button class="phnav prev" data-pv="prev" aria-label="${_t("pc.photoPrecedente")}">‹</button><button class="phnav next" data-pv="next" aria-label="${_t("pc.photoSuivante")}">›</button>` : ""}</div>
     <div class="phside">
       <span class="kind">${idx + 1} / ${list.length} · ${esc(GAMES[p.game]?.name || p.game)}</span>
-      <h3>${esc(p.name || it?.name || "Carte non identifiée")}</h3>
-      <p><span class="mono">${esc(p.code || "")}</span>${p.code ? " · " : ""}${new Date(p.taken_at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}<br>${p.w}×${p.h} · ${size(p.bytes || 0)}</p>
-      ${it ? `<div class="phcard"><small class="faint">Dans ta collection</small><b>${esc(nameIn(it))}</b>
+      <h3>${esc(p.name || it?.name || _t("pc.carteNonIdentifiee"))}</h3>
+      <p><span class="mono">${esc(p.code || "")}</span>${p.code ? " · " : ""}${new Date(p.taken_at).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" })}<br>${p.w}×${p.h} · ${size(p.bytes || 0)}</p>
+      ${it ? `<div class="phcard">${_t("pc.dansTaCollection", esc(nameIn(it)))}
           <span>${esc(ST[it.status] || it.status)}${it.rarity ? " · " + esc(it.rarity) : ""}${it.condition ? " · " + esc(it.condition) : ""}${it.price ? " · " + eur(it.price) : ""}</span>
           ${it.location_id || it.comment ? `<span class="faint">${esc([locName(it.location_id), it.comment].filter(Boolean).join(" · "))}</span>` : ""}
-          <a class="lnk" href="#collection?card=${encodeURIComponent(it.id)}" data-pv="go">Voir la carte ›</a></div>`
-        : `<div class="phcard"><small class="faint">Pas dans ta collection</small><span>La carte de cette photo n'est pas (ou plus) dans ta collection : range la session de scan pour l'y ajouter.</span></div>`}
-      <div class="mfoot"><button class="btn ghost sm del" data-pv="del">Supprimer du site</button><button class="btn ghost sm" data-pv="dl">Télécharger</button><button class="btn primary sm" data-pv="close">Fermer</button></div>
+          <a class="lnk" href="#collection?card=${encodeURIComponent(it.id)}" data-pv="go">${_t("pc.voirLaCarte")}</a></div>`
+        : `<div class="phcard">${_t("pc.pasDansTaCollection")}<span>${_t("pc.laCarteDeCettePhoto")}</span></div>`}
+      <div class="mfoot"><button class="btn ghost sm del" data-pv="del">${_t("pc.supprimerDuSite")}</button><button class="btn ghost sm" data-pv="dl">${_t("pc.telecharger")}</button><button class="btn primary sm" data-pv="close">${_t("pc.fermer")}</button></div>
     </div></div>`;
   m.classList.add("show");
 }
@@ -120,14 +121,14 @@ async function viewerAct(a) {
   if (a === "close" || a === "go") { m.classList.remove("show"); return; }
   if (!p) return;
   if (a === "prev" || a === "next") { const n = list.length; return openViewer(list[(idx + (a === "next" ? 1 : n - 1)) % n].id); }
-  if (a === "dl") { downloadPhoto(p).catch((er) => toast("Téléchargement impossible : " + esc(er.message))); return; }
+  if (a === "dl") { downloadPhoto(p).catch((er) => toast(_t("pc.telechargementImpossible") + esc(er.message))); return; }
   if (a === "del") {
-    if (!(await ask("Supprimer cette photo du site ? Elle reste dans l'appli sur ton téléphone (tu pourras la renvoyer).", { ok: "Supprimer", danger: true }))) return;
+    if (!(await ask(_t("pc.supprimerCettePhotoDuSite"), { ok: _t("pc.supprimer"), danger: true }))) return;
     const { error: e1 } = await sb.storage.from(BUCKET).remove([p.path, p.thumb_path]);
-    if (e1) { toast("Non supprimée : " + esc(e1.message)); return; }
+    if (e1) { toast(_t("pc.nonSupprimee") + esc(e1.message)); return; }
     const { error: e2 } = await sb.from("card_photos").delete().eq("id", p.id);
-    if (e2) { toast("Non supprimée : " + esc(e2.message)); return; }
-    PH = PH.filter((x) => x.id !== p.id); VL = VL.filter((x) => x.id !== p.id); toast("Photo supprimée du site");
+    if (e2) { toast(_t("pc.nonSupprimee") + esc(e2.message)); return; }
+    PH = PH.filter((x) => x.id !== p.id); VL = VL.filter((x) => x.id !== p.id); toast(_t("pc.photoSupprimeeDuSite"));
     changedPhotos(); renderPhotos();
     if (VL.length) openViewer(VL[Math.min(idx, VL.length - 1)].id); else m.classList.remove("show");
   }

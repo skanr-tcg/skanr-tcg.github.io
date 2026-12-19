@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=120">
+<link rel="stylesheet" href="style.css?v=121">
 <link rel="stylesheet" href="theme-skanr.css?v=16">
 </head>
 <body>
@@ -58,6 +58,7 @@
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
   <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></g></symbol>
   <symbol id="i-card" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><rect x="8" y="6" width="8" height="7" rx="1"/><path d="M8 16h8M8 18.5h5"/></symbol>
 </svg>
 
@@ -67,70 +68,70 @@
     <div class="brand">
       <img class="logo" src="icons/logo.png" alt="" width="132" height="132">
       <h1>SkanR TCG</h1>
-      <p class="muted">Scanne tes cartes à collectionner, retrouve tes listes partout.</p>
+      <p class="muted" data-i18n="html.scanneTesCartesCollectionnerRetrouve">Scanne tes cartes à collectionner, retrouve tes listes partout.</p>
     </div>
     <form id="loginForm" class="panel auth-form" autocomplete="on">
       <div class="oauth" id="oauthBox" hidden>
-        <button type="button" class="btn wide oauth-btn google" data-provider="google" hidden>
+        <button type="button" class="btn wide oauth-btn google" data-provider="google" hidden data-i18n="html.continuerAvecGoogle">
           <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
           Continuer avec Google</button>
-        <button type="button" class="btn wide oauth-btn discord" data-provider="discord" hidden>
+        <button type="button" class="btn wide oauth-btn discord" data-provider="discord" hidden data-i18n="html.continuerAvecDiscord">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>
           Continuer avec Discord</button>
-        <div class="or"><span>ou avec ton e-mail</span></div>
+        <div class="or"><span data-i18n="html.ouAvecTonMail">ou avec ton e-mail</span></div>
       </div>
       <div class="segmented" id="authMode" role="tablist">
-        <button type="button" class="seg on" data-mode="in">Se connecter</button>
-        <button type="button" class="seg" data-mode="up">Créer un compte</button>
+        <button type="button" class="seg on" data-mode="in" data-i18n="html.seConnecter">Se connecter</button>
+        <button type="button" class="seg" data-mode="up" data-i18n="html.creerUnCompte">Créer un compte</button>
       </div>
-      <label class="field">E-mail
-        <input id="loginEmail" type="email" inputmode="email" autocomplete="username" placeholder="ton@email.fr" required>
+      <label class="field" data-i18n="html.mail">E-mail
+        <input id="loginEmail" type="email" inputmode="email" autocomplete="username" placeholder="ton@email.fr" required data-i18n-attr="placeholder:html.tonEmailFr">
       </label>
-      <label class="field">Mot de passe
-        <input id="loginPass" type="password" autocomplete="current-password" placeholder="8 caractères minimum" minlength="8" required>
+      <label class="field" data-i18n="html.motDePasse">Mot de passe
+        <input id="loginPass" type="password" autocomplete="current-password" placeholder="8 caractères minimum" minlength="8" required data-i18n-attr="placeholder:html.8CaracteresMinimum">
       </label>
-      <button class="btn primary wide" type="submit" id="authSubmit">Se connecter</button>
-      <button class="link-btn" type="button" id="forgotBtn">Mot de passe oublié ?</button>
+      <button class="btn primary wide" type="submit" id="authSubmit" data-i18n="html.seConnecter">Se connecter</button>
+      <button class="link-btn" type="button" id="forgotBtn" data-i18n="html.motDePasseOublie">Mot de passe oublié ?</button>
     </form>
-    <button class="link-btn" type="button" id="guestBtn">Continuer sans compte</button>
-    <p class="muted small center legal"><a href="terms.html">Conditions d'utilisation</a> · <a href="privacy.html">Confidentialité</a></p>
+    <button class="link-btn" type="button" id="guestBtn" data-i18n="html.continuerSansCompte">Continuer sans compte</button>
+    <p class="muted small center legal"><a href="terms.html" data-i18n="html.conditionsUtilisation">Conditions d'utilisation</a> · <a href="privacy.html" data-i18n="html.confidentialite">Confidentialité</a></p>
   </section>
 
   <!-- ===== Accueil ===== -->
   <section id="view-home" class="view home" hidden>
     <header class="hub-head">
       <img class="logo" src="icons/logo.png" alt="" width="44" height="44">
-      <div class="hub-brand"><strong>SkanR <em>TCG</em></strong><span class="hub-stats" id="homeStats"><b id="homeCards">0</b> <span id="homeCardsL">cartes</span> · <b class="val" id="homeValue">—</b> <span id="homeValueL">de cote</span></span><span class="hub-stats" id="homeStatsEmpty" hidden>Aucune carte pour l'instant</span></div>
+      <div class="hub-brand"><strong>SkanR <em>TCG</em></strong><span class="hub-stats" id="homeStats"><b id="homeCards">0</b> <span id="homeCardsL" data-i18n="html.cartes">cartes</span> · <b class="val" id="homeValue">—</b> <span id="homeValueL" data-i18n="html.deCote">de cote</span></span><span class="hub-stats" id="homeStatsEmpty" hidden data-i18n="html.aucuneCartePourInstant">Aucune carte pour l'instant</span></div>
       <div class="hub-acts">
-      <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications" title="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="notif-n" id="notifN" hidden></span></button>
-      <a class="discord-btn" href="https://discord.gg/VTV9D6Bwb3" target="_blank" rel="noopener" aria-label="Discord : bugs, idées et nouveautés" title="Discord : bugs, idées et nouveautés"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-discord"/></svg></a>
-      <span class="sync-pill" id="homeSync"><span class="cloud-dot"></span><span id="homeSyncTxt">Sans compte</span></span>
+      <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications" title="Notifications" data-i18n-attr="aria-label:html.notifications;title:html.notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="notif-n" id="notifN" hidden></span></button>
+      <a class="discord-btn" href="https://discord.gg/VTV9D6Bwb3" target="_blank" rel="noopener" aria-label="Discord : bugs, idées et nouveautés" title="Discord : bugs, idées et nouveautés" data-i18n-attr="aria-label:html.discordBugsIdeesEtNouveautes;title:html.discordBugsIdeesEtNouveautes"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-discord"/></svg></a>
+      <span class="sync-pill" id="homeSync"><span class="cloud-dot"></span><span id="homeSyncTxt" data-i18n="html.sansCompte">Sans compte</span></span>
       </div>
     </header>
-    <div class="install-tip" id="installTip" hidden><div><b>Installe SkanR sur ton téléphone</b><span id="installTxt"></span></div>
-      <button class="btn small" type="button" id="installBtn" hidden>Installer</button><button class="install-x" type="button" id="installX" aria-label="Masquer ce conseil">✕</button></div>
-    <div class="install-tip ranger-tip" id="homeRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="homeRangerBtn">Ranger</button></div>
+    <div class="install-tip" id="installTip" hidden><div><b data-i18n="html.installeSkanrSurTonTelephone">Installe SkanR sur ton téléphone</b><span id="installTxt"></span></div>
+      <button class="btn small" type="button" id="installBtn" hidden data-i18n="html.installer">Installer</button><button class="install-x" type="button" id="installX" aria-label="Masquer ce conseil" data-i18n-attr="aria-label:html.masquerCeConseil">✕</button></div>
+    <div class="install-tip ranger-tip" id="homeRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="homeRangerBtn" data-i18n="html.ranger">Ranger</button></div>
 
     <button class="band b-scan home-hero" type="button" data-go="scan">
       <svg class="ico"><use href="#i-scan"/></svg>
-      <span class="band-txt"><strong>Scanner</strong><span id="homeScanSub">Session en cours</span><span class="hero-v" id="homeScanVal"></span></span>
+      <span class="band-txt"><strong data-i18n="html.scanner">Scanner</strong><span id="homeScanSub" data-i18n="html.sessionEnCours">Session en cours</span><span class="hero-v" id="homeScanVal"></span></span>
     </button>
     <div class="hero-acts">
-      <button class="btn small" type="button" id="homeNewSes"><svg class="ico sm"><use href="#i-plus"/></svg> Nouvelle session</button>
-      <button class="btn small" type="button" id="homeSaleScan"><svg class="ico sm"><use href="#i-tag"/></svg> Scanner pour vendre</button>
+      <button class="btn small" type="button" id="homeNewSes" data-i18n="html.nouvelleSession"><svg class="ico sm"><use href="#i-plus"/></svg> Nouvelle session</button>
+      <button class="btn small" type="button" id="homeSaleScan" data-i18n="html.scannerPourVendre"><svg class="ico sm"><use href="#i-tag"/></svg> Scanner pour vendre</button>
     </div>
-    <div class="home-sec" id="homeTodoT" hidden>À faire</div>
+    <div class="home-sec" id="homeTodoT" hidden data-i18n="html.faire">À faire</div>
     <div class="home-todo" id="homeTodo" hidden></div>
-    <div class="home-sec">Mes cartes</div>
+    <div class="home-sec" data-i18n="html.mesCartes">Mes cartes</div>
     <div class="home-grid">
-      <button class="tile b-coll" type="button" data-go="list" data-mode="collection"><svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg><span class="tile-n" id="homeCollN">0</span><span class="tile-t"><strong>Ma collection</strong><span id="homeCollSub">Toutes tes cartes</span></span></button>
-      <button class="tile b-sale" type="button" data-go="list" data-sale-hub><svg class="ico"><use href="#i-tag"/></svg><span class="tile-n" id="homeSaleN">0</span><span class="tile-t"><strong>Mise en vente</strong><span id="homeSaleSub">eBay · Cardmarket · Vinted</span></span></button>
-      <button class="tile b-lists" type="button" data-go="list"><svg class="ico"><use href="#i-stack"/></svg><span class="tile-n" id="homeListN">0</span><span class="tile-t"><strong>Mes listes</strong><span id="homeListSub">Sessions et historique</span></span></button>
-      <button class="tile b-photos" type="button" data-go="photos"><svg class="ico"><use href="#i-camera"/></svg><span class="tile-n" id="homePhotoN">0</span><span class="tile-t"><strong>Mes photos</strong><span id="homePhotoSub">Pour tes annonces</span></span></button>
+      <button class="tile b-coll" type="button" data-go="list" data-mode="collection"><svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg><span class="tile-n" id="homeCollN">0</span><span class="tile-t"><strong data-i18n="html.maCollection">Ma collection</strong><span id="homeCollSub" data-i18n="html.toutesTesCartes">Toutes tes cartes</span></span></button>
+      <button class="tile b-sale" type="button" data-go="list" data-sale-hub><svg class="ico"><use href="#i-tag"/></svg><span class="tile-n" id="homeSaleN">0</span><span class="tile-t"><strong data-i18n="html.miseEnVente">Mise en vente</strong><span id="homeSaleSub">eBay · Cardmarket · Vinted</span></span></button>
+      <button class="tile b-lists" type="button" data-go="list"><svg class="ico"><use href="#i-stack"/></svg><span class="tile-n" id="homeListN">0</span><span class="tile-t"><strong data-i18n="html.mesListes">Mes listes</strong><span id="homeListSub" data-i18n="html.sessionsEtHistorique">Sessions et historique</span></span></button>
+      <button class="tile b-photos" type="button" data-go="photos"><svg class="ico"><use href="#i-camera"/></svg><span class="tile-n" id="homePhotoN">0</span><span class="tile-t"><strong data-i18n="html.mesPhotos">Mes photos</strong><span id="homePhotoSub" data-i18n="html.pourTesAnnonces">Pour tes annonces</span></span></button>
     </div>
-    <div class="home-sec">Outils</div>
+    <div class="home-sec" data-i18n="html.outils">Outils</div>
     <div class="home-grid">
-      <button class="tile b-grade" type="button" data-go="grade"><svg class="ico"><use href="#i-gem"/></svg><span class="tile-t"><strong>Pré-grading</strong><span>Centrage mesuré · PSA, BGS, CGC, PCA</span></span></button>
+      <button class="tile b-grade" type="button" data-go="grade"><svg class="ico"><use href="#i-gem"/></svg><span class="tile-t"><strong data-i18n="html.preGrading">Pré-grading</strong><span data-i18n="html.centrageMesurePsaBgsCgc">Centrage mesuré · PSA, BGS, CGC, PCA</span></span></button>
     </div>
   </section>
 
@@ -140,37 +141,37 @@
     <!-- Scanner « rail + tiroir » : haut (retour, session, Foil, jeu), rail à droite, tiroir en bas.
          Les boutons d'origine gardent leurs identifiants : seuls leur place et leur style changent. -->
     <div class="topbar">
-      <button class="icon-btn" id="scanBackBtn" type="button" aria-label="Retour à l'accueil" title="Accueil"><svg class="ico"><use href="#i-back"/></svg></button>
-      <div class="scan-switch" id="scanModes" role="tablist" aria-label="Mode du scanner">
-        <button class="fin-btn on" data-smode="session" type="button" role="tab"><svg class="ico sm"><use href="#i-scan"/></svg> Scan</button>
-        <button class="fin-btn v" data-smode="sale" type="button" role="tab"><svg class="ico sm"><use href="#i-tag"/></svg> Vente</button>
-        <button class="fin-btn rk" id="rackBtn" type="button" aria-pressed="false" title="Mode Rack : le commentaire change tout seul au bout de N cartes"><svg class="ico sm"><use href="#i-stack"/></svg> Rack</button>
+      <button class="icon-btn" id="scanBackBtn" type="button" aria-label="Retour à l'accueil" title="Accueil" data-i18n-attr="aria-label:html.retourAccueil;title:html.accueil"><svg class="ico"><use href="#i-back"/></svg></button>
+      <div class="scan-switch" id="scanModes" role="tablist" aria-label="Mode du scanner" data-i18n-attr="aria-label:html.modeDuScanner">
+        <button class="fin-btn on" data-smode="session" type="button" role="tab" data-i18n="html.scan"><svg class="ico sm"><use href="#i-scan"/></svg> Scan</button>
+        <button class="fin-btn v" data-smode="sale" type="button" role="tab" data-i18n="html.vente"><svg class="ico sm"><use href="#i-tag"/></svg> Vente</button>
+        <button class="fin-btn rk" id="rackBtn" type="button" aria-pressed="false" title="Mode Rack : le commentaire change tout seul au bout de N cartes" data-i18n-attr="title:html.modeRackLeCommentaireChange" data-i18n="html.rack"><svg class="ico sm"><use href="#i-stack"/></svg> Rack</button>
       </div>
       <div class="scan-row2">
-      <button class="session-chip" id="sessionBar" type="button" aria-label="Voir mes sessions">
+      <button class="session-chip" id="sessionBar" type="button" aria-label="Voir mes sessions" data-i18n-attr="aria-label:html.voirMesSessions">
         <span class="sc-dot" aria-hidden="true"></span><span class="sc-pf" id="sessionPf" hidden></span>
         <span class="sc-name" id="sessionName">—</span>
         <span class="sc-count" id="sessionCount">0</span>
         <svg class="ico sm" aria-hidden="true"><use href="#i-chev"/></svg>
       </button>
-      <button class="rack-pill" id="rackPill" type="button" hidden aria-label="Mode Rack : régler"></button>
+      <button class="rack-pill" id="rackPill" type="button" hidden aria-label="Mode Rack : régler" data-i18n-attr="aria-label:html.modeRackRegler"></button>
       </div>
-      <button class="icon-btn" id="newSessionBtn" type="button" aria-label="Nouvelle session" title="Nouvelle session" hidden>
+      <button class="icon-btn" id="newSessionBtn" type="button" aria-label="Nouvelle session" title="Nouvelle session" hidden data-i18n-attr="aria-label:html.nouvelleSession;title:html.nouvelleSession">
         <svg class="ico"><use href="#i-plus"/></svg>
       </button>
-      <button class="game-btn" id="gameBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Changer de jeu"><img id="gameBtnImg" src="icons/games/yugioh-cut.png" alt=""></button>
+      <button class="game-btn" id="gameBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Changer de jeu" data-i18n-attr="aria-label:html.changerDeJeu"><img id="gameBtnImg" src="icons/games/yugioh-cut.png" alt=""></button>
     </div>
     <div class="game-pop" id="gamePop" hidden>
-      <div class="segmented cam-mode game-mode" id="gameMode" role="tablist" aria-label="Jeu de cartes">
+      <div class="segmented cam-mode game-mode" id="gameMode" role="tablist" aria-label="Jeu de cartes" data-i18n-attr="aria-label:html.jeuDeCartes">
         <button class="seg on" data-game="ygo" type="button" aria-label="Yu-Gi-Oh" title="Yu-Gi-Oh"><img class="game-ico" src="icons/games/yugioh-cut.png" alt="" width="28" height="28"></button>
         <button class="seg" data-game="rb" type="button" aria-label="Riftbound" title="Riftbound"><img class="game-ico" src="icons/games/riftbound.svg" alt="" width="24" height="24"></button>
         <button class="seg" data-game="op" type="button" aria-label="One Piece" title="One Piece"><img class="game-ico" src="icons/games/onepiece-cut.png" alt="" width="24" height="24"></button>
         <button class="seg" data-game="pk" type="button" aria-label="Pokémon" title="Pokémon"><img class="game-ico" src="icons/games/pokemon.png" alt="" width="24" height="24"></button>
-        <button class="seg" data-game="pj" type="button" aria-label="Pokémon JP (cartes japonaises)" title="Pokémon JP"><img class="game-ico" src="icons/games/pokemon-jp.png" alt="" width="24" height="24"></button>
+        <button class="seg" data-game="pj" type="button" aria-label="Pokémon JP (cartes japonaises)" title="Pokémon JP" data-i18n-attr="aria-label:html.pokemonJpCartesJaponaises"><img class="game-ico" src="icons/games/pokemon-jp.png" alt="" width="24" height="24"></button>
         <button class="seg" data-game="nm" type="button" aria-label="Naruto Mythos" title="Naruto Mythos"><img class="game-ico" src="icons/games/mythos.png" alt="" width="24" height="24"></button>
         <button class="seg" data-game="mg" type="button" aria-label="Magic" title="Magic"><img class="game-ico" src="icons/games/magic.svg" alt="" width="24" height="24"></button>
       </div>
-      <button class="pop-row" id="offlineScanBtn" type="button"><svg class="ico"><use href="#i-download"/></svg><span><b>Jeux hors ligne</b><small>Scanner sans réseau</small></span></button>
+      <button class="pop-row" id="offlineScanBtn" type="button"><svg class="ico"><use href="#i-download"/></svg><span><b data-i18n="html.jeuxHorsLigne">Jeux hors ligne</b><small data-i18n="html.scannerSansReseau">Scanner sans réseau</small></span></button>
     </div>
     <div class="stage" id="stage">
       <video id="video" playsinline muted autoplay></video>
@@ -179,12 +180,12 @@
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <span class="scanline"></span>
       </div>
-      <div class="status" id="status" role="status">Démarrage de la caméra…</div>
+      <div class="status" id="status" role="status" data-i18n="html.demarrageDeLaCamera">Démarrage de la caméra…</div>
       <div class="snap" id="snap" aria-hidden="true"></div>
       <div class="scan-hint" id="scanHint" role="status" aria-live="polite" hidden></div>
       <div class="vpick" id="pick" hidden></div>
       <div class="debug" id="debug" hidden>
-        <div class="debug-head"><span class="muted small">Diagnostic : ce que lit le scanner</span><button class="debug-rec" id="debugRec" type="button">● Enregistrer</button></div>
+        <div class="debug-head"><span class="muted small" data-i18n="html.diagnosticCeQueLitLe">Diagnostic : ce que lit le scanner</span><button class="debug-rec" id="debugRec" type="button" data-i18n="html.enregistrer">● Enregistrer</button></div>
         <canvas id="debugCanvas"></canvas>
         <pre id="debugText"></pre>
         <div id="debugEd" hidden>
@@ -195,73 +196,73 @@
     </div>
     <div class="scan-rail" id="scanRail">
       <button class="rail-btn lang-btn" id="langBtn" type="button" hidden></button>
-      <button class="rail-btn lang-btn" id="usBtn" type="button" aria-pressed="false" title="Ajouter « American » au commentaire des cartes scannées" hidden></button>
-      <button class="rail-btn" id="railManual" type="button"><span class="round-btn"><svg class="ico"><use href="#i-keyboard"/></svg></span>À la main</button>
-      <button class="rail-btn foil-rail" id="foilBtn" type="button" aria-pressed="false" title="Compter les cartes scannées comme Foil" hidden><span class="round-btn"><svg class="ico"><use href="#i-gem"/></svg></span>Foil</button>
-      <button class="rail-btn" id="railBinder" type="button"><span class="round-btn"><svg class="ico"><use href="#i-grid"/></svg></span>Classeur</button>
-      <button class="rail-btn" id="railCam" type="button"><span class="round-btn"><svg class="ico" id="railCamIco"><use href="#i-scan"/></svg></span><span id="railCamTxt">Scan</span></button>
-      <div class="rail-btn"><button id="torchBtn" class="round-btn torch" aria-pressed="false" aria-label="Flash" disabled>
+      <button class="rail-btn lang-btn" id="usBtn" type="button" aria-pressed="false" title="Ajouter « American » au commentaire des cartes scannées" hidden data-i18n-attr="title:html.ajouterAmericanAuCommentaireDes"></button>
+      <button class="rail-btn" id="railManual" type="button" data-i18n="html.laMain"><span class="round-btn"><svg class="ico"><use href="#i-keyboard"/></svg></span>À la main</button>
+      <button class="rail-btn foil-rail" id="foilBtn" type="button" aria-pressed="false" title="Compter les cartes scannées comme Foil" hidden data-i18n-attr="title:html.compterLesCartesScanneesComme"><span class="round-btn"><svg class="ico"><use href="#i-gem"/></svg></span>Foil</button>
+      <button class="rail-btn" id="railBinder" type="button" data-i18n="html.classeur"><span class="round-btn"><svg class="ico"><use href="#i-grid"/></svg></span>Classeur</button>
+      <button class="rail-btn" id="railCam" type="button"><span class="round-btn"><svg class="ico" id="railCamIco"><use href="#i-scan"/></svg></span><span id="railCamTxt" data-i18n="html.scan">Scan</span></button>
+      <div class="rail-btn" data-i18n="html.flash"><button id="torchBtn" class="round-btn torch" aria-pressed="false" aria-label="Flash" disabled data-i18n-attr="aria-label:html.flash">
         <svg class="ico"><use href="#i-flash"/></svg>
       </button>Flash</div>
     </div>
     <div class="scan-bottom">
     <div class="controls" hidden>
-      <div class="segmented cam-mode" id="camMode" role="tablist" aria-label="Mode de la caméra">
-        <button class="seg on" data-cam="scan" type="button"><svg class="ico sm"><use href="#i-scan"/></svg> Scan</button>
-        <button class="seg" data-cam="photo" type="button"><svg class="ico sm"><use href="#i-camera"/></svg> Photo</button>
+      <div class="segmented cam-mode" id="camMode" role="tablist" aria-label="Mode de la caméra" data-i18n-attr="aria-label:html.modeDeLaCamera">
+        <button class="seg on" data-cam="scan" type="button" data-i18n="html.scan"><svg class="ico sm"><use href="#i-scan"/></svg> Scan</button>
+        <button class="seg" data-cam="photo" type="button" data-i18n="html.photo"><svg class="ico sm"><use href="#i-camera"/></svg> Photo</button>
       </div>
-      <button id="startBtn" class="shutter" aria-label="Démarrer le scan" hidden><span></span></button>
+      <button id="startBtn" class="shutter" aria-label="Démarrer le scan" hidden data-i18n-attr="aria-label:html.demarrerLeScan"><span></span></button>
     </div>
     <div class="drawer" id="drawer">
-      <button class="grab" id="drawerGrab" type="button" aria-label="Déplier le tiroir" aria-expanded="false"></button>
-      <div class="sale-pf" id="salePf" role="tablist" aria-label="Plateforme de vente" hidden>
+      <button class="grab" id="drawerGrab" type="button" aria-label="Déplier le tiroir" aria-expanded="false" data-i18n-attr="aria-label:html.deplierLeTiroir"></button>
+      <div class="sale-pf" id="salePf" role="tablist" aria-label="Plateforme de vente" hidden data-i18n-attr="aria-label:html.plateformeDeVente">
         <button class="fin-btn" data-spf="cm" type="button"><span class="pf-lg"><img src="icons/brands/cardmarket.png" alt="" width="15" height="15"></span>Cardmarket<span class="pf-n">0</span></button>
         <button class="fin-btn" data-spf="eb" type="button" aria-label="eBay"><span class="pf-lg"><svg class="ebay-logo" viewBox="0 0 60 24"><use href="#logo-ebay"/></svg></span><span class="pf-n">0</span></button>
         <button class="fin-btn" data-spf="vt" type="button"><span class="pf-lg"><img src="icons/brands/vinted.png" alt="" width="15" height="15"></span>Vinted<span class="pf-n">0</span></button>
       </div>
-      <div class="segmented photo-pm" id="photoPm" role="tablist" aria-label="Prise des photos" hidden>
-        <button class="seg on" data-pm="auto" type="button">Auto</button>
-        <button class="seg" data-pm="manuel" type="button">Manuel</button>
+      <div class="segmented photo-pm" id="photoPm" role="tablist" aria-label="Prise des photos" hidden data-i18n-attr="aria-label:html.priseDesPhotos">
+        <button class="seg on" data-pm="auto" type="button" data-i18n="html.auto">Auto</button>
+        <button class="seg" data-pm="manuel" type="button" data-i18n="html.manuel">Manuel</button>
       </div>
       <div class="last" id="last" hidden></div>
       <div class="shot-wrap" id="shotWrap" hidden>
-        <button class="shutter" id="shotBtn" type="button" aria-label="Photographier la dernière carte"><span></span></button>
-        <span class="shot-lbl" id="shotLbl">Scanne d'abord une carte</span>
+        <button class="shutter" id="shotBtn" type="button" aria-label="Photographier la dernière carte" data-i18n-attr="aria-label:html.photographierLaDerniereCarte"><span></span></button>
+        <span class="shot-lbl" id="shotLbl" data-i18n="html.scanneAbordUneCarte">Scanne d'abord une carte</span>
       </div>
       <div class="drawer-more" id="drawerMore" hidden>
         <div class="dr-head"><span class="sc-dot" aria-hidden="true"></span><b id="drName">—</b><span class="sc-count" id="drCount">0</span><span class="dr-val" id="drVal"></span>
-          <button class="icon-btn" id="drawerClose" type="button" aria-label="Replier"><svg class="ico"><use href="#i-down"/></svg></button></div>
+          <button class="icon-btn" id="drawerClose" type="button" aria-label="Replier" data-i18n-attr="aria-label:html.replier"><svg class="ico"><use href="#i-down"/></svg></button></div>
       <details class="manual-wrap" id="manualWrap" open>
-      <summary><svg class="ico sm"><use href="#i-keyboard"/></svg> Ajouter à la main (code ou nom)</summary>
+      <summary data-i18n="html.ajouterLaMainCodeOu"><svg class="ico sm"><use href="#i-keyboard"/></svg> Ajouter à la main (code ou nom)</summary>
       <form class="manual" id="manualForm" autocomplete="off">
-        <input id="manualCode" placeholder="Code ou nom de carte" aria-label="Code de set ou nom de la carte" autocapitalize="off" spellcheck="false">
-        <button class="btn primary" type="submit">Ajouter</button>
+        <input id="manualCode" placeholder="Code ou nom de carte" aria-label="Code de set ou nom de la carte" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:html.codeOuNomDeCarte;aria-label:html.codeDeSetOuNom">
+        <button class="btn primary" type="submit" data-i18n="html.ajouter">Ajouter</button>
       </form>
       <div class="suggest" id="suggest" hidden></div>
       </details>
 
       <details class="manual-wrap" id="sealedWrap" hidden>
-      <summary><svg class="ico sm"><use href="#i-stack"/></svg> <span id="sealedSummary">Ajouter un produit scellé</span></summary>
+      <summary><svg class="ico sm"><use href="#i-stack"/></svg> <span id="sealedSummary" data-i18n="html.ajouterUnProduitScelle">Ajouter un produit scellé</span></summary>
       <form class="manual" id="sealedForm" autocomplete="off">
-        <input id="sealedQuery" placeholder="Ex. display règne de glace, ETB 151" aria-label="Rechercher un produit scellé" autocapitalize="off" spellcheck="false">
+        <input id="sealedQuery" placeholder="Ex. display règne de glace, ETB 151" aria-label="Rechercher un produit scellé" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:html.exDisplayRegneDeGlace;aria-label:html.rechercherUnProduitScelle">
       </form>
       <div class="suggest" id="sealedSuggest" hidden></div>
       </details>
         <div class="dr-list" id="drList"></div>
         <div class="dr-tools">
-          <label class="dr-tool" id="importPhotoBtn" aria-label="Analyser une photo"><svg class="ico"><use href="#i-image"/></svg>Analyser une photo<input type="file" id="photoInput" accept="image/*" hidden></label>
+          <label class="dr-tool" id="importPhotoBtn" aria-label="Analyser une photo" data-i18n-attr="aria-label:html.analyserUnePhoto" data-i18n="html.analyserUnePhoto"><svg class="ico"><use href="#i-image"/></svg>Analyser une photo<input type="file" id="photoInput" accept="image/*" hidden></label>
           <div class="binder-bar dr-tool-wrap" id="binderBtn">
-      <select id="binderLayout" class="binder-layout" aria-label="Disposition des cartes (colonnes × rangées)">
+      <select id="binderLayout" class="binder-layout" aria-label="Disposition des cartes (colonnes × rangées)" data-i18n-attr="aria-label:html.dispositionDesCartesColonnesRangees">
         <option value="3x3">3×3</option><option value="3x2">3×2</option><option value="3x1">3×1</option><option value="4x3">4×3</option><option value="2x2">2×2</option><option value="2x1">2×1</option>
       </select>
-      <button class="btn small" type="button" id="binderCamBtn" title="Photographier une page de classeur ou une rangée (jusqu'à 12 cartes d'un coup)"><svg class="ico sm"><use href="#i-camera"/></svg> Page de classeur</button>
-      <label class="dr-tool" title="Importer des photos de pages de classeur">
+      <button class="btn small" type="button" id="binderCamBtn" title="Photographier une page de classeur ou une rangée (jusqu'à 12 cartes d'un coup)" data-i18n-attr="title:html.photographierUnePageDeClasseur" data-i18n="html.pageDeClasseur"><svg class="ico sm"><use href="#i-camera"/></svg> Page de classeur</button>
+      <label class="dr-tool" title="Importer des photos de pages de classeur" data-i18n-attr="title:html.importerDesPhotosDePages" data-i18n="html.importerDesPages">
         <svg class="ico"><use href="#i-grid"/></svg>Importer des pages
         <input type="file" id="binderInput" accept="image/*" multiple hidden>
       </label>
     </div>
 
-          <button class="dr-tool gallery-btn" id="galleryBtn" type="button" aria-label="Mes photos"><img id="galleryThumb" alt="" hidden><svg class="ico" id="galleryIco"><use href="#i-camera"/></svg>Mes photos<b class="badge" id="photoCount">0</b></button>
+          <button class="dr-tool gallery-btn" id="galleryBtn" type="button" aria-label="Mes photos" data-i18n-attr="aria-label:html.mesPhotos" data-i18n="html.mesPhotos"><img id="galleryThumb" alt="" hidden><svg class="ico" id="galleryIco"><use href="#i-camera"/></svg>Mes photos<b class="badge" id="photoCount">0</b></button>
         </div>
       </div>
     </div>
@@ -273,47 +274,47 @@
   <!-- ===== Liste ===== -->
   <section id="view-list" class="view" hidden>
     <div class="list-hub" id="listHub">
-      <div class="install-tip ranger-tip" id="hubRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="hubRangerBtn">Ranger</button></div>
+      <div class="install-tip ranger-tip" id="hubRanger" hidden><div><b></b><span></span></div><button class="btn small" type="button" id="hubRangerBtn" data-i18n="html.ranger">Ranger</button></div>
       <div class="hub-main">
-        <div class="hub-title"><h1 class="page-title">Mes listes</h1><button class="btn small" type="button" id="hubNewSes"><svg class="ico sm"><use href="#i-plus"/></svg> Session</button></div>
-        <label class="hub-search"><svg class="ico sm"><use href="#i-search"/></svg><input id="hubSearch" type="search" placeholder="Chercher une carte partout…" aria-label="Chercher une carte dans toutes les listes" autocapitalize="off" spellcheck="false"></label>
+        <div class="hub-title"><h1 class="page-title" data-i18n="html.mesListes">Mes listes</h1><button class="btn small" type="button" id="hubNewSes" data-i18n="html.session"><svg class="ico sm"><use href="#i-plus"/></svg> Session</button></div>
+        <label class="hub-search"><svg class="ico sm"><use href="#i-search"/></svg><input id="hubSearch" type="search" placeholder="Chercher une carte partout…" aria-label="Chercher une carte dans toutes les listes" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:html.chercherUneCartePartout;aria-label:html.chercherUneCarteDansToutes"></label>
         <div class="hub-results" id="hubResults" hidden></div>
         <div class="hub-blocks" id="hubBlocks">
           <button class="band hub-coll b-coll" data-mode="collection" type="button">
             <svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg>
-            <span class="band-txt"><strong>Ma collection</strong><span id="hubCollSub">Toutes tes cartes, rangées par emplacement</span></span>
+            <span class="band-txt"><strong data-i18n="html.maCollection">Ma collection</strong><span id="hubCollSub" data-i18n="html.toutesTesCartesRangeesPar">Toutes tes cartes, rangées par emplacement</span></span>
             <span class="band-num" id="hubCollN">0<small></small></span>
           </button>
           <div class="hub-grid">
-            <button class="tile b-sale" data-sale-hub type="button"><span class="tile-n" id="hubSaleN">0</span><span class="tile-t"><strong>Mise en vente</strong>
+            <button class="tile b-sale" data-sale-hub type="button"><span class="tile-n" id="hubSaleN">0</span><span class="tile-t"><strong data-i18n="html.miseEnVente">Mise en vente</strong>
               <span class="pf-counts"><i><img src="icons/brands/cardmarket.png" alt="Cardmarket" width="14" height="14"><b data-pfn="cm">0</b></i><i><svg class="ebay-logo" viewBox="0 0 60 24" aria-label="eBay"><use href="#logo-ebay"/></svg><b data-pfn="eb">0</b></i><i><img src="icons/brands/vinted.png" alt="Vinted" width="14" height="14"><b data-pfn="vt">0</b></i></span></span></button>
-            <button class="tile b-tidy" data-tidy-hub type="button"><span class="tile-n" id="hubTidyN">0</span><span class="tile-t"><strong>À ranger</strong><span id="hubTidySub">À classer et sans emplacement</span></span></button>
+            <button class="tile b-tidy" data-tidy-hub type="button"><span class="tile-n" id="hubTidyN">0</span><span class="tile-t"><strong data-i18n="html.ranger2">À ranger</strong><span id="hubTidySub" data-i18n="html.classerEtSansEmplacement">À classer et sans emplacement</span></span></button>
           </div>
-          <div class="home-sec">Sessions <button class="sec-link" data-mode="history" type="button">Historique ›</button></div>
+          <div class="home-sec" data-i18n="html.sessions">Sessions <button class="sec-link" data-mode="history" type="button" data-i18n="html.historique">Historique ›</button></div>
           <div class="hub-ses" id="hubSes"></div>
         </div>
       </div>
-      <div class="list-back sale-back"><button class="btn small icon-only" data-sale-back type="button" aria-label="Retour aux listes" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title">Mise en vente</span></div>
+      <div class="list-back sale-back"><button class="btn small icon-only" data-sale-back type="button" aria-label="Retour aux listes" title="Retour" data-i18n-attr="aria-label:html.retourAuxListes;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" data-i18n="html.miseEnVente">Mise en vente</span></div>
       <button class="band hub-band pf-band" data-sale-pf="eb" type="button" style="--bc:#0064d2"><span class="pf-lw"><svg class="ebay-logo" viewBox="0 0 60 24" aria-label="eBay"><use href="#logo-ebay"/></svg></span><span class="band-txt"><strong>eBay</strong><span data-pf-sub="eb"></span></span></button>
       <button class="band r hub-band pf-band" data-sale-pf="cm" type="button" style="--bc:#1d5fc9"><span class="pf-lw"><img src="icons/brands/cardmarket.png" alt="" width="34" height="34"></span><span class="band-txt"><strong>Cardmarket</strong><span data-pf-sub="cm"></span></span></button>
       <button class="band hub-band pf-band" data-sale-pf="vt" type="button" style="--bc:#09b1ba"><span class="pf-lw"><img src="icons/brands/vinted.png" alt="" width="34" height="34"></span><span class="band-txt"><strong>Vinted</strong><span data-pf-sub="vt"></span></span></button>
-      <div class="list-back tidy-back"><button class="btn small icon-only" data-tidy-back type="button" aria-label="Retour aux listes" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title">À ranger</span></div>
+      <div class="list-back tidy-back"><button class="btn small icon-only" data-tidy-back type="button" aria-label="Retour aux listes" title="Retour" data-i18n-attr="aria-label:html.retourAuxListes;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" data-i18n="html.ranger2">À ranger</span></div>
       <button class="band hub-band td-band" data-tidy="classer" type="button">
         <svg class="ico"><use href="#i-stack"/></svg>
-        <span class="band-txt"><strong>À classer</strong><span id="tidySubClasser">Cartes scannées ni en collection ni en vente</span></span>
+        <span class="band-txt"><strong data-i18n="html.classer">À classer</strong><span id="tidySubClasser" data-i18n="html.cartesScanneesNiEnCollection">Cartes scannées ni en collection ni en vente</span></span>
       </button>
       <button class="band r hub-band td-band" data-tidy="ranger" type="button">
-        <span class="band-txt"><strong>À ranger</strong><span id="tidySubRanger">Cartes de la collection sans emplacement</span></span>
+        <span class="band-txt"><strong data-i18n="html.ranger2">À ranger</strong><span id="tidySubRanger" data-i18n="html.cartesDeLaCollectionSans">Cartes de la collection sans emplacement</span></span>
         <svg class="ico"><use href="#i-box"/></svg>
       </button>
     </div>
     <div class="tidy-pane" id="tidyPane"></div>
     <div class="list-back" id="listBack">
-      <button class="btn small icon-only" id="listBackBtn" type="button" aria-label="Retour aux listes" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button>
-      <span class="list-back-title" id="listModeName">Session</span>
+      <button class="btn small icon-only" id="listBackBtn" type="button" aria-label="Retour aux listes" title="Retour" data-i18n-attr="aria-label:html.retourAuxListes;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button>
+      <span class="list-back-title" id="listModeName" data-i18n="html.session">Session</span>
     </div>
-    <div class="segmented list-games" id="listGames" role="tablist" aria-label="Jeu affiché">
-      <button class="seg on" data-lgame="all" type="button">Tous</button>
+    <div class="segmented list-games" id="listGames" role="tablist" aria-label="Jeu affiché" data-i18n-attr="aria-label:html.jeuAffiche">
+      <button class="seg on" data-lgame="all" type="button" data-i18n="html.tous">Tous</button>
       <button class="seg" data-lgame="ygo" type="button" aria-label="Yu-Gi-Oh" title="Yu-Gi-Oh"><span class="game-ico ygo" aria-hidden="true"><img src="icons/games/yugioh.png" alt="" width="30" height="30"></span></button>
         <button class="seg" data-lgame="rb" type="button" aria-label="Riftbound" title="Riftbound"><img class="game-ico" src="icons/games/riftbound.svg" alt="" width="24" height="24"></button>
         <button class="seg" data-lgame="op" type="button" aria-label="One Piece" title="One Piece"><img class="game-ico op" src="icons/games/onepiece.png" alt="" width="24" height="24"></button>
@@ -322,88 +323,88 @@
         <button class="seg" data-lgame="nm" type="button" aria-label="Naruto Mythos" title="Naruto Mythos"><img class="game-ico" src="icons/games/mythos.png" alt="" width="24" height="24"></button>
         <button class="seg" data-lgame="mg" type="button" aria-label="Magic" title="Magic"><img class="game-ico" src="icons/games/magic.svg" alt="" width="24" height="24"></button>
     </div>
-    <div class="segmented sale-pfseg" id="salePfSeg" role="tablist" aria-label="Plateforme">
+    <div class="segmented sale-pfseg" id="salePfSeg" role="tablist" aria-label="Plateforme" data-i18n-attr="aria-label:html.plateforme">
       <button class="seg" data-spf="cm" type="button"><img src="icons/brands/cardmarket.png" alt="Cardmarket" width="18" height="18"> <span class="pf-n">0</span></button>
       <button class="seg" data-spf="eb" type="button"><svg class="ebay-logo" viewBox="0 0 60 24" aria-label="eBay"><use href="#logo-ebay"/></svg> <span class="pf-n">0</span></button>
       <button class="seg" data-spf="vt" type="button"><img src="icons/brands/vinted.png" alt="Vinted" width="18" height="18"> <span class="pf-n">0</span></button>
     </div>
     <header class="list-head" id="listHead">
       <div class="title-box">
-        <textarea id="sessionTitle" class="title-input" aria-label="Nom de la session" maxlength="60" rows="1" spellcheck="false"></textarea>
-        <button class="icon-btn sm" id="renameBtn" type="button" aria-label="Renommer la session" title="Renommer"><svg class="ico sm"><use href="#i-pencil"/></svg></button>
+        <textarea id="sessionTitle" class="title-input" aria-label="Nom de la session" maxlength="60" rows="1" spellcheck="false" data-i18n-attr="aria-label:html.nomDeLaSession"></textarea>
+        <button class="icon-btn sm" id="renameBtn" type="button" aria-label="Renommer la session" title="Renommer" data-i18n-attr="aria-label:html.renommerLaSession;title:html.renommer"><svg class="ico sm"><use href="#i-pencil"/></svg></button>
       </div>
-      <h1 class="title-input static" id="collTitle" hidden>Ma collection</h1>
-      <button class="btn small" id="addSinglesBtn" type="button" aria-label="Ajouter des cartes à l'unité"><svg class="ico sm"><use href="#i-plus"/></svg> <span>Singles</span></button>
-      <button class="btn small" id="addSealedBtn" type="button" aria-label="Ajouter un item scellé"><svg class="ico sm"><use href="#i-plus"/></svg> <span>Item scellé</span></button>
-      <button class="btn small" id="selectBtn" type="button"><svg class="ico sm"><use href="#i-check"/></svg> <span>Sélectionner</span></button>
+      <h1 class="title-input static" id="collTitle" hidden data-i18n="html.maCollection">Ma collection</h1>
+      <button class="btn small" id="addSinglesBtn" type="button" aria-label="Ajouter des cartes à l'unité" data-i18n-attr="aria-label:html.ajouterDesCartesUnite"><svg class="ico sm"><use href="#i-plus"/></svg> <span data-i18n="html.singles">Singles</span></button>
+      <button class="btn small" id="addSealedBtn" type="button" aria-label="Ajouter un item scellé" data-i18n-attr="aria-label:html.ajouterUnItemScelle"><svg class="ico sm"><use href="#i-plus"/></svg> <span data-i18n="html.itemScelle">Item scellé</span></button>
+      <button class="btn small" id="selectBtn" type="button"><svg class="ico sm"><use href="#i-check"/></svg> <span data-i18n="html.selectionner">Sélectionner</span></button>
     </header>
     <p class="muted small session-dates" id="sessionDates"></p>
-    <button class="btn small sale-sold-btn" id="saleSoldBtn" type="button" hidden><svg class="ico sm"><use href="#i-trash"/></svg> <span>Retirer les vendues</span></button>
+    <button class="btn small sale-sold-btn" id="saleSoldBtn" type="button" hidden><svg class="ico sm"><use href="#i-trash"/></svg> <span data-i18n="html.retirerLesVendues">Retirer les vendues</span></button>
     <div class="session-acts">
-      <button class="btn small session-switch" id="switchSessionBtn" type="button"><svg class="ico sm"><use href="#i-stack"/></svg> Changer de session</button>
-      <button class="btn small danger session-del" id="clearBtn" type="button" aria-label="Supprimer cette session" title="Supprimer cette session"><svg class="ico sm"><use href="#i-trash"/></svg> Supprimer</button>
+      <button class="btn small session-switch" id="switchSessionBtn" type="button" data-i18n="html.changerDeSession"><svg class="ico sm"><use href="#i-stack"/></svg> Changer de session</button>
+      <button class="btn small danger session-del" id="clearBtn" type="button" aria-label="Supprimer cette session" title="Supprimer cette session" data-i18n-attr="aria-label:html.supprimerCetteSession;title:html.supprimerCetteSession" data-i18n="html.supprimer"><svg class="ico sm"><use href="#i-trash"/></svg> Supprimer</button>
     </div>
     <div class="stats">
-      <div class="stat"><span class="stat-v" id="statCards">0</span><span class="stat-l">cartes</span></div>
-      <div class="stat"><span class="stat-v" id="statValue">—</span><span class="stat-l" id="statValueL">cote estimée</span></div>
-      <div class="stat warn" id="statTodoBox"><span class="stat-v" id="statTodo">0</span><span class="stat-l">à vérifier</span></div>
+      <div class="stat"><span class="stat-v" id="statCards">0</span><span class="stat-l" data-i18n="html.cartes">cartes</span></div>
+      <div class="stat"><span class="stat-v" id="statValue">—</span><span class="stat-l" id="statValueL" data-i18n="html.coteEstimee">cote estimée</span></div>
+      <div class="stat warn" id="statTodoBox"><span class="stat-v" id="statTodo">0</span><span class="stat-l" data-i18n="html.verifier">à vérifier</span></div>
     </div>
     <div class="list-tools">
-      <input id="listSearch" type="search" placeholder="Nom ou code" aria-label="Rechercher dans la liste" autocapitalize="off" spellcheck="false">
-      <button class="btn primary" id="exportBtn"><svg class="ico sm"><use href="#i-share"/></svg> Exporter</button>
+      <input id="listSearch" type="search" placeholder="Nom ou code" aria-label="Rechercher dans la liste" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:html.nomOuCode;aria-label:html.rechercherDansLaListe">
+      <button class="btn primary" id="exportBtn" data-i18n="html.exporter"><svg class="ico sm"><use href="#i-share"/></svg> Exporter</button>
     </div>
     <div class="list-filters">
-      <label class="mini-select"><span>Trier</span>
+      <label class="mini-select"><span data-i18n="html.trier">Trier</span>
         <select id="listSort">
-          <option value="recent">Plus récentes</option>
-          <option value="priceDesc">Prix décroissant</option>
-          <option value="priceAsc">Prix croissant</option>
-          <option value="name">Nom (A → Z)</option>
-          <option value="set">Extension</option>
+          <option value="recent" data-i18n="html.plusRecentes">Plus récentes</option>
+          <option value="priceDesc" data-i18n="html.prixDecroissant">Prix décroissant</option>
+          <option value="priceAsc" data-i18n="html.prixCroissant">Prix croissant</option>
+          <option value="name" data-i18n="html.nom">Nom (A → Z)</option>
+          <option value="set" data-i18n="html.extension">Extension</option>
         </select>
       </label>
-      <label class="mini-select"><span>Afficher</span>
+      <label class="mini-select"><span data-i18n="html.afficher">Afficher</span>
         <select id="listFilter">
-          <option value="all">Toutes les cartes</option>
-          <option value="todo">À vérifier</option>
-          <option value="gem">Pépites</option>
-          <option value="photo">Avec photo</option>
+          <option value="all" data-i18n="html.toutesLesCartes">Toutes les cartes</option>
+          <option value="todo" data-i18n="html.verifier2">À vérifier</option>
+          <option value="gem" data-i18n="html.pepites">Pépites</option>
+          <option value="photo" data-i18n="html.avecPhoto">Avec photo</option>
           <optgroup label="Stock Cardmarket">
-            <option value="instock">Déjà en stock</option>
-            <option value="notstock">Pas en stock</option>
+            <option value="instock" data-i18n="html.dejaEnStock">Déjà en stock</option>
+            <option value="notstock" data-i18n="html.pasEnStock">Pas en stock</option>
           </optgroup>
           <optgroup label="Langue">
-            <option value="lang:French">Français</option>
-            <option value="lang:English">Anglais</option>
-            <option value="lang:American">Américain (US)</option>
-            <option value="lang:German">Allemand</option>
-            <option value="lang:Italian">Italien</option>
-            <option value="lang:Spanish">Espagnol</option>
-            <option value="lang:Portuguese">Portugais</option>
+            <option value="lang:French" data-i18n="html.francais">Français</option>
+            <option value="lang:English" data-i18n="html.anglais">Anglais</option>
+            <option value="lang:American" data-i18n="html.americainUs">Américain (US)</option>
+            <option value="lang:German" data-i18n="html.allemand">Allemand</option>
+            <option value="lang:Italian" data-i18n="html.italien">Italien</option>
+            <option value="lang:Spanish" data-i18n="html.espagnol">Espagnol</option>
+            <option value="lang:Portuguese" data-i18n="html.portugais">Portugais</option>
           </optgroup>
         </select>
       </label>
-      <div class="view-tg" id="listView" role="group" aria-label="Affichage de la liste">
-        <button type="button" data-lv="list" aria-label="Affichage en liste" title="Liste"><svg class="ico"><use href="#i-list"/></svg></button>
-        <button type="button" data-lv="grid" aria-label="Affichage en grille" title="Grille"><svg class="ico"><use href="#i-grid"/></svg></button>
+      <div class="view-tg" id="listView" role="group" aria-label="Affichage de la liste" data-i18n-attr="aria-label:html.affichageDeLaListe">
+        <button type="button" data-lv="list" aria-label="Affichage en liste" title="Liste" data-i18n-attr="aria-label:html.affichageEnListe;title:html.liste"><svg class="ico"><use href="#i-list"/></svg></button>
+        <button type="button" data-lv="grid" aria-label="Affichage en grille" title="Grille" data-i18n-attr="aria-label:html.affichageEnGrille;title:html.grille"><svg class="ico"><use href="#i-grid"/></svg></button>
       </div>
     </div>
     <p class="muted small" id="listCount" hidden></p>
     <p class="note" id="exportNote" hidden></p>
     <div id="list" class="list"></div>
-    <button class="btn wide" id="moreBtn" type="button" hidden>Afficher plus</button>
+    <button class="btn wide" id="moreBtn" type="button" hidden data-i18n="html.afficherPlus">Afficher plus</button>
     <div class="empty" id="empty">
       <svg class="ico xl" aria-hidden="true"><use href="#i-card"/></svg>
-      <p>Aucune carte dans cette session.</p>
-      <p class="muted small">Passe sur « Scanner » et présente une carte devant la caméra.</p>
+      <p data-i18n="html.aucuneCarteDansCetteSession">Aucune carte dans cette session.</p>
+      <p class="muted small" data-i18n="html.passeSurScannerEtPresente">Passe sur « Scanner » et présente une carte devant la caméra.</p>
     </div>
 
     <details class="panel insights" id="insights" hidden>
-      <summary><svg class="ico sm"><use href="#i-chart"/></svg> <span id="insightsTitle">Top de la session</span></summary>
+      <summary><svg class="ico sm"><use href="#i-chart"/></svg> <span id="insightsTitle" data-i18n="html.topDeLaSession">Top de la session</span></summary>
       <div id="insightsBody"></div>
     </details>
 
-    <button class="btn danger wide" id="wipeBtn" type="button" hidden><svg class="ico sm"><use href="#i-trash"/></svg> <span>Vider cette session</span></button>
+    <button class="btn danger wide" id="wipeBtn" type="button" hidden><svg class="ico sm"><use href="#i-trash"/></svg> <span data-i18n="html.viderCetteSession">Vider cette session</span></button>
 
     <div class="history" id="history" hidden></div>
   </section>
@@ -411,7 +412,7 @@
   <!-- ===== Page d'un produit (depuis Ma collection) ===== -->
   <section id="view-card" class="view" hidden>
     <div class="list-back">
-      <button class="btn small icon-only" id="cardBackBtn" type="button" aria-label="Retour à Ma Collection" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button>
+      <button class="btn small icon-only" id="cardBackBtn" type="button" aria-label="Retour à Ma Collection" title="Retour" data-i18n-attr="aria-label:html.retourMaCollection;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button>
     </div>
     <div class="card-page" id="cardPage"></div>
   </section>
@@ -421,172 +422,173 @@
   <!-- ===== Commandes : commandes Cardmarket payées à expédier (relève copiée sur le compte par le site) ===== -->
   <section id="view-orders" class="view" hidden>
     <header class="list-head">
-      <h1 class="title-input static">Commandes</h1>
-      <button class="btn small" id="ordersReload" type="button" aria-label="Relire les commandes"><svg class="ico sm"><use href="#i-refresh"/></svg> <span>Relire</span></button>
+      <h1 class="title-input static" data-i18n="html.commandes">Commandes</h1>
+      <button class="btn small" id="ordersReload" type="button" aria-label="Relire les commandes" data-i18n-attr="aria-label:html.relireLesCommandes"><svg class="ico sm"><use href="#i-refresh"/></svg> <span data-i18n="html.relire">Relire</span></button>
     </header>
     <div id="ordersBody"></div>
   </section>
 
   <section id="view-photos" class="view" hidden>
     <header class="list-head">
-      <h1 class="title-input static">Mes photos</h1>
-      <button class="btn small" id="photoSelectBtn" type="button"><svg class="ico sm"><use href="#i-check"/></svg> <span>Sélectionner</span></button>
+      <h1 class="title-input static" data-i18n="html.mesPhotos">Mes photos</h1>
+      <button class="btn small" id="photoSelectBtn" type="button"><svg class="ico sm"><use href="#i-check"/></svg> <span data-i18n="html.selectionner">Sélectionner</span></button>
     </header>
-    <p class="muted small" id="photoInfo">Passe le Scanner en mode « Photo » pour photographier tes cartes.</p>
-    <button class="btn small" id="photoClearBtn" type="button" hidden>Vider toutes les photos</button>
+    <p class="muted small" id="photoInfo" data-i18n="html.passeLeScannerEnMode">Passe le Scanner en mode « Photo » pour photographier tes cartes.</p>
+    <button class="btn small" id="photoClearBtn" type="button" hidden data-i18n="html.viderToutesLesPhotos">Vider toutes les photos</button>
     <div class="photo-grid" id="photoGrid"></div>
     <div class="empty" id="photoEmpty">
       <svg class="ico xl" aria-hidden="true"><use href="#i-camera"/></svg>
-      <p>Aucune photo pour l'instant.</p>
-      <p class="muted small">Scanner › « Photo », cadre la carte et appuie sur le déclencheur.</p>
-      <button class="btn primary" type="button" data-go-photo="1">Prendre des photos</button>
+      <p data-i18n="html.aucunePhotoPourInstant">Aucune photo pour l'instant.</p>
+      <p class="muted small" data-i18n="html.scannerPhotoCadreLaCarte">Scanner › « Photo », cadre la carte et appuie sur le déclencheur.</p>
+      <button class="btn primary" type="button" data-go-photo="1" data-i18n="html.prendreDesPhotos">Prendre des photos</button>
     </div>
     <div class="photo-actions" id="photoActions" hidden>
-      <strong id="photoSelCount">0 sélectionnée</strong>
-      <button class="btn small" type="button" data-pa="all">Tout</button>
-      <button class="btn small" type="button" data-pa="send"><svg class="ico sm"><use href="#i-cloud"/></svg> <span>Envoyer au site</span></button>
-      <button class="btn primary small" type="button" data-pa="share"><svg class="ico sm"><use href="#i-share"/></svg> Partager</button>
-      <button class="btn small danger" type="button" data-pa="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span>Supprimer</span></button>
+      <strong id="photoSelCount" data-i18n="html.0Selectionnee">0 sélectionnée</strong>
+      <button class="btn small" type="button" data-pa="all" data-i18n="html.tout">Tout</button>
+      <button class="btn small" type="button" data-pa="send"><svg class="ico sm"><use href="#i-cloud"/></svg> <span data-i18n="html.envoyerAuSite">Envoyer au site</span></button>
+      <button class="btn primary small" type="button" data-pa="share" data-i18n="html.partager"><svg class="ico sm"><use href="#i-share"/></svg> Partager</button>
+      <button class="btn small danger" type="button" data-pa="del"><svg class="ico sm"><use href="#i-trash"/></svg> <span data-i18n="html.supprimer">Supprimer</span></button>
     </div>
   </section>
 
   <section id="view-grade" class="view grade" hidden></section>
 
   <section id="view-settings" class="view" hidden>
-    <h1 class="page-title">Réglages</h1>
-    <nav class="set-hub" id="setHub" aria-label="Rubriques des réglages">
-      <button class="set-row" type="button" data-set="account"><svg class="ico"><use href="#i-cloud"/></svg><span><b>Compte</b><small id="setSubAccount">Connexion, synchronisation</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="new"><svg class="ico"><use href="#i-plus"/></svg><span><b>Nouvelles cartes</b><small>État, langue et édition par défaut</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="offline"><svg class="ico"><use href="#i-download"/></svg><span><b>Jeux hors connexion</b><small>Bases gardées sur le téléphone</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="loc"><svg class="ico"><use href="#i-box"/></svg><span><b>Emplacements</b><small>Classeurs, boîtes et codes des commentaires</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="scan"><svg class="ico"><use href="#i-scan"/></svg><span><b>Scan et export</b><small>Pépite, sons, prix, photos, diagnostic</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+    <h1 class="page-title" data-i18n="html.reglages">Réglages</h1>
+    <nav class="set-hub" id="setHub" aria-label="Rubriques des réglages" data-i18n-attr="aria-label:html.rubriquesDesReglages">
+      <button class="set-row" type="button" data-set="account"><svg class="ico"><use href="#i-cloud"/></svg><span><b data-i18n="html.compte">Compte</b><small id="setSubAccount" data-i18n="html.connexionSynchronisation">Connexion, synchronisation</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="new"><svg class="ico"><use href="#i-plus"/></svg><span><b data-i18n="html.nouvellesCartes">Nouvelles cartes</b><small data-i18n="html.etatLangueEtEditionPar">État, langue et édition par défaut</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="offline"><svg class="ico"><use href="#i-download"/></svg><span><b data-i18n="html.jeuxHorsConnexion">Jeux hors connexion</b><small data-i18n="html.basesGardeesSurLeTelephone">Bases gardées sur le téléphone</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="loc"><svg class="ico"><use href="#i-box"/></svg><span><b data-i18n="html.emplacements">Emplacements</b><small data-i18n="html.classeursBoitesEtCodesDes">Classeurs, boîtes et codes des commentaires</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="scan"><svg class="ico"><use href="#i-scan"/></svg><span><b data-i18n="html.scanEtExport">Scan et export</b><small data-i18n="html.pepiteSonsPrixPhotosDiagnostic">Pépite, sons, prix, photos, diagnostic</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <label class="set-row set-lang"><svg class="ico"><use href="#i-globe"/></svg><span><b>Langue · Language</b><small data-i18n="html.langueDeInterface">Langue de l'interface</small></span><select id="setUiLang" aria-label="Langue · Language"><option value="fr">Français</option><option value="en">English</option></select></label>
     </nav>
-    <div class="list-back set-back" id="setBack"><button class="btn small icon-only" type="button" id="setBackBtn" aria-label="Retour aux réglages" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" id="setBackTitle">Réglages</span></div>
+    <div class="list-back set-back" id="setBack"><button class="btn small icon-only" type="button" id="setBackBtn" aria-label="Retour aux réglages" title="Retour" data-i18n-attr="aria-label:html.retourAuxReglages;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" id="setBackTitle" data-i18n="html.reglages">Réglages</span></div>
 
     <section class="panel account" id="account" data-set="account">
       <div class="acc-head">
         <span class="acc-ico"><svg class="ico"><use href="#i-cloud"/></svg><span class="cloud" id="cloudDot"></span></span>
         <div class="acc-txt">
-          <strong id="accTitle">Compte</strong>
-          <div class="muted small" id="accStatus">Connecte-toi pour retrouver tes sessions sur ton PC.</div>
+          <strong id="accTitle" data-i18n="html.compte">Compte</strong>
+          <div class="muted small" id="accStatus" data-i18n="html.connecteToiPourRetrouverTes">Connecte-toi pour retrouver tes sessions sur ton PC.</div>
         </div>
       </div>
       <div class="acc-btns" id="accGuest">
-        <button class="btn primary" type="button" id="toAuthBtn">Se connecter ou créer un compte</button>
+        <button class="btn primary" type="button" id="toAuthBtn" data-i18n="html.seConnecterOuCreerUn">Se connecter ou créer un compte</button>
       </div>
       <div class="acc-btns" id="accActions" hidden>
-        <button class="btn" type="button" id="syncBtn">Synchroniser</button>
-        <button class="btn ghost-btn" type="button" id="logoutBtn">Se déconnecter</button>
+        <button class="btn" type="button" id="syncBtn" data-i18n="html.synchroniser">Synchroniser</button>
+        <button class="btn ghost-btn" type="button" id="logoutBtn" data-i18n="html.seDeconnecter">Se déconnecter</button>
       </div>
       <div class="acc-btns" id="accPw" hidden>
-        <button class="btn" type="button" id="pwBtn">Changer mon mot de passe</button>
+        <button class="btn" type="button" id="pwBtn" data-i18n="html.changerMonMotDePasse">Changer mon mot de passe</button>
       </div>
     </section>
 
 
     <section class="panel" data-set="new">
-      <h2 class="panel-title">Nouvelles cartes</h2>
-      <label class="field">État par défaut
+      <h2 class="panel-title" data-i18n="html.nouvellesCartes">Nouvelles cartes</h2>
+      <label class="field" data-i18n="html.etatParDefaut">État par défaut
         <select id="setCond"><option>MT</option><option selected>NM</option><option>EX</option><option>GD</option><option>LP</option><option>PL</option><option>PO</option></select>
       </label>
-      <label class="field">Langue si le code n'en indique pas
-        <select id="setLang"><option value="French">Français</option><option value="English">Anglais</option><option value="German">Allemand</option><option value="Italian">Italien</option><option value="Spanish">Espagnol</option><option value="Portuguese">Portugais</option></select>
+      <label class="field" data-i18n="html.langueSiLeCodeEn">Langue si le code n'en indique pas
+        <select id="setLang"><option value="French" data-i18n="html.francais">Français</option><option value="English" data-i18n="html.anglais">Anglais</option><option value="German" data-i18n="html.allemand">Allemand</option><option value="Italian" data-i18n="html.italien">Italien</option><option value="Spanish" data-i18n="html.espagnol">Espagnol</option><option value="Portuguese" data-i18n="html.portugais">Portugais</option></select>
       </label>
-      <label class="field">Édition si le code est illisible (carte reconnue par l'image)
-        <select id="setEdition"><option value="newest">La plus récente</option><option value="cheapest">La moins chère</option></select>
+      <label class="field" data-i18n="html.editionSiLeCodeEst">Édition si le code est illisible (carte reconnue par l'image)
+        <select id="setEdition"><option value="newest" data-i18n="html.laPlusRecente">La plus récente</option><option value="cheapest" data-i18n="html.laMoinsChere">La moins chère</option></select>
       </label>
-      <label class="field">Commentaire par défaut
-        <input id="setComment" placeholder="ex. CM40-01">
+      <label class="field" data-i18n="html.commentaireParDefaut">Commentaire par défaut
+        <input id="setComment" placeholder="ex. CM40-01" data-i18n-attr="placeholder:html.exCm4001">
       </label>
     </section>
 
     <section class="panel" data-set="offline">
-      <h2 class="panel-title">Jeux hors connexion</h2>
-      <p class="muted small" id="offlineInfo">Télécharge les jeux que tu scannes pour qu'ils marchent sans réseau.</p>
-      <div class="acc-btns"><button class="btn" type="button" id="offlineOpen">Gérer les jeux téléchargés</button></div>
+      <h2 class="panel-title" data-i18n="html.jeuxHorsConnexion">Jeux hors connexion</h2>
+      <p class="muted small" id="offlineInfo" data-i18n="html.telechargeLesJeuxQueTu">Télécharge les jeux que tu scannes pour qu'ils marchent sans réseau.</p>
+      <div class="acc-btns"><button class="btn" type="button" id="offlineOpen" data-i18n="html.gererLesJeuxTelecharges">Gérer les jeux téléchargés</button></div>
     </section>
 
     <section class="panel" data-set="stock">
-      <h2 class="panel-title">Mon stock Cardmarket</h2>
-      <p class="muted small" id="stockInfo">Importe l'export de ton stock pour voir, sur chaque carte scannée, combien tu en as déjà en vente.</p>
+      <h2 class="panel-title" data-i18n="html.monStockCardmarket">Mon stock Cardmarket</h2>
+      <p class="muted small" id="stockInfo" data-i18n="html.importeExportDeTonStock">Importe l'export de ton stock pour voir, sur chaque carte scannée, combien tu en as déjà en vente.</p>
       <div class="acc-btns" id="stockBtns">
-        <label class="btn primary" id="stockLabel">Importer mon export (CSV)<input type="file" id="stockFile" accept=".csv,text/csv" hidden></label>
-        <button class="btn ghost-btn" type="button" id="stockClear" hidden>Retirer</button>
+        <label class="btn primary" id="stockLabel" data-i18n="html.importerMonExportCsv">Importer mon export (CSV)<input type="file" id="stockFile" accept=".csv,text/csv" hidden></label>
+        <button class="btn ghost-btn" type="button" id="stockClear" hidden data-i18n="html.retirer">Retirer</button>
       </div>
-      <p class="muted small" id="stockHelp">Sur Cardmarket ou PowerTools : exporte ton stock en CSV, puis choisis le fichier ici. Il reste sur cet appareil.</p>
+      <p class="muted small" id="stockHelp" data-i18n="html.surCardmarketOuPowertoolsExporte">Sur Cardmarket ou PowerTools : exporte ton stock en CSV, puis choisis le fichier ici. Il reste sur cet appareil.</p>
     </section>
 
     <section class="panel loc-panel" data-set="loc">
-      <h2 class="panel-title">Emplacements</h2>
-      <p class="muted small">Tes commentaires restent libres. L'appli et le site y reconnaissent un emplacement quand le commentaire <b>commence par le code</b> d'un de tes emplacements, suivi d'une page si tu veux : <b>A-12</b>, <b>CM1 40</b>, <b>A-12 abîmé</b>. Le reste est une simple note.</p>
+      <h2 class="panel-title" data-i18n="html.emplacements">Emplacements</h2>
+      <p class="muted small" data-i18n-html="html.tesCommentairesRestentLibresAppli">Tes commentaires restent libres. L'appli et le site y reconnaissent un emplacement quand le commentaire <b>commence par le code</b> d'un de tes emplacements, suivi d'une page si tu veux : <b>A-12</b>, <b>CM1 40</b>, <b>A-12 abîmé</b>. Le reste est une simple note.</p>
       <div id="locBody"></div>
     </section>
 
     <section class="panel" data-set="scan">
-      <h2 class="panel-title">Scan et export</h2>
-      <label class="field">Alerte « pépite » à partir de (€, 0 = désactivée)
+      <h2 class="panel-title" data-i18n="html.scanEtExport">Scan et export</h2>
+      <label class="field" data-i18n="html.alertePepitePartirDe0">Alerte « pépite » à partir de (€, 0 = désactivée)
         <input id="setGem" type="number" inputmode="decimal" min="0" step="0.5" placeholder="5">
       </label>
-      <label class="field">Message de la pépite
-        <input id="setGemMsg" type="text" maxlength="30" placeholder="Pépite !" autocomplete="off">
+      <label class="field" data-i18n="html.messageDeLaPepite">Message de la pépite
+        <input id="setGemMsg" type="text" maxlength="30" placeholder="Pépite !" autocomplete="off" data-i18n-attr="placeholder:html.pepite">
       </label>
-      <div class="field gem-sound">Son de la pépite
-        <select id="setGemSound" aria-label="Son de la pépite">
-          <option value="chime">Carillon</option><option value="coins">Pièces</option><option value="fanfare">Fanfare</option><option value="custom">Mon son</option>
+      <div class="field gem-sound" data-i18n="html.sonDeLaPepite">Son de la pépite
+        <select id="setGemSound" aria-label="Son de la pépite" data-i18n-attr="aria-label:html.sonDeLaPepite">
+          <option value="chime" data-i18n="html.carillon">Carillon</option><option value="coins" data-i18n="html.pieces">Pièces</option><option value="fanfare" data-i18n="html.fanfare">Fanfare</option><option value="custom" data-i18n="html.monSon">Mon son</option>
         </select>
         <div class="gem-sound-acts">
-          <button class="btn small" type="button" id="gemPlay"><svg class="ico sm"><use href="#i-sound"/></svg> Écouter</button>
-          <button class="btn small" type="button" id="gemRec"><span class="rec-dot"></span> <span>Enregistrer</span></button>
-          <label class="btn small">Importer<input type="file" id="gemFile" accept="audio/*" hidden></label>
+          <button class="btn small" type="button" id="gemPlay" data-i18n="html.ecouter"><svg class="ico sm"><use href="#i-sound"/></svg> Écouter</button>
+          <button class="btn small" type="button" id="gemRec"><span class="rec-dot"></span> <span data-i18n="html.enregistrer2">Enregistrer</span></button>
+          <label class="btn small" data-i18n="html.importer">Importer<input type="file" id="gemFile" accept="audio/*" hidden></label>
         </div>
-        <span class="muted small" id="gemSoundInfo">Enregistre un son de 3 secondes au plus avec le micro du téléphone, ou importe un fichier audio.</span>
+        <span class="muted small" id="gemSoundInfo" data-i18n="html.enregistreUnSonDe3">Enregistre un son de 3 secondes au plus avec le micro du téléphone, ou importe un fichier audio.</span>
       </div>
-      <label class="switch"><span>Mettre la cote (moyenne 1 jour) dans le CSV — sinon prix vide pour l'Auto-Pricing</span><input type="checkbox" id="setPriceTrend"><i></i></label>
-      <label class="switch"><span>Bip à chaque carte</span><input type="checkbox" id="setSound" checked><i></i></label>
-      <label class="switch"><span>Mise en vente eBay / Vinted : demander pour les photos</span><input type="checkbox" id="setSaleAsk" checked><i></i></label>
-      <label class="switch"><span>Mode diagnostic</span><input type="checkbox" id="setDebug"><i></i></label>
+      <label class="switch"><span data-i18n="html.mettreLaCoteMoyenne1">Mettre la cote (moyenne 1 jour) dans le CSV — sinon prix vide pour l'Auto-Pricing</span><input type="checkbox" id="setPriceTrend"><i></i></label>
+      <label class="switch"><span data-i18n="html.bipChaqueCarte">Bip à chaque carte</span><input type="checkbox" id="setSound" checked><i></i></label>
+      <label class="switch"><span data-i18n="html.miseEnVenteEbayVinted">Mise en vente eBay / Vinted : demander pour les photos</span><input type="checkbox" id="setSaleAsk" checked><i></i></label>
+      <label class="switch"><span data-i18n="html.modeDiagnostic">Mode diagnostic</span><input type="checkbox" id="setDebug"><i></i></label>
       <div class="export-dir" id="exportDirRow" hidden>
-        <div><strong>Dossier des exports CSV</strong><span class="muted small" id="exportDirName">Pas encore choisi : il sera demandé au premier export.</span></div>
-        <button class="btn small" type="button" id="exportDirBtn">Choisir</button>
+        <div><strong data-i18n="html.dossierDesExportsCsv">Dossier des exports CSV</strong><span class="muted small" id="exportDirName" data-i18n="html.pasEncoreChoisiIlSera">Pas encore choisi : il sera demandé au premier export.</span></div>
+        <button class="btn small" type="button" id="exportDirBtn" data-i18n="html.choisir">Choisir</button>
       </div>
     </section>
 
     <p class="muted small center" id="dataInfo"></p>
-    <p class="muted small center legal"><a href="privacy.html">Confidentialité</a> · <a href="terms.html">Conditions d'utilisation</a></p>
+    <p class="muted small center legal"><a href="privacy.html" data-i18n="html.confidentialite">Confidentialité</a> · <a href="terms.html" data-i18n="html.conditionsUtilisation">Conditions d'utilisation</a></p>
   </section>
 </main>
 
 <nav class="tabs" id="tabs" hidden>
-  <button class="tab" data-view="home" aria-label="Accueil"><svg class="ico"><use href="#i-home"/></svg><span class="tab-label">Accueil</span></button>
-  <button class="tab" data-view="list" aria-label="Mes listes et ma collection"><svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg><span class="tab-label">Listes</span><b id="tabCount" class="badge">0</b></button>
-  <button class="tab tab-scan" data-view="scan" aria-label="Scanner"><svg class="ico"><use href="#i-scan"/></svg><span class="tab-label">Scanner</span></button>
-  <button class="tab" data-view="orders" aria-label="Commandes à expédier"><svg class="ico"><use href="#i-box"/></svg><span class="tab-label">Commandes</span><b id="ordersCount" class="badge zero">0</b></button>
-  <button class="tab" data-view="settings" aria-label="Réglages"><svg class="ico"><use href="#i-gear"/></svg><span class="tab-label">Réglages</span></button>
+  <button class="tab" data-view="home" aria-label="Accueil" data-i18n-attr="aria-label:html.accueil"><svg class="ico"><use href="#i-home"/></svg><span class="tab-label" data-i18n="html.accueil">Accueil</span></button>
+  <button class="tab" data-view="list" aria-label="Mes listes et ma collection" data-i18n-attr="aria-label:html.mesListesEtMaCollection"><svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg><span class="tab-label" data-i18n="html.listes">Listes</span><b id="tabCount" class="badge">0</b></button>
+  <button class="tab tab-scan" data-view="scan" aria-label="Scanner" data-i18n-attr="aria-label:html.scanner"><svg class="ico"><use href="#i-scan"/></svg><span class="tab-label" data-i18n="html.scanner">Scanner</span></button>
+  <button class="tab" data-view="orders" aria-label="Commandes à expédier" data-i18n-attr="aria-label:html.commandesExpedier"><svg class="ico"><use href="#i-box"/></svg><span class="tab-label" data-i18n="html.commandes">Commandes</span><b id="ordersCount" class="badge zero">0</b></button>
+  <button class="tab" data-view="settings" aria-label="Réglages" data-i18n-attr="aria-label:html.reglages"><svg class="ico"><use href="#i-gear"/></svg><span class="tab-label" data-i18n="html.reglages">Réglages</span></button>
 </nav>
 
 <div class="sheet" id="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="Mes sessions">
+  <div class="sheet-card" role="dialog" aria-label="Mes sessions" data-i18n-attr="aria-label:html.mesSessions">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2>Mes sessions</h2><button class="btn small icon-only" id="sheetClose" type="button" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <header><h2 data-i18n="html.mesSessions">Mes sessions</h2><button class="btn small icon-only" id="sheetClose" type="button" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="sessionList" class="slist"></div>
-    <button class="btn primary wide" id="sheetNew"><svg class="ico sm"><use href="#i-plus"/></svg> Nouvelle session</button>
+    <button class="btn primary wide" id="sheetNew" data-i18n="html.nouvelleSession"><svg class="ico sm"><use href="#i-plus"/></svg> Nouvelle session</button>
   </div>
 </div>
 
 <div class="bulkbar" id="bulkBar" hidden>
   <div class="bulk-top">
-    <strong id="bulkCount">0 sélectionnée</strong>
-    <button class="link-btn" type="button" data-bulk="all">Tout</button>
-    <button class="btn small" type="button" data-bulk="done">Terminer</button>
+    <strong id="bulkCount" data-i18n="html.0Selectionnee">0 sélectionnée</strong>
+    <button class="link-btn" type="button" data-bulk="all" data-i18n="html.tout">Tout</button>
+    <button class="btn small" type="button" data-bulk="done" data-i18n="html.terminer">Terminer</button>
   </div>
   <div class="bulk-actions">
-    <button type="button" data-bulk="cond"><svg class="ico"><use href="#i-card"/></svg><span>État</span></button>
-    <button type="button" data-bulk="comment"><svg class="ico"><use href="#i-keyboard"/></svg><span>Commentaire</span></button>
-    <button type="button" data-bulk="move"><svg class="ico"><use href="#i-stack"/></svg><span>Déplacer</span></button>
-    <button type="button" data-bulk="pub" class="sale-only"><svg class="ico"><use href="#i-tag"/></svg><span>Publier</span></button>
-    <button type="button" data-bulk="price" class="sale-only"><svg class="ico"><use href="#i-chart"/></svg><span>Prix</span></button>
-    <button type="button" data-bulk="pf" class="sale-only"><svg class="ico"><use href="#i-stack"/></svg><span>Plateforme</span></button>
-    <button type="button" data-bulk="del" class="danger-txt"><svg class="ico"><use href="#i-trash"/></svg><span>Supprimer</span></button>
+    <button type="button" data-bulk="cond"><svg class="ico"><use href="#i-card"/></svg><span data-i18n="html.etat">État</span></button>
+    <button type="button" data-bulk="comment"><svg class="ico"><use href="#i-keyboard"/></svg><span data-i18n="html.commentaire">Commentaire</span></button>
+    <button type="button" data-bulk="move"><svg class="ico"><use href="#i-stack"/></svg><span data-i18n="html.deplacer">Déplacer</span></button>
+    <button type="button" data-bulk="pub" class="sale-only"><svg class="ico"><use href="#i-tag"/></svg><span data-i18n="html.publier">Publier</span></button>
+    <button type="button" data-bulk="price" class="sale-only"><svg class="ico"><use href="#i-chart"/></svg><span data-i18n="html.prix">Prix</span></button>
+    <button type="button" data-bulk="pf" class="sale-only"><svg class="ico"><use href="#i-stack"/></svg><span data-i18n="html.plateforme">Plateforme</span></button>
+    <button type="button" data-bulk="del" class="danger-txt"><svg class="ico"><use href="#i-trash"/></svg><span data-i18n="html.supprimer">Supprimer</span></button>
   </div>
 </div>
 
@@ -595,16 +597,16 @@
   <video id="trackVideo" playsinline muted autoplay></video>
   <div class="track-guide" id="trackGuide" aria-hidden="true"></div>
   <div class="track-ord" id="trackOrd" hidden></div>
-  <div class="track-top"><b id="trackTitle">Numéro de suivi</b><span id="trackInfo">Vise le numéro ou le code-barres de l'étiquette</span></div>
+  <div class="track-top"><b id="trackTitle" data-i18n="html.numeroDeSuivi">Numéro de suivi</b><span id="trackInfo" data-i18n="html.viseLeNumeroOuLe">Vise le numéro ou le code-barres de l'étiquette</span></div>
   <div class="track-res" id="trackRes" hidden>
-    <label class="field">Numéro de suivi<input id="trackNum" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ex. 6A12345678901"></label>
-    <div class="segmented track-carrier" id="trackCarrier" role="tablist" aria-label="Transporteur">
-      <button class="seg" type="button" data-carrier="colissimo">Colissimo</button><button class="seg" type="button" data-carrier="laposte">La Poste</button><button class="seg" type="button" data-carrier="mondialrelay">Mondial Relay</button><button class="seg" type="button" data-carrier="autre">Autre</button>
+    <label class="field" data-i18n="html.numeroDeSuivi">Numéro de suivi<input id="trackNum" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ex. 6A12345678901" data-i18n-attr="placeholder:html.ex6a12345678901"></label>
+    <div class="segmented track-carrier" id="trackCarrier" role="tablist" aria-label="Transporteur" data-i18n-attr="aria-label:html.transporteur">
+      <button class="seg" type="button" data-carrier="colissimo">Colissimo</button><button class="seg" type="button" data-carrier="laposte">La Poste</button><button class="seg" type="button" data-carrier="mondialrelay">Mondial Relay</button><button class="seg" type="button" data-carrier="autre" data-i18n="html.autre">Autre</button>
     </div>
     <p class="muted small" id="trackHint"></p>
-    <div class="track-acts"><button class="btn" type="button" id="trackAgain">Rescanner</button><button class="btn primary" type="button" id="trackOk">Valider</button></div>
+    <div class="track-acts"><button class="btn" type="button" id="trackAgain" data-i18n="html.rescanner">Rescanner</button><button class="btn primary" type="button" id="trackOk" data-i18n="html.valider">Valider</button></div>
   </div>
-  <div class="track-bar"><button class="btn small icon-only" type="button" id="trackClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button><button class="btn small" type="button" id="trackManual"><svg class="ico sm"><use href="#i-keyboard"/></svg> Saisir à la main</button></div>
+  <div class="track-bar"><button class="btn small icon-only" type="button" id="trackClose" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button><button class="btn small" type="button" id="trackManual" data-i18n="html.saisirLaMain"><svg class="ico sm"><use href="#i-keyboard"/></svg> Saisir à la main</button></div>
 </div>
 
 <div class="binder-cam" id="binderCam" hidden>
@@ -612,16 +614,16 @@
   <div class="binder-guide" id="binderGuide" aria-hidden="true"></div>
   <div class="binder-cam-top">
     <div class="binder-cam-row">
-    <select id="binderLayout2" class="binder-layout" aria-label="Disposition des cartes">
+    <select id="binderLayout2" class="binder-layout" aria-label="Disposition des cartes" data-i18n-attr="aria-label:html.dispositionDesCartes">
       <option value="3x3">3×3</option><option value="3x2">3×2</option><option value="3x1">3×1</option><option value="4x3">4×3</option><option value="2x2">2×2</option><option value="2x1">2×1</option>
     </select>
-    <select id="binderRes" class="binder-layout" aria-label="Résolution de la photo"><option value="max">Résolution max</option></select>
+    <select id="binderRes" class="binder-layout" aria-label="Résolution de la photo" data-i18n-attr="aria-label:html.resolutionDeLaPhoto"><option value="max" data-i18n="html.resolutionMax">Résolution max</option></select>
     </div>
-    <div id="binderCamInfo" class="small">Aligne les cartes sur la grille, à plat, sans reflet</div>
+    <div id="binderCamInfo" class="small" data-i18n="html.aligneLesCartesSurLa">Aligne les cartes sur la grille, à plat, sans reflet</div>
   </div>
   <div class="binder-cam-bar">
-    <button class="btn small icon-only" type="button" id="binderCamClose" aria-label="Annuler"><svg class="ico"><use href="#i-x"/></svg></button>
-    <button class="shutter" type="button" id="binderShot" aria-label="Prendre la photo"><span></span></button>
+    <button class="btn small icon-only" type="button" id="binderCamClose" aria-label="Annuler" data-i18n-attr="aria-label:html.annuler"><svg class="ico"><use href="#i-x"/></svg></button>
+    <button class="shutter" type="button" id="binderShot" aria-label="Prendre la photo" data-i18n-attr="aria-label:html.prendreLaPhoto"><span></span></button>
     <span style="width:84px"></span>
   </div>
 </div>
@@ -629,16 +631,16 @@
 <div class="sheet" id="binderSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="binderTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="binderTitle">Page de classeur</h2><button class="btn small icon-only" type="button" id="binderClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <header><h2 id="binderTitle" data-i18n="html.pageDeClasseur">Page de classeur</h2><button class="btn small icon-only" type="button" id="binderClose" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="binderBody" class="bulk-body"></div>
-    <button class="btn primary" type="button" id="binderAdd" hidden>Ajouter</button>
+    <button class="btn primary" type="button" id="binderAdd" hidden data-i18n="html.ajouter">Ajouter</button>
   </div>
 </div>
 
 <div class="sheet" id="bulkSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="bulkTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="bulkTitle">Modifier</h2><button class="btn small icon-only" type="button" id="bulkClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <header><h2 id="bulkTitle" data-i18n="html.modifier">Modifier</h2><button class="btn small icon-only" type="button" id="bulkClose" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="bulkBody" class="bulk-body"></div>
   </div>
 </div>
@@ -647,7 +649,7 @@
 <div class="sheet" id="trackSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="trackSheetTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="trackSheetTitle">Suivi</h2><button class="btn small icon-only" type="button" id="trackSheetClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <header><h2 id="trackSheetTitle" data-i18n="html.suivi">Suivi</h2><button class="btn small icon-only" type="button" id="trackSheetClose" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <div id="trackSheetBody"></div>
   </div>
 </div>
@@ -655,7 +657,7 @@
 <div class="sheet" id="offlineSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="offlineTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="offlineTitle">Jeux hors connexion</h2><button class="btn small icon-only" type="button" id="offlineClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <header><h2 id="offlineTitle" data-i18n="html.jeuxHorsConnexion">Jeux hors connexion</h2><button class="btn small icon-only" type="button" id="offlineClose" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <p class="muted small" id="offlineIntro" hidden></p>
     <div id="offlineBody" class="bulk-body"></div>
   </div>
@@ -664,35 +666,35 @@
 <div class="sheet" id="pwSheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="pwTitle">
     <div class="grabber" aria-hidden="true"></div>
-    <header><h2 id="pwTitle">Nouveau mot de passe</h2><button class="btn small icon-only" type="button" id="pwClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
+    <header><h2 id="pwTitle" data-i18n="html.nouveauMotDePasse">Nouveau mot de passe</h2><button class="btn small icon-only" type="button" id="pwClose" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-x"/></svg></button></header>
     <form id="pwForm" class="pw-form">
       <p class="muted small" id="pwHint"></p>
       <input id="pwUser" type="email" autocomplete="username" hidden>
-      <label class="field">Nouveau mot de passe
-        <input id="pwNew" type="password" autocomplete="new-password" placeholder="8 caractères minimum" minlength="8" required>
+      <label class="field" data-i18n="html.nouveauMotDePasse">Nouveau mot de passe
+        <input id="pwNew" type="password" autocomplete="new-password" placeholder="8 caractères minimum" minlength="8" required data-i18n-attr="placeholder:html.8CaracteresMinimum">
       </label>
-      <label class="field">Confirmer le mot de passe
+      <label class="field" data-i18n="html.confirmerLeMotDePasse">Confirmer le mot de passe
         <input id="pwNew2" type="password" autocomplete="new-password" minlength="8" required>
       </label>
-      <button class="btn primary wide" type="submit" id="pwSubmit">Enregistrer</button>
+      <button class="btn primary wide" type="submit" id="pwSubmit" data-i18n="html.enregistrer2">Enregistrer</button>
     </form>
   </div>
 </div>
 
 <div class="viewer" id="viewer" hidden>
   <div class="viewer-top">
-    <button class="icon-btn" type="button" data-v="close" aria-label="Fermer"><svg class="ico"><use href="#i-plus"/></svg></button>
+    <button class="icon-btn" type="button" data-v="close" aria-label="Fermer" data-i18n-attr="aria-label:html.fermer"><svg class="ico"><use href="#i-plus"/></svg></button>
     <span class="viewer-pos" id="viewerPos"></span>
     <span></span>
   </div>
   <div class="viewer-img"><img id="viewerImg" alt=""></div>
   <div class="viewer-info" id="viewerInfo"></div>
   <div class="viewer-bar">
-    <button class="icon-btn" type="button" data-v="prev" aria-label="Photo précédente"><svg class="ico"><use href="#i-chev"/></svg></button>
-    <button class="icon-btn" type="button" data-v="send" aria-label="Envoyer au site" title="Envoyer au site"><svg class="ico"><use href="#i-cloud"/></svg></button>
-    <button class="btn primary" type="button" data-v="share"><svg class="ico sm"><use href="#i-share"/></svg> Partager / enregistrer</button>
-    <button class="icon-btn del-ico" type="button" data-v="del" aria-label="Supprimer"><svg class="ico"><use href="#i-trash"/></svg></button>
-    <button class="icon-btn" type="button" data-v="next" aria-label="Photo suivante"><svg class="ico"><use href="#i-chev"/></svg></button>
+    <button class="icon-btn" type="button" data-v="prev" aria-label="Photo précédente" data-i18n-attr="aria-label:html.photoPrecedente"><svg class="ico"><use href="#i-chev"/></svg></button>
+    <button class="icon-btn" type="button" data-v="send" aria-label="Envoyer au site" title="Envoyer au site" data-i18n-attr="aria-label:html.envoyerAuSite;title:html.envoyerAuSite"><svg class="ico"><use href="#i-cloud"/></svg></button>
+    <button class="btn primary" type="button" data-v="share" data-i18n="html.partagerEnregistrer"><svg class="ico sm"><use href="#i-share"/></svg> Partager / enregistrer</button>
+    <button class="icon-btn del-ico" type="button" data-v="del" aria-label="Supprimer" data-i18n-attr="aria-label:html.supprimer"><svg class="ico"><use href="#i-trash"/></svg></button>
+    <button class="icon-btn" type="button" data-v="next" aria-label="Photo suivante" data-i18n-attr="aria-label:html.photoSuivante"><svg class="ico"><use href="#i-chev"/></svg></button>
   </div>
 </div>
 
@@ -702,11 +704,11 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=163"></script>
+<script type="module" src="app.js?v=164"></script>
   <div class="notif-pop" id="notifPop" hidden><div class="notif-box" role="dialog" aria-modal="true" aria-labelledby="notifTitle">
-    <div class="notif-hd"><b id="notifTitle">Notifications</b><button class="notif-close" id="notifClose" type="button" aria-label="Fermer les notifications"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="notif-hd"><b id="notifTitle" data-i18n="html.notifications">Notifications</b><button class="notif-close" id="notifClose" type="button" aria-label="Fermer les notifications" data-i18n-attr="aria-label:html.fermerLesNotifications"><svg class="ico"><use href="#i-x"/></svg></button></div>
     <div class="notif-body" id="notifList"></div>
-    <div class="notif-ft"><button class="notif-clear" id="notifClear" type="button">Tout effacer</button></div>
+    <div class="notif-ft"><button class="notif-clear" id="notifClear" type="button" data-i18n="html.toutEffacer">Tout effacer</button></div>
   </div></div>
 </body>
 </html>

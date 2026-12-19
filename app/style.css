@@ -1512,6 +1512,7 @@ select optgroup option{color:var(--ink)}
 .set-row{display:flex;align-items:center;gap:12px;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px 11px 22px;position:relative;overflow:hidden;text-align:left;color:var(--ink);cursor:pointer}
 .set-row::before{content:"";position:absolute;left:-6px;top:0;bottom:0;width:14px;background:var(--line-2);transform:skewX(-12deg);transition:background .15s}
 .set-row:active::before,.set-row:hover::before{background:var(--cyan)}
+.set-lang{cursor:default}.set-lang > span{flex:1}.set-lang select{width:auto;flex:none;min-height:38px;padding:6px 30px 6px 10px;font-size:15px}
 .set-row > .ico{width:24px;height:24px;color:var(--cyan);flex:none}
 .set-row > span{flex:1;min-width:0}
 .set-row b{display:block;font:800 italic 17px var(--f-title)}

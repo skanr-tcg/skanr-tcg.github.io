@@ -1,3 +1,4 @@
+import { _t } from "../i18n/i18n.js?v=1";
 /* SkanR — quels commentaires sont des emplacements. Partagé par l'appli (app.js) et le site sur ordinateur (pc/binders.js).
 
    Les commentaires restent libres : rien n'est réécrit. On lit seulement leur début comme « code » + page (+ case) :
@@ -15,10 +16,10 @@ const RE_GLUED = /^\s*([a-z]+(?:\.[a-z]+)*)0*(\d{1,4})\b(?:\s*[-_./ ]\s*0*(\d{1,
 export const nat = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 
 export const FORMATS = [
-  { id: "dash", sep: "-", slot: false, ex: "A-12", txt: "code, tiret, page" },
-  { id: "space", sep: " ", slot: false, ex: "A 12", txt: "code, espace, page" },
-  { id: "glued", sep: "", slot: false, ex: "A12", txt: "lettres du code collées à la page" },
-  { id: "slot", sep: "-", slot: true, ex: "A-12-3", txt: "code, page, case" }];
+  { id: "dash", sep: "-", slot: false, ex: "A-12", txt: _t("core.codeTiretPage") },
+  { id: "space", sep: " ", slot: false, ex: "A 12", txt: _t("core.codeEspacePage") },
+  { id: "glued", sep: "", slot: false, ex: "A12", txt: _t("core.lettresDuCodeColleesLa") },
+  { id: "slot", sep: "-", slot: true, ex: "A-12-3", txt: _t("core.codePageCase") }];
 const SEPS = ["-", " ", ".", "/", "_", ""];
 export const cleanFmt = (f) => ({ sep: SEPS.includes(f?.sep) ? f.sep : "-", slot: !!f?.slot });
 export const fmtId = (f) => { f = cleanFmt(f); return FORMATS.find((x) => x.sep === f.sep && x.slot === f.slot)?.id || "custom"; };

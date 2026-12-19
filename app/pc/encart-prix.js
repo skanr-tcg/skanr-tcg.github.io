@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — encart de prix « Auto-Pricing » de la fiche carte (maquette app/web/maquette-encart-prix.html).
    À l'ouverture de la fiche : l'extension lit la fiche Cardmarket filtrée (langue, 1re édition, foil, non signée), dans
    un onglet Cardmarket déjà ouvert ; on applique les règles de l'Auto-Pricing de l'extension (core/prix.js), on montre
@@ -13,7 +14,7 @@ const OPTS_CLE = "pc-encart-prix";
 const opts = () => { try { return { anglais: false, proSeul: false, sousPro: false, ...JSON.parse(localStorage.getItem(OPTS_CLE) || "{}") }; } catch { return { anglais: false, proSeul: false, sousPro: false }; } };
 const setOpts = (o) => { localStorage.setItem(OPTS_CLE, JSON.stringify(o)); saveRegles(null, o); };
 const c2e = (c) => c == null ? "—" : eur(c / 100);
-const firstEd = (it) => (it.game === "ygo" || it.game === "pk" || it.game === "pj") ? (it.first_ed ? "Y" : "N") : "";
+export const firstEd = (it) => (it.game === "ygo" || it.game === "pk" || it.game === "pj") ? (it.first_ed ? "Y" : "N") : "";
 let jeton = 0, dernieresRegles = null;
 const MEMO = new Map();
 
@@ -25,13 +26,13 @@ async function saveRegles(regles, o) {
   if (regles) row.regles = regles;
   await sb.from("prix_regles").upsert(row).then(() => {}, () => {});
 }
-async function saveReleve(it, lang, rep) {
+export async function saveReleve(it, lang, rep) {
   if (!S.user) return;
   await sb.from("prix_releves").upsert({ game: it.game, cm_id: cmIdOf(it), lang, first_ed: firstEd(it), foil: !!it.foil,
     at: new Date(rep.at || Date.now()).toISOString(), offres: offresPartagees(rep.offres), user_id: S.user.id }).then(() => {}, () => {});
 }
 
-export const encartHtml = (it) => onCardmarket(it.game) && cmIdOf(it) ? `<div class="apx" id="apBox" data-id="${esc(it.id)}"><div class="aph"><h4>Auto-Pricing</h4><span class="live wait"><i></i>Lecture de la fiche Cardmarket…</span></div></div>` : "";
+export const encartHtml = (it) => onCardmarket(it.game) && cmIdOf(it) ? `<div class="apx" id="apBox" data-id="${esc(it.id)}"><div class="aph"><h4>Auto-Pricing</h4><span class="live wait">${_t("pc.lectureDeLaFicheCardmarket")}</span></div></div>` : "";
 
 /** Lit la fiche (et la fiche anglaise si « + anglais ») puis dessine l'encart. */
 export async function remplirEncart(it, { relire = false } = {}) {
@@ -55,8 +56,8 @@ export async function remplirEncart(it, { relire = false } = {}) {
 
 function dessinerErreur(it, rep) {
   const box = document.getElementById("apBox");
-  box.innerHTML = `<div class="aph"><h4>Auto-Pricing</h4><span class="live off"><i></i>Pas de lecture</span><button class="refresh" data-ap="relire">↻ Relire</button></div>
-    <p class="apmsg">${esc(rep.message || "lecture impossible")}.</p>`;
+  box.innerHTML = `<div class="aph"><h4>Auto-Pricing</h4><span class="live off">${_t("pc.pasDeLecture")}</span><button class="refresh" data-ap="relire">${_t("pc.relire")}</button></div>
+    <p class="apmsg">${esc(rep.message || _t("pc.lectureImpossible"))}.</p>`;
   lier(it);
 }
 
@@ -68,19 +69,19 @@ function dessiner(it, rep, en) {
   const juste = grille[etatMin]?.juste;
   const tog = (k, l) => `<button class="tog${o[k] ? " on" : ""}" data-tog="${k}">${l}</button>`;
   const ligne = (x, i) => { const cls = x.moi ? "me" : res.utilises.has(i) ? "used" : "out";
-    return `<div class="off ${cls}"><span class="ctry">${esc(paysCourt(x.pays))}</span><span class="apwho${x.pro ? " pro" : ""}" title="${x.pro === "powerseller" ? "Powerseller" : x.pro ? "Professionnel" : "Particulier"}">${x.pro ? IC_PRO : IC_PART}${esc(x.moi ? "toi" : x.vendeur || "")}</span>
+    return `<div class="off ${cls}"><span class="ctry">${esc(paysCourt(x.pays))}</span><span class="apwho${x.pro ? " pro" : ""}" title="${x.pro === "powerseller" ? _t("pc.powerseller") : x.pro ? _t("pc.professionnel") : _t("pc.particulier")}">${x.pro ? IC_PRO : IC_PART}${esc(x.moi ? "toi" : x.vendeur || "")}</span>
       ${condBadge(x.etat)}<span class="lng">${esc(langCourt(x.langue))}</span><span class="q">${x.qte}×</span><span class="p">${c2e(x.prix)}</span></div>`; };
   const box = document.getElementById("apBox");
-  box.innerHTML = `<div class="aph"><h4>Auto-Pricing</h4><span class="live"><i></i>Lu par l'extension · ${ageTexte(rep.at)}</span><button class="refresh" data-ap="relire" title="Relire la fiche Cardmarket">↻ Relire</button></div>
+  box.innerHTML = `<div class="aph"><h4>Auto-Pricing</h4><span class="live">${_t("pc.luParExtension", ageTexte(rep.at))}</span><button class="refresh" data-ap="relire" title="${_t("pc.relireLaFicheCardmarket")}">${_t("pc.relire")}</button></div>
     <div class="apres"><div class="apbig">${res.prix ? c2e(res.prix) : "—"}</div>
-      <div><div class="aprule">${o.sousPro ? "Sous le 1er vendeur pro, −1 %" : `Ma règle : <b>${esc(descRegle(regles))}</b>`}, plancher ${eur(regles.plancher)}, minimum ${regles.minOffres} offres${regles.pays ? `, vendeurs de ${esc(regles.paysNom)}` : ""} · état ${esc(etatMin)} et mieux${res.raison ? ` · <span class="warn">${esc(res.raison)}</span>` : ""}</div>
-        <div class="togs">${tog("anglais", `${esc(langCourt(it.lang))} + anglais`)}${tog("proSeul", "Vendeurs pros")}${tog("sousPro", "Sous le 1er pro −1 %")}</div></div></div>
-    <div class="acts">${res.prix ? `<button class="btn sm primary" data-ap="mettre" data-c="${res.prix}">Mettre ${c2e(res.prix)} comme mon prix</button>` : ""}${juste != null ? `<button class="btn sm ghost" data-ap="mettre" data-c="${juste}" title="Offre ${esc(etatMin)} la moins chère × 1,05, arrondie au 0,05 € inférieur">Prix juste : ${c2e(juste)}</button>` : ""}</div>
-    <div class="offs">${offres.length ? offres.slice(0, 12).map(ligne).join("") : `<p class="apmsg">Aucune offre sur la fiche.</p>`}</div>
-    <div class="legend"><span><b>En couleur</b> : offres prises par la règle</span><span>Grisées : hors calcul</span><span>${offres.length} offre${offres.length > 1 ? "s" : ""} lue${offres.length > 1 ? "s" : ""}</span><a href="${esc(rep.fiche || "#")}" target="_blank" rel="noopener">Voir la fiche</a></div>
-    <div class="sec"><h4>Prix juste par état <small>${esc(langCourt(it.lang))} · offre la moins chère × 1,05</small></h4>
-      <div class="grid7">${ETATS.map((e) => `<div class="${grille[e].juste == null ? "na" : ""}">${condBadge(e)}<b>${c2e(grille[e].juste)}</b><small>${grille[e].n ? `${grille[e].n} offre${grille[e].n > 1 ? "s" : ""}` : "aucune"}</small></div>`).join("")}</div>
-      <p class="hint">Gardé dans le relevé partagé : l'appli mobile l'affiche au scan de cette carte.</p></div>`;
+      <div><div class="aprule">${_t("pc.plancherMinimumOffresEtatEt", o.sousPro ? _t("pc.sousLe1erVendeurPro") : _t("pc.maRegle", esc(descRegle(regles))), eur(regles.plancher), regles.minOffres, regles.pays ? _t("pc.vendeursDe", esc(regles.paysNom)) : "", esc(etatMin), res.raison ? ` · <span class="warn">${esc(res.raison)}</span>` : "")}</div>
+        <div class="togs">${tog("anglais", `${esc(langCourt(it.lang))} + anglais`)}${tog("proSeul", _t("pc.vendeursPros"))}${tog("sousPro", _t("pc.sousLe1erPro1"))}</div></div></div>
+    <div class="acts">${res.prix ? `<button class="btn sm primary" data-ap="mettre" data-c="${res.prix}">${_t("pc.mettreCommeMonPrix", c2e(res.prix))}</button>` : ""}${juste != null ? `<button class="btn sm ghost" data-ap="mettre" data-c="${juste}" title="${_t("pc.offreLaMoinsChere1", esc(etatMin))}">${_t("pc.prixJuste", c2e(juste))}</button>` : ""}</div>
+    <div class="offs">${offres.length ? offres.slice(0, 12).map(ligne).join("") : `<p class="apmsg">${_t("pc.aucuneOffreSurLaFiche")}</p>`}</div>
+    <div class="legend"><span>${_t("pc.enCouleurOffresPrisesPar")}</span><span>${_t("pc.griseesHorsCalcul")}</span><span>${_t("pc.offreLue", offres.length, offres.length > 1 ? "s" : "", offres.length > 1 ? "s" : "")}</span><a href="${esc(rep.fiche || "#")}" target="_blank" rel="noopener">${_t("pc.voirLaFiche")}</a></div>
+    <div class="sec"><h4>${_t("pc.prixJusteParEtatOffre", esc(langCourt(it.lang)))}</h4>
+      <div class="grid7">${ETATS.map((e) => `<div class="${grille[e].juste == null ? "na" : ""}">${condBadge(e)}<b>${c2e(grille[e].juste)}</b><small>${grille[e].n ? `${_t("pc.nOffre", grille[e].n, grille[e].n > 1 ? "s" : "")}` : "aucune"}</small></div>`).join("")}</div>
+      <p class="hint">${_t("pc.gardeDansLeRelevePartage")}</p></div>`;
   lier(it);
 }
 
@@ -90,7 +91,7 @@ function lier(it) {
     const b = e.target.closest("[data-ap],[data-tog]"); if (!b) return;
     if (b.dataset.tog) { const o = opts(); o[b.dataset.tog] = !o[b.dataset.tog]; if (b.dataset.tog === "sousPro" && o.sousPro) o.proSeul = false; if (b.dataset.tog === "proSeul" && o.proSeul) o.sousPro = false; setOpts(o); remplirEncart(it); return; }
     if (b.dataset.ap === "relire") { box.querySelector(".live")?.classList.add("wait"); remplirEncart(it, { relire: true }); return; }
-    if (b.dataset.ap === "mettre") { const v = (+b.dataset.c / 100); patch(it, { price: v }); const f = document.querySelector('#dBody [data-k="price"]'); if (f) f.value = v.toFixed(2); toast(`Prix mis à ${eur(v)} ✓`); }
+    if (b.dataset.ap === "mettre") { const v = (+b.dataset.c / 100); patch(it, { price: v }); const f = document.querySelector('#dBody [data-k="price"]'); if (f) f.value = v.toFixed(2); toast(_t("pc.prixMis", eur(v))); }
   };
 }
 

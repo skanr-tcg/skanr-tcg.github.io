@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkanR — installer l'extension Cardmarket</title>
+<title data-i18n="pc.skanrInstallerExtensionCardmarket">SkanR — installer l'extension Cardmarket</title>
 <meta name="description" content="Installe l'extension SkanR pour Cardmarket en quelques minutes : téléchargement, installation guidée pas à pas.">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="preload" href="../fonts/saira-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -66,133 +66,134 @@ body{overflow:auto;background:var(--bg)}
 </head>
 <body>
 <div class="xw">
-  <div class="xtop"><img src="../icons/icon-192.png" alt="SkanR"><b style="font:800 20px var(--ft);font-style:italic">SkanR</b><a class="lnk" href="./">Retour au site ›</a></div>
+  <div class="xtop"><img src="../icons/icon-192.png" alt="SkanR"><b style="font:800 20px var(--ft);font-style:italic">SkanR</b><a class="lnk" href="./" data-i18n="pc.retourAuSite">Retour au site ›</a></div>
 
   <section class="xhero">
     <div>
-      <h1>L'extension <em>SkanR</em> pour Cardmarket</h1>
-      <p>Un bouton sur Cardmarket pour aller plus vite : mise en vente de masse depuis un CSV, messages aux acheteurs, export du stock, bilan des ventes, suivi La Poste… et la relève de tes commandes payées vers le site SkanR, pendant qu'il est ouvert.</p>
-      <div class="xok" id="xOk">✓ L'extension est déjà installée dans ce navigateur<span id="xVer"></span>. Rien à faire : les mises à jour se font toutes seules.</div>
+      <h1 data-i18n-html="pc.extensionSkanrPourCardmarket">L'extension <em>SkanR</em> pour Cardmarket</h1>
+      <p data-i18n="pc.unBoutonSurCardmarketPour">Un bouton sur Cardmarket pour aller plus vite : mise en vente de masse depuis un CSV, messages aux acheteurs, export du stock, bilan des ventes, suivi La Poste… et la relève de tes commandes payées vers le site SkanR, pendant qu'il est ouvert.</p>
+      <div class="xok" id="xOk" data-i18n="pc.extensionEstDejaInstalleeDans|pc.rienFaireLesMisesJour">✓ L'extension est déjà installée dans ce navigateur<span id="xVer"></span>. Rien à faire : les mises à jour se font toutes seules.</div>
       <div class="xwarn" id="xWarn"></div>
     </div>
     <div class="xdl">
-      <a class="btn primary" id="xDlMac" href="#xGuide" hidden>Installer sur Mac</a>
-      <a class="btn primary" id="xDl" href="https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/SkanR-Installateur.zip">Télécharger l'installateur</a>
-      <small id="xInfo">Windows · Brave, Chrome ou Edge · gratuit</small>
+      <a class="btn primary" id="xDlMac" href="#xGuide" hidden data-i18n="pc.installerSurMac">Installer sur Mac</a>
+      <a class="btn primary" id="xDl" href="https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/SkanR-Installateur.zip" data-i18n="pc.telechargerInstallateur">Télécharger l'installateur</a>
+      <small id="xInfo" data-i18n="pc.windowsBraveChromeOuEdge">Windows · Brave, Chrome ou Edge · gratuit</small>
     </div>
   </section>
 
   <div class="xfeat">
-    <div><b>5 minutes, une seule fois</b>Suis les étapes ci-dessous et coche-les au fur et à mesure.</div>
-    <div><b>Mises à jour automatiques</b>Les nouvelles versions arrivent toutes seules, rien à refaire.</div>
-    <div><b>Ne fait rien à ta place</b>Elle prépare et remplit ; c'est toujours toi qui valides sur Cardmarket.</div>
-    <div><b>Sur ton ordinateur</b>L'extension travaille dans ton navigateur, avec ta propre session Cardmarket.</div>
+    <div data-i18n-html="pc.5MinutesUneSeuleFois"><b>5 minutes, une seule fois</b>Suis les étapes ci-dessous et coche-les au fur et à mesure.</div>
+    <div data-i18n-html="pc.misesJourAutomatiquesLesNouvelles"><b>Mises à jour automatiques</b>Les nouvelles versions arrivent toutes seules, rien à refaire.</div>
+    <div data-i18n-html="pc.neFaitRienTaPlace"><b>Ne fait rien à ta place</b>Elle prépare et remplit ; c'est toujours toi qui valides sur Cardmarket.</div>
+    <div data-i18n-html="pc.surTonOrdinateurExtensionTravaille"><b>Sur ton ordinateur</b>L'extension travaille dans ton navigateur, avec ta propre session Cardmarket.</div>
   </div>
 
-  <div class="xos" id="xGuide" role="group" aria-label="Ton ordinateur"><button data-os="win" aria-pressed="true">Windows</button><button data-os="mac" aria-pressed="false">Mac</button></div>
-  <div class="xprog"><h2>Installation guidée</h2><div class="bar"><i id="xBar" style="width:0"></i></div><small id="xCount">0 / 7</small></div>
+  <div class="xos" id="xGuide" role="group" aria-label="Ton ordinateur" data-i18n-attr="aria-label:pc.tonOrdinateur"><button data-os="win" aria-pressed="true" data-i18n="pc.windows">Windows</button><button data-os="mac" aria-pressed="false" data-i18n="pc.mac">Mac</button></div>
+  <div class="xprog"><h2 data-i18n="pc.installationGuidee">Installation guidée</h2><div class="bar"><i id="xBar" style="width:0"></i></div><small id="xCount">0 / 7</small></div>
   <div class="xsteps" id="xSteps">
     <div class="xs" data-s="1"><div class="n">1</div><div>
-      <h3>Télécharge l'installateur</h3>
-      <p>Clique sur <b>Télécharger l'installateur</b> en haut de la page. Tu obtiens un fichier <span class="chip">SkanR-Installateur.zip</span> dans ton dossier Téléchargements.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.telechargeInstallateur">Télécharge l'installateur</h3>
+      <p data-i18n="pc.cliqueSur|pc.enHautDeLaPage|pc.dansTonDossierTelechargements">Clique sur <b data-i18n="pc.telechargerInstallateur">Télécharger l'installateur</b> en haut de la page. Tu obtiens un fichier <span class="chip">SkanR-Installateur.zip</span> dans ton dossier Téléchargements.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="2"><div class="n">2</div><div>
-      <h3>Ouvre le zip et lance l'installateur</h3>
-      <p>Clic droit sur le zip › <b>Extraire tout…</b> › <b>Extraire</b>, puis double-clique sur <span class="chip">SkanR-Installateur.exe</span>.</p>
-      <p>Windows peut afficher « <b>Windows a protégé votre ordinateur</b> » : c'est normal pour un petit programme qui n'est pas vendu en magasin. Clique sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b>.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.ouvreLeZipEtLance">Ouvre le zip et lance l'installateur</h3>
+      <p data-i18n="pc.clicDroitSurLeZip|-|pc.puisDoubleCliqueSur">Clic droit sur le zip › <b data-i18n="pc.extraireTout">Extraire tout…</b> › <b data-i18n="pc.extraire">Extraire</b>, puis double-clique sur <span class="chip">SkanR-Installateur.exe</span>.</p>
+      <p data-i18n-html="pc.windowsPeutAfficherWindowsProtege">Windows peut afficher « <b>Windows a protégé votre ordinateur</b> » : c'est normal pour un petit programme qui n'est pas vendu en magasin. Clique sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b>.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="3"><div class="n">3</div><div>
-      <h3>Choisis ton navigateur et termine l'installation</h3>
-      <p>L'installateur te demande ton navigateur (Brave, Chrome ou Edge). À la dernière page, <b>laisse les cases cochées</b> : la page des extensions et le dossier de l'extension s'ouvrent tout seuls.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.choisisTonNavigateurEtTermine">Choisis ton navigateur et termine l'installation</h3>
+      <p data-i18n-html="pc.installateurTeDemandeTonNavigateur">L'installateur te demande ton navigateur (Brave, Chrome ou Edge). À la dernière page, <b>laisse les cases cochées</b> : la page des extensions et le dossier de l'extension s'ouvrent tout seuls.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="4"><div class="n">4</div><div>
-      <h3>Ouvre la page des extensions</h3>
-      <p>Si elle ne s'est pas ouverte, copie cette adresse et colle-la dans la barre d'adresse (les navigateurs interdisent de cliquer dessus) :</p>
-      <div class="xcopy"><code id="xUrlExt">chrome://extensions</code><button data-copy="xUrlExt">Copier</button></div>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.ouvreLaPageDesExtensions">Ouvre la page des extensions</h3>
+      <p data-i18n="pc.siElleNeEstPas">Si elle ne s'est pas ouverte, copie cette adresse et colle-la dans la barre d'adresse (les navigateurs interdisent de cliquer dessus) :</p>
+      <div class="xcopy"><code id="xUrlExt">chrome://extensions</code><button data-copy="xUrlExt" data-i18n="pc.copier">Copier</button></div>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="5"><div class="n">5</div><div>
-      <h3>Active le « Mode développeur »</h3>
-      <p>C'est un interrupteur <b>en haut à droite</b> de la page des extensions (sous Edge : en bas à gauche). Il doit passer en bleu.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.activeLeModeDeveloppeur">Active le « Mode développeur »</h3>
+      <p data-i18n-html="pc.estUnInterrupteurEnHaut">C'est un interrupteur <b>en haut à droite</b> de la page des extensions (sous Edge : en bas à gauche). Il doit passer en bleu.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="6"><div class="n">6</div><div>
-      <h3>Clique sur « Charger l'extension non empaquetée »</h3>
-      <p>Le bouton apparaît en haut à gauche après l'étape 5. Dans la fenêtre qui s'ouvre, colle ce chemin dans la barre d'adresse du haut, appuie sur <kbd>Entrée</kbd>, puis clique sur <b>Sélectionner un dossier</b> :</p>
-      <div class="xcopy"><code id="xDir">%LOCALAPPDATA%\Mon comptoir\extension</code><button data-copy="xDir">Copier</button></div>
-      <p><small>« Mon comptoir » est le dossier de SkanR sur ton ordinateur (son nom d'origine, gardé pour que les mises à jour continuent d'arriver).</small></p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.cliqueSurChargerExtensionNon">Clique sur « Charger l'extension non empaquetée »</h3>
+      <p data-i18n-html="pc.leBoutonApparaitEnHaut">Le bouton apparaît en haut à gauche après l'étape 5. Dans la fenêtre qui s'ouvre, colle ce chemin dans la barre d'adresse du haut, appuie sur <kbd>Entrée</kbd>, puis clique sur <b>Sélectionner un dossier</b> :</p>
+      <div class="xcopy"><code id="xDir">%LOCALAPPDATA%\Mon comptoir\extension</code><button data-copy="xDir" data-i18n="pc.copier">Copier</button></div>
+      <p><small data-i18n="pc.monComptoirEstLeDossier">« Mon comptoir » est le dossier de SkanR sur ton ordinateur (son nom d'origine, gardé pour que les mises à jour continuent d'arriver).</small></p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="7"><div class="n">7</div><div>
-      <h3>Recharge Cardmarket</h3>
-      <p>Ouvre cardmarket.com (connecté à ton compte) et appuie sur <kbd>F5</kbd>. Le bouton rond avec le logo SkanR apparaît sur la droite de la page : clique dessus pour voir tous les raccourcis.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.rechargeCardmarket">Recharge Cardmarket</h3>
+      <p data-i18n-html="pc.ouvreCardmarketComConnecteTon">Ouvre cardmarket.com (connecté à ton compte) et appuie sur <kbd>F5</kbd>. Le bouton rond avec le logo SkanR apparaît sur la droite de la page : clique dessus pour voir tous les raccourcis.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
   </div>
   <div class="xsteps" id="xStepsMac" hidden>
     <div class="xs" data-s="1"><div class="n">1</div><div>
-      <h3>Ouvre le Terminal</h3>
-      <p>Appuie sur <kbd>Cmd</kbd> + <kbd>Espace</kbd>, tape <b>Terminal</b>, puis <kbd>Entrée</kbd>. C'est une application déjà présente sur ton Mac.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.ouvreLeTerminal">Ouvre le Terminal</h3>
+      <p data-i18n-html="pc.appuieSurCmdEspaceTape">Appuie sur <kbd>Cmd</kbd> + <kbd>Espace</kbd>, tape <b>Terminal</b>, puis <kbd>Entrée</kbd>. C'est une application déjà présente sur ton Mac.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="2"><div class="n">2</div><div>
-      <h3>Colle cette ligne dans le Terminal</h3>
-      <p>Copie-la, colle-la avec <kbd>Cmd</kbd> + <kbd>V</kbd>, puis appuie sur <kbd>Entrée</kbd> :</p>
-      <div class="xcopy"><code id="xCmdMac">curl -fsSL https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/installer-mac.sh | bash</code><button data-copy="xCmdMac">Copier</button></div>
-      <p>L'installation prend une à deux minutes et se termine par « <b>SkanR est installé</b> ». Aucun mot de passe n'est demandé.</p>
-      <p>Si ton Mac affiche un avertissement au moment de coller, c'est normal : confirme pour continuer.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.colleCetteLigneDansLe">Colle cette ligne dans le Terminal</h3>
+      <p data-i18n-html="pc.copieLaColleLaAvec">Copie-la, colle-la avec <kbd>Cmd</kbd> + <kbd>V</kbd>, puis appuie sur <kbd>Entrée</kbd> :</p>
+      <div class="xcopy"><code id="xCmdMac">curl -fsSL https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/installer-mac.sh | bash</code><button data-copy="xCmdMac" data-i18n="pc.copier">Copier</button></div>
+      <p data-i18n-html="pc.installationPrendUneDeuxMinutes">L'installation prend une à deux minutes et se termine par « <b>SkanR est installé</b> ». Aucun mot de passe n'est demandé.</p>
+      <p data-i18n="pc.siTonMacAfficheUn">Si ton Mac affiche un avertissement au moment de coller, c'est normal : confirme pour continuer.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="3"><div class="n">3</div><div>
-      <h3>Ouvre la page des extensions</h3>
-      <p>Copie cette adresse et colle-la dans la barre d'adresse de ton navigateur (Brave, Chrome ou Edge) :</p>
-      <div class="xcopy"><code id="xUrlMac">chrome://extensions</code><button data-copy="xUrlMac">Copier</button></div>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.ouvreLaPageDesExtensions">Ouvre la page des extensions</h3>
+      <p data-i18n="pc.copieCetteAdresseEtColle">Copie cette adresse et colle-la dans la barre d'adresse de ton navigateur (Brave, Chrome ou Edge) :</p>
+      <div class="xcopy"><code id="xUrlMac">chrome://extensions</code><button data-copy="xUrlMac" data-i18n="pc.copier">Copier</button></div>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="4"><div class="n">4</div><div>
-      <h3>Active le « Mode développeur »</h3>
-      <p>C'est un interrupteur <b>en haut à droite</b> de la page des extensions (sous Edge : à gauche).</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.activeLeModeDeveloppeur">Active le « Mode développeur »</h3>
+      <p data-i18n-html="pc.estUnInterrupteurEnHaut2">C'est un interrupteur <b>en haut à droite</b> de la page des extensions (sous Edge : à gauche).</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="5"><div class="n">5</div><div>
-      <h3>Clique sur « Charger l'extension non empaquetée »</h3>
-      <p>Dans la fenêtre qui s'ouvre, appuie sur <kbd>Cmd</kbd> + <kbd>Maj</kbd> + <kbd>G</kbd>, colle ce chemin, appuie sur <kbd>Entrée</kbd>, puis clique sur <b>Sélectionner</b> (ou <b>Ouvrir</b>) :</p>
-      <div class="xcopy"><code id="xDirMac">~/SkanR/extension</code><button data-copy="xDirMac">Copier</button></div>
-      <p><small>Ne supprime pas le dossier « SkanR » : c'est là que l'extension est installée.</small></p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.cliqueSurChargerExtensionNon">Clique sur « Charger l'extension non empaquetée »</h3>
+      <p data-i18n-html="pc.dansLaFenetreQuiOuvre">Dans la fenêtre qui s'ouvre, appuie sur <kbd>Cmd</kbd> + <kbd>Maj</kbd> + <kbd>G</kbd>, colle ce chemin, appuie sur <kbd>Entrée</kbd>, puis clique sur <b>Sélectionner</b> (ou <b>Ouvrir</b>) :</p>
+      <div class="xcopy"><code id="xDirMac">~/SkanR/extension</code><button data-copy="xDirMac" data-i18n="pc.copier">Copier</button></div>
+      <p><small data-i18n="pc.neSupprimePasLeDossier">Ne supprime pas le dossier « SkanR » : c'est là que l'extension est installée.</small></p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
 
     <div class="xs" data-s="6"><div class="n">6</div><div>
-      <h3>Recharge Cardmarket</h3>
-      <p>Ouvre cardmarket.com (connecté à ton compte) et appuie sur <kbd>Cmd</kbd> + <kbd>R</kbd>. Le bouton rond avec le logo SkanR apparaît sur la droite de la page.</p>
-      <p>Si ton Mac demande l'accès au dossier Téléchargements, accepte : le tableau de bord y lit tes exports Cardmarket.</p>
-    </div><button class="fait-b" data-fait>Fait</button></div>
+      <h3 data-i18n="pc.rechargeCardmarket">Recharge Cardmarket</h3>
+      <p data-i18n-html="pc.ouvreCardmarketComConnecteTon2">Ouvre cardmarket.com (connecté à ton compte) et appuie sur <kbd>Cmd</kbd> + <kbd>R</kbd>. Le bouton rond avec le logo SkanR apparaît sur la droite de la page.</p>
+      <p data-i18n="pc.siTonMacDemandeAcces">Si ton Mac demande l'accès au dossier Téléchargements, accepte : le tableau de bord y lit tes exports Cardmarket.</p>
+    </div><button class="fait-b" data-fait data-i18n="pc.fait">Fait</button></div>
   </div>
-  <div class="xfin" id="xFin">🎉 C'est terminé ! Pour que tes ventes Cardmarket arrivent sur SkanR, garde le <a class="lnk" href="./">site SkanR</a> ouvert dans ce navigateur : l'extension relève alors tes commandes payées toute seule.</div>
+  <div class="xfin" id="xFin" data-i18n="pc.estTerminePourQueTes|pc.ouvertDansCeNavigateurExtension">🎉 C'est terminé ! Pour que tes ventes Cardmarket arrivent sur SkanR, garde le <a class="lnk" href="./" data-i18n="pc.siteSkanr">site SkanR</a> ouvert dans ce navigateur : l'extension relève alors tes commandes payées toute seule.</div>
 
   <div class="xfaq">
-    <h2>Ça ne marche pas ?</h2>
-    <details><summary>Je ne vois pas « Mode développeur »</summary><p>Sous Chrome et Brave, il est en haut à droite de la page des extensions ; sous Edge, dans le menu de gauche, en bas.</p></details>
-    <details><summary>Le bouton rond n'apparaît pas sur Cardmarket</summary><p>Vérifie que l'extension SkanR est activée (interrupteur bleu sur la page des extensions), puis recharge Cardmarket.</p></details>
-    <details><summary>Une erreur rouge « Manifest » apparaît</summary><p>Le mauvais dossier a été choisi : il faut celui qui s'appelle <b>extension</b> et contient manifest.json (étape 6 sous Windows, 5 sur Mac).</p></details>
-    <details><summary>Firefox, Safari, Mac ?</summary><p>L'extension marche sous Windows et sur Mac, avec Brave, Chrome ou Edge (pas Firefox ni Safari). La version Mac est toute récente, et l'impression d'étiquettes Brother n'y est pas disponible. Vivaldi et Opera devraient marcher sous Windows, sans garantie.</p></details>
-    <details><summary>Mac : le Terminal affiche « ERREUR »</summary><p>Vérifie ta connexion internet et relance la même ligne : rien n'est perdu. Si ça continue, envoie-nous une capture du Terminal.</p></details>
-    <details><summary>Mac : comment désinstaller ?</summary><p>Colle cette ligne dans le Terminal, puis retire SkanR dans la page des extensions :</p><div class="xcopy"><code id="xDesMac">curl -fsSL https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/installer-mac.sh | bash -s -- --desinstaller</code><button data-copy="xDesMac">Copier</button></div></details>
-    <details><summary>À quoi sert le petit programme installé ?</summary><p>Il ne se lance que lorsqu'une page Cardmarket ou le site SkanR est ouvert, et s'arrête tout seul ensuite ; il ne démarre pas avec l'ordinateur. Il sert aux étiquettes (Windows), aux images de cartes, aux mises à jour, et garde sur ton ordinateur ce que l'extension relève pour le site SkanR.</p></details>
-    <details><summary>J'avais déjà l'extension sous son ancien nom</summary><p>Relance simplement le nouvel installateur : il remplace l'ancienne version au même endroit, sans rien perdre. L'extension s'appelle désormais SkanR.</p></details>
+    <h2 data-i18n="pc.caNeMarchePas">Ça ne marche pas ?</h2>
+    <details><summary data-i18n="pc.jeNeVoisPasMode">Je ne vois pas « Mode développeur »</summary><p data-i18n="pc.sousChromeEtBraveIl">Sous Chrome et Brave, il est en haut à droite de la page des extensions ; sous Edge, dans le menu de gauche, en bas.</p></details>
+    <details><summary data-i18n="pc.leBoutonRondApparaitPas">Le bouton rond n'apparaît pas sur Cardmarket</summary><p data-i18n="pc.verifieQueExtensionSkanrEst">Vérifie que l'extension SkanR est activée (interrupteur bleu sur la page des extensions), puis recharge Cardmarket.</p></details>
+    <details><summary data-i18n="pc.uneErreurRougeManifestApparait">Une erreur rouge « Manifest » apparaît</summary><p data-i18n-html="pc.leMauvaisDossierEteChoisi">Le mauvais dossier a été choisi : il faut celui qui s'appelle <b>extension</b> et contient manifest.json (étape 6 sous Windows, 5 sur Mac).</p></details>
+    <details><summary data-i18n="pc.firefoxSafariMac">Firefox, Safari, Mac ?</summary><p data-i18n="pc.extensionMarcheSousWindowsEt">L'extension marche sous Windows et sur Mac, avec Brave, Chrome ou Edge (pas Firefox ni Safari). La version Mac est toute récente, et l'impression d'étiquettes Brother n'y est pas disponible. Vivaldi et Opera devraient marcher sous Windows, sans garantie.</p></details>
+    <details><summary data-i18n="pc.macLeTerminalAfficheErreur">Mac : le Terminal affiche « ERREUR »</summary><p data-i18n="pc.verifieTaConnexionInternetEt">Vérifie ta connexion internet et relance la même ligne : rien n'est perdu. Si ça continue, envoie-nous une capture du Terminal.</p></details>
+    <details><summary data-i18n="pc.macCommentDesinstaller">Mac : comment désinstaller ?</summary><p data-i18n="pc.colleCetteLigneDansLe2">Colle cette ligne dans le Terminal, puis retire SkanR dans la page des extensions :</p><div class="xcopy"><code id="xDesMac">curl -fsSL https://github.com/skanr-tcg/skanr-tcg.github.io/releases/latest/download/installer-mac.sh | bash -s -- --desinstaller</code><button data-copy="xDesMac" data-i18n="pc.copier">Copier</button></div></details>
+    <details><summary data-i18n="pc.quoiSertLePetitProgramme">À quoi sert le petit programme installé ?</summary><p data-i18n="pc.ilNeSeLanceQue">Il ne se lance que lorsqu'une page Cardmarket ou le site SkanR est ouvert, et s'arrête tout seul ensuite ; il ne démarre pas avec l'ordinateur. Il sert aux étiquettes (Windows), aux images de cartes, aux mises à jour, et garde sur ton ordinateur ce que l'extension relève pour le site SkanR.</p></details>
+    <details><summary data-i18n="pc.avaisDejaExtensionSousSon">J'avais déjà l'extension sous son ancien nom</summary><p data-i18n="pc.relanceSimplementLeNouvelInstallateur">Relance simplement le nouvel installateur : il remplace l'ancienne version au même endroit, sans rien perdre. L'extension s'appelle désormais SkanR.</p></details>
   </div>
-  <p class="xpriv">L'extension lit Cardmarket comme tu le ferais, au rythme d'un humain, et ne valide jamais rien à ta place. Rien n'est envoyé ailleurs que sur ton ordinateur, sauf vers le site SkanR (ton compte) quand tu l'ouvres. SkanR n'est pas affilié à Cardmarket.</p>
+  <p class="xpriv" data-i18n="pc.extensionLitCardmarketCommeTu">L'extension lit Cardmarket comme tu le ferais, au rythme d'un humain, et ne valide jamais rien à ta place. Rien n'est envoyé ailleurs que sur ton ordinateur, sauf vers le site SkanR (ton compte) quand tu l'ouvres. SkanR n'est pas affilié à Cardmarket.</p>
 </div>
 
-<script>
+<script type="module">
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* étapes cochées (gardées dans ce navigateur), boutons « Copier », détection du navigateur et de l'extension */
 (() => {
   const $ = (id) => document.getElementById(id), ua = navigator.userAgent;
   const estMac = /Macintosh/.test(ua) && navigator.maxTouchPoints < 2;   // l'iPad se fait passer pour un Mac
   let os, KEY, steps, done;
   const draw = () => {
-    steps.forEach((s) => { const on = done.has(s.dataset.s); s.classList.toggle("fait", on); s.querySelector("[data-fait]").textContent = on ? "✓ Fait" : "Fait"; });
+    steps.forEach((s) => { const on = done.has(s.dataset.s); s.classList.toggle("fait", on); s.querySelector("[data-fait]").textContent = on ? _t("pc.fait2") : _t("pc.fait"); });
     $("xBar").style.width = (done.size / steps.length * 100) + "%"; $("xCount").textContent = `${done.size} / ${steps.length}`;
     $("xFin").classList.toggle("vu", done.size === steps.length);
     localStorage.setItem(KEY, JSON.stringify([...done]));
@@ -204,14 +205,14 @@ body{overflow:auto;background:var(--bg)}
     KEY = mac ? "skanr-ext-etapes-mac" : "skanr-ext-etapes"; steps = [...liste.querySelectorAll(".xs")];
     try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { done = new Set(); }
     $("xSteps").hidden = mac; $("xStepsMac").hidden = !mac; $("xDl").hidden = mac; $("xDlMac").hidden = !mac;
-    $("xInfo").textContent = mac ? "Mac · Brave, Chrome ou Edge · gratuit" : infoWin;
+    $("xInfo").textContent = mac ? _t("pc.macBraveChromeOuEdge") : infoWin;
     document.querySelectorAll("[data-os]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.os === os)));
     draw();
   };
   document.addEventListener("click", (e) => {
     const o = e.target.closest("[data-os]"); if (o) return choisir(o.dataset.os);
     const c = e.target.closest("[data-copy]");
-    if (c) { navigator.clipboard.writeText($(c.dataset.copy).textContent).then(() => { const t = c.textContent; c.textContent = "Copié ✓"; setTimeout(() => (c.textContent = t), 1500); }); return; }
+    if (c) { navigator.clipboard.writeText($(c.dataset.copy).textContent).then(() => { const t = c.textContent; c.textContent = _t("pc.copie"); setTimeout(() => (c.textContent = t), 1500); }); return; }
     const f = e.target.closest("[data-fait]"); if (!f) return;
     const s = f.closest(".xs").dataset.s; done.has(s) ? done.delete(s) : done.add(s); draw();
   });
@@ -223,15 +224,15 @@ body{overflow:auto;background:var(--bg)}
   $("xUrlExt").textContent = brave ? "brave://extensions" : edge ? "edge://extensions" : opera ? "opera://extensions" : vivaldi ? "vivaldi://extensions" : "chrome://extensions";
   $("xUrlMac").textContent = $("xUrlExt").textContent;
   const warn = (t) => { $("xWarn").textContent = t; $("xWarn").classList.add("vu"); };
-  if (/Firefox\//.test(ua)) warn("Tu es sur Firefox : l'extension n'y fonctionne pas. Ouvre cette page avec Brave, Chrome ou Edge.");
-  else if (estMac && !/Chrome\//.test(ua)) warn("Tu es sur Safari : l'extension n'y fonctionne pas. Ouvre cette page avec Brave, Chrome ou Edge.");
-  else if (!estMac && !/Windows/.test(ua)) warn("L'extension s'installe sur un ordinateur : ouvre cette page sur ton PC Windows ou ton Mac.");
+  if (/Firefox\//.test(ua)) warn(_t("pc.tuEsSurFirefoxExtension"));
+  else if (estMac && !/Chrome\//.test(ua)) warn(_t("pc.tuEsSurSafariExtension"));
+  else if (!estMac && !/Windows/.test(ua)) warn(_t("pc.extensionInstalleSurUnOrdinateur"));
 
   // version publiée (GitHub) et extension déjà installée ?
   fetch("https://api.github.com/repos/skanr-tcg/skanr-tcg.github.io/releases/latest").then((r) => r.ok ? r.json() : null).then((r) => {
     const a = r?.assets?.find((x) => x.name === "SkanR-Installateur.zip");
     if (!a) return;
-    infoWin = `Version ${String(r.tag_name).replace(/^\D+/, "")} · ${(a.size / 1e6).toFixed(0)} Mo · Windows · Brave, Chrome ou Edge`;
+    infoWin = _t("pc.versionMoWindowsBraveChrome", String(r.tag_name).replace(/^\D+/, ""), (a.size / 1e6).toFixed(0));
     if (os === "win") $("xInfo").textContent = infoWin;
   }).catch(() => {});
   const ids = ["jhnednophfgilmjcnbndbaakagdcdlol"];

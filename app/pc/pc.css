@@ -707,3 +707,20 @@ mark{background:rgba(47,211,255,.25);color:var(--ink);padding:0 1px}
 .apx .grid7 b{display:block;font:700 13px var(--f);margin-top:4px} .apx .grid7 small{display:block;color:var(--faint);font-size:10px}
 .apx .grid7 .na b{color:var(--faint);font-weight:500}
 .apx .hint{font-size:11px;color:var(--faint);margin:6px 0 0}
+
+/* --- Réglages : prix relevés (releve-prix.js) --- */
+#rgPrixBody .rpline{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}
+#rgPrixBody input[type=number]{background:var(--surface-2);border:1.5px solid var(--line-2);color:var(--ink);padding:3px 6px}
+
+/* --- Comptabilité (compte pro, compta.js) --- */
+.cpk{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);margin:14px 0 18px}
+.cpk>div{background:var(--surface);padding:12px 14px}.cpk small{display:block;color:var(--faint);font-size:11.5px}.cpk b{font:800 italic 24px var(--ft);color:var(--price)}
+.cpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+@media (max-width:1300px){.cpgrid{grid-template-columns:1fr 1fr}}
+#view-compta .box{margin-bottom:14px}
+#view-compta .box h3{display:flex;align-items:baseline;gap:8px}#view-compta .box h3 small{font:500 12px var(--f);color:var(--muted);text-transform:none}
+.cpt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.cpt th{text-align:left;color:var(--faint);font-weight:600;font-size:11.5px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.cpt td{padding:6px;border-bottom:1px solid var(--line)}.cpt .r{text-align:right}
+.cpbar{margin:10px 0}.cpbar-h{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}.cpbar-h b{color:var(--ink)}
+.cpbar-t{height:8px;background:var(--surface-2);margin-top:5px}.cpbar-t i{display:block;height:100%;background:var(--o)}.cpbar-t i.warn{background:var(--warn)}.cpbar-t i.bad{background:var(--bad)}
+.cptag{font:700 11px var(--f);padding:2px 6px;border:1.5px solid var(--line-2);color:var(--muted)}.cptag.bad{border-color:var(--warn);color:var(--warn)}

@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — Sessions de scan : les sessions de l'appli (table scan_sessions, en lecture seule),
    suivies en direct pendant que le téléphone scanne, rangées dans la collection ou exportées en CSV Cardmarket.
    Les corrections se font dans l'appli, ou dans la collection une fois la session rangée. */
@@ -17,46 +18,44 @@ const value = (rows) => rows.reduce((a, r) => a + (r.price ?? cote(r) ?? 0) * r.
 
 async function fetchSessions() {
   const { data, error } = await sb.from("scan_sessions").select("id,name,created_at,updated_at,items").eq("deleted", false).not("id", "like", "sale-%").order("updated_at", { ascending: false });
-  if (error) { toast("Sessions indisponibles : " + esc(error.message)); return; }
+  if (error) { toast(_t("pc.sessionsIndisponibles") + esc(error.message)); return; }
   SES = data || []; loaded = Date.now();
 }
-const when = (d) => new Date(d).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (d) => new Date(d).toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function list() {
   $("sesList").innerHTML = SES.length ? SES.map((s) => { const r = rowsOf(s), st = isLive(s) ? "live" : stored(s) >= 1 ? "done" : "todo", d = r.filter(doubt).length, coms = [...new Set(r.map((x) => x.comment).filter(Boolean))];
-    return `<button class="ss${s.id === cur ? " on" : ""}" data-sid="${esc(s.id)}"><b>${st === "live" ? '<span class="livedot"></span>' : ""}${esc(s.name || when(s.created_at))}</b>
-      <small>${r.length} ligne${r.length > 1 ? "s" : ""} · ${r.reduce((a, x) => a + x.qty, 0)} cartes · ${eur(value(r))}${d ? ` · ${d} à vérifier` : ""}</small>
-      ${coms.length ? `<small class="sloc">Comm. ${coms.slice(0, 3).map((c) => `« ${esc(c)} »`).join(", ")}${coms.length > 3 ? "…" : ""}</small>` : ""}
-      <span class="st2 ${st}">${st === "live" ? "En cours sur le téléphone" : st === "done" ? "Rangée" : stored(s) > 0 ? "En partie rangée" : "À ranger"}</span>
+    return `<button class="ss${s.id === cur ? " on" : ""}" data-sid="${esc(s.id)}">${_t("pc.ligneCartes3", st === "live" ? '<span class="livedot"></span>' : "", esc(s.name || when(s.created_at)), r.length, r.length > 1 ? "s" : "", r.reduce((a, x) => a + x.qty, 0), eur(value(r)), d ? _t("pc.verifier3", d) : "", coms.length ? _t("pc.comm2", coms.slice(0, 3).map((c) => `« ${esc(c)} »`).join(", "), coms.length > 3 ? "…" : "") : "")}
+      <span class="st2 ${st}">${st === "live" ? _t("pc.enCoursSurLeTelephone") : st === "done" ? _t("pc.rangee") : stored(s) > 0 ? _t("pc.enPartieRangee") : _t("pc.ranger3")}</span>
       <span class="strip">${r.slice(0, 9).map((x) => imgTag(x, "")).join("")}</span></button>`; }).join("")
-    : '<div class="empty"><b>Aucune session</b>Scanne des cartes dans l\'appli : elles apparaissent ici.</div>';
+    : '<div class="empty">' + _t("pc.aucuneSessionScanneDesCartes") + '</div>';
 }
 
 function detail(keep) {
   const s = SES.find((x) => x.id === cur), el = $("sesDet");
-  if (!s) { el.innerHTML = '<div class="empty"><b>Choisis une session</b></div>'; return; }
+  if (!s) { el.innerHTML = '<div class="empty">' + _t("pc.choisisUneSession") + '</div>'; return; }
   if (!keep) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); }
   const all = rowsOf(s), live = isLive(s), part = stored(s), q = fq.trim().toLowerCase();
   const rows = all.filter((r) => flt === "all" || (flt === "doubt" && doubt(r))).filter((r) => !q || (r.comment || "").toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q) || (r.code || "").toLowerCase().includes(q))
     .sort((a, b) => (b._raw.createdAt || 0) - (a._raw.createdAt || 0));
   const games = [...new Set(all.map((r) => r.game))].filter(onCardmarket);   // pas de CSV Cardmarket pour un jeu qui n'y est pas vendu
-  el.innerHTML = `<div class="dhead"><div><span class="kind">${live ? "Session en direct" : part >= 1 ? "Session rangée" : "Session à ranger"}</span><h2>${esc(s.name || when(s.created_at))}</h2></div>
-      <div class="stats"><div class="stat"><small>Cartes</small><b>${all.reduce((a, r) => a + r.qty, 0)}</b></div><div class="stat"><small>Valeur</small><b>${eur(value(all))}</b></div><div class="stat"><small>À vérifier</small><b style="color:var(--o)">${all.filter(doubt).length}</b></div></div>
-      <div class="acts">${part > 0 ? `<a class="btn ghost sm" href="#collection?src=${encodeURIComponent("session:" + s.id)}" style="text-decoration:none">Voir ses cartes dans la collection</a>` : ""}${part >= 1 ? '<span class="okmsg">✓ Toutes les cartes sont dans ta collection</span>' : `<button class="btn primary sm" data-a="store">${part > 0 ? "Ranger les nouvelles cartes" : "Ranger dans la collection"}</button>`}
-        ${games.map((g) => `<button class="btn ghost sm" data-a="csv" data-g="${g}">CSV Cardmarket${games.length > 1 ? " · " + esc(GAMES[g]?.name || g) : ""}</button>`).join("")}</div></div>
-    ${live ? `<div class="livebar"><span class="livedot"></span><span><b>Le téléphone scanne en ce moment</b> : chaque carte apparaît ici toute seule. Les corrections se font dans l'appli.</span><span class="phone">mise à jour ${new Date(s.updated_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></div>` : ""}
-    <div class="flt"><div class="seg" id="sesFlt"><button data-f="all" class="${flt === "all" ? "on" : ""}">Toutes (${all.length})</button><button data-f="doubt" class="${flt === "doubt" ? "on" : ""}">À vérifier (${all.filter(doubt).length})</button></div>
-      <label class="find comf"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="sesQ" value="${esc(fq)}" placeholder="Commentaire, nom, code…"></label>
-      <span class="spacer"></span><span class="faint" style="font-size:12px">Ce que l'appli a lu et la carte retenue · les plus récentes en haut</span></div>
-    <div class="tablewrap"><table><thead><tr><th></th><th>Code lu</th><th>Carte</th><th title="Commentaire Cardmarket">Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th></tr></thead><tbody>
+  el.innerHTML = `<div class="dhead"><div><span class="kind">${live ? _t("pc.sessionEnDirect") : part >= 1 ? _t("pc.sessionRangee") : _t("pc.sessionRanger")}</span><h2>${esc(s.name || when(s.created_at))}</h2></div>
+      <div class="stats"><div class="stat">${_t("pc.cartes2", all.reduce((a, r) => a + r.qty, 0))}</div><div class="stat">${_t("pc.valeur", eur(value(all)))}</div><div class="stat">${_t("pc.verifier2", all.filter(doubt).length)}</div></div>
+      <div class="acts">${part > 0 ? `<a class="btn ghost sm" href="#collection?src=${encodeURIComponent("session:" + s.id)}" style="text-decoration:none">${_t("pc.voirSesCartesDansLa")}</a>` : ""}${part >= 1 ? '<span class="okmsg">' + _t("pc.toutesLesCartesSontDans") + '</span>' : `<button class="btn primary sm" data-a="store">${part > 0 ? _t("pc.rangerLesNouvellesCartes") : _t("pc.rangerDansLaCollection")}</button>`}
+        ${games.map((g) => `<button class="btn ghost sm" data-a="csv" data-g="${g}">${_t("pc.csvCardmarket", games.length > 1 ? " · " + esc(GAMES[g]?.name || g) : "")}</button>`).join("")}</div></div>
+    ${live ? `<div class="livebar"><span class="livedot"></span><span>${_t("pc.leTelephoneScanneEnCe")}</span><span class="phone">${_t("pc.miseJour2", new Date(s.updated_at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span></div>` : ""}
+    <div class="flt"><div class="seg" id="sesFlt"><button data-f="all" class="${flt === "all" ? "on" : ""}">${_t("pc.toutes", all.length)}</button><button data-f="doubt" class="${flt === "doubt" ? "on" : ""}">${_t("pc.verifier", all.filter(doubt).length)}</button></div>
+      <label class="find comf"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><input id="sesQ" value="${esc(fq)}" placeholder="${_t("pc.commentaireNomCode")}"></label>
+      <span class="spacer"></span><span class="faint" style="font-size:12px">${_t("pc.ceQueAppliLuEt")}</span></div>
+    <div class="tablewrap"><table><thead><tr><th></th><th>${_t("pc.codeLu")}</th><th>${_t("pc.carte")}</th><th title="${_t("pc.commentaireCardmarket")}">${_t("pc.rangement2")}</th><th>${_t("pc.etatLangue")}</th><th class="r">${_t("pc.qte")}</th><th class="r">${_t("pc.cote2")}</th><th class="r">${_t("pc.monPrix2")}</th></tr></thead><tbody>
     ${rows.map((r) => { const d = doubt(r), isNew = !seen.has(r.id), cands = Array.isArray(r._raw.cands) ? r._raw.cands : [];
       return `<tr class="${isNew && keep ? "new" : ""}${d ? " doubt" : ""}"><td><span class="thw">${imgTag(r)}${foilIcon(r)}${r.rarity ? `<span class="rarb">${rarIcon(r.rarity, r.game)}</span>` : ""}</span></td>
-        <td><span class="codeR">${esc(r.code || r.card_key)}</span>${d ? `<span class="conf q" title="${esc(cands.map((c) => c.rarity + (c.set ? " · " + c.set : "")).join(" / "))}">${r._raw.edGuess ? "édition à vérifier" : cands.length + " versions possibles"}</span>` : ""}</td>
+        <td><span class="codeR">${esc(r.code || r.card_key)}</span>${d ? `<span class="conf q" title="${esc(cands.map((c) => c.rarity + (c.set ? " · " + c.set : "")).join(" / "))}">${r._raw.edGuess ? _t("pc.editionVerifier") : cands.length + _t("pc.versionsPossibles")}</span>` : ""}</td>
         <td><div class="cname"><b title="${esc(r.name)}">${esc(r.name || r.card_key)}</b><small><span class="setc" title="${esc(r.set_name)}">${esc(r.set_name)}</span>${r.first_ed ? '<span class="ed">1re</span>' : ""}</small></div></td>
         <td>${r.comment ? `<span class="mono" style="color:var(--o)">${esc(r.comment)}</span>` : '<span class="faint">—</span>'}</td>
         <td>${condBadge(r.condition)} <span class="faint">${esc(LANG_SHORT[langView(r)] || langView(r) || "")}</span></td>
         <td class="r"><b>${r.qty}</b></td><td class="r">${eur(cote(r))}</td><td class="r">${r.price != null ? eur(r.price) : '<span class="faint">—</span>'}</td></tr>`; }).join("")}
-    </tbody></table>${rows.length ? "" : '<div class="empty"><b>Aucune carte</b></div>'}</div>`;
+    </tbody></table>${rows.length ? "" : '<div class="empty">' + _t("pc.aucuneCarte") + '</div>'}</div>`;
   all.forEach((r) => seen.add(r.id));
 }
 
@@ -75,7 +74,7 @@ function tick() {
 }
 
 export async function renderSessions() {
-  if (!SES.length || Date.now() - loaded > 15000) { $("sesList").innerHTML = '<p class="faint">Chargement des sessions…</p>'; await fetchSessions(); }
+  if (!SES.length || Date.now() - loaded > 15000) { $("sesList").innerHTML = '<p class="faint">' + _t("pc.chargementDesSessions") + '</p>'; await fetchSessions(); }
   if (!cur || !SES.some((s) => s.id === cur)) cur = SES[0]?.id || null;
   list(); detail(); tick();
   // bases des jeux des sessions qui ne sont pas encore dans la collection (ex. Magic) : chargées puis la page se redessine
@@ -90,7 +89,7 @@ function csv(g) {
   const name = `cardmarket-${(s.name || "session").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}.csv`;
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast(`${esc(name)} téléchargé · ${lines} ${(lines) > 1 ? "lignes" : "ligne"}${missing ? ` · ${missing} sans identifiant Cardmarket` : ""}`);
+  toast(_t("pc.telecharge", esc(name), lines, (lines) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne"), missing ? _t("pc.sansIdentifiantCardmarket3", missing) : ""));
 }
 
 export function mountSessions() {

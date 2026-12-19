@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — vendre sur eBay : préparation du compte vendeur (entrepôt, politiques), annonces
    (une carte de la collection = un SKU « SKANR-<id> » = une offre à prix fixe), retrait, relève des commandes.
    Catégorie « JCC : cartes à l'unité » (183454) ; état « Non gradée » (4000) + état de la carte (descripteur 40001).
@@ -99,12 +100,12 @@ export function titleOf(it) {
 /** ce qui empêche de publier cette carte (vide = prête) */
 export function blockers(it) {
   const b = [];
-  if (!it.condition) b.push("état non choisi");
+  if (!it.condition) b.push(_t("pc.etatNonChoisi"));
   const p = priceOf(it);
-  if (!(p > 0)) b.push("pas de prix"); else if (p < 1) b.push("prix sous 1 € (minimum eBay)");
-  if (!/^https:\/\//.test(imgHd(it) || "") && !photosOf(it.id).length) b.push("pas d'image");
-  if (!JEU[it.game]) b.push("jeu non vendu sur eBay");
-  if (!(it.qty > 0)) b.push("quantité nulle");
+  if (!(p > 0)) b.push(_t("pc.pasDePrix")); else if (p < 1) b.push(_t("pc.prixSous1MinimumEbay"));
+  if (!/^https:\/\//.test(imgHd(it) || "") && !photosOf(it.id).length) b.push(_t("pc.pasImage"));
+  if (!JEU[it.game]) b.push(_t("pc.jeuNonVenduSurEbay"));
+  if (!(it.qty > 0)) b.push(_t("pc.quantiteNulle"));
   return b;
 }
 
@@ -142,10 +143,10 @@ async function ebayPhotoUrls(list) {
     const c = cache[p.path];
     if (c?.u && c.e > soon) { out.push(c.u); continue; }
     const [src] = await listingPhotoUrls([p], 1 / 24);
-    if (!src) throw new Error("photo introuvable dans le stockage du site");
+    if (!src) throw new Error(_t("pc.photoIntrouvableStockage"));
     const r = await ebayApi("POST", "/commerce/media/v1_beta/image/create_image_from_url", { body: { imageUrl: src } })
-      .catch((e) => { throw new Error("photo refusée par eBay : " + e.message); });
-    const u = r?.imageUrl; if (!/^https:\/\//.test(u || "")) throw new Error("eBay n'a pas rendu de lien pour la photo");
+      .catch((e) => { throw new Error(_t("pc.photoRefuseeEbay") + e.message); });
+    const u = r?.imageUrl; if (!/^https:\/\//.test(u || "")) throw new Error(_t("pc.ebayPasDeLienPhoto"));
     cache[p.path] = { u, e: Date.parse(r.expirationDate) || Date.now() + 30 * 86400e3 }; out.push(u);
   }
   try { localStorage.setItem(EPS_KEY, JSON.stringify(cache)); } catch { /* stockage plein */ }

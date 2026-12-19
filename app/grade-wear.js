@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "./i18n/i18n.js?v=1";
 /* Pré-grading V2 : coins et bords. Lus directement sur la photo (pleine résolution si possible), en millimètres de
    la carte, autour de la découpe trouvée pour le centrage.
    - blanchiment : pixels nettement plus clairs que la bordure, collés à la découpe (le carton blanc qui apparaît
@@ -7,7 +8,7 @@
 import { photoSampler, median, cdist, CARD_W, CARD_H } from "./grade-measure.js";
 
 export const CORNERS = ["tl", "tr", "br", "bl"];
-export const CORNER_LBL = { tl: "Haut gauche", tr: "Haut droit", br: "Bas droit", bl: "Bas gauche" };
+export const CORNER_LBL = { tl: _t("grade.hautGauche"), tr: _t("grade.hautDroit"), br: _t("grade.basDroit"), bl: _t("grade.basGauche") };
 const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 const BOX = 5, OUT = 1; // coin : carré de 5 mm, dont 1 mm hors de la carte
 // masque : 0 carte, 1 manque (couleur du fond dans la carte), 2 blanchiment, 3 hors de la carte

@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — compte et données (Supabase), partagés par toutes les pages du site.
    Tables : collection_items et locations (supabase/schema-site.sql) ; scan_sessions de l'appli en lecture seule. */
 import { pickCard } from "../core/cardpick.js";
@@ -13,12 +14,12 @@ export const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
 /* ---------- petits outils communs ---------- */
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-export const eur = (v) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+export const eur = (v) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let tt; export const toast = (h, ms) => { const t = $("toast"); t.innerHTML = h; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), ms || (/<a |<button/.test(h) ? 8000 : 2800)); };   // plus long quand il y a un lien
 /* fenêtre de confirmation au style du site (remplace confirm / prompt du navigateur).
    ask(texte) → true / false ; ask(texte, { input: "valeur" }) → le texte saisi, ou null si annulé. */
-export const ask = (msg, { ok = "Confirmer", cancel = "Annuler", danger = false, input = null } = {}) => new Promise((resolve) => {
+export const ask = (msg, { ok = _t("pc.confirmer"), cancel = _t("pc.annuler"), danger = false, input = null } = {}) => new Promise((resolve) => {
   let m = $("mAsk"); if (!m) { m = document.createElement("div"); m.className = "modal"; m.id = "mAsk"; document.body.append(m); }
   m.innerHTML = `<div class="mbox askbox" role="dialog" aria-modal="true"><p class="askmsg">${esc(msg)}</p>${input !== null ? `<input class="in2" id="askIn" value="${esc(input)}" style="width:100%;margin:0 0 14px">` : ""}
     <div class="mfoot"><button class="btn ghost sm" data-ask="0">${esc(cancel)}</button><button class="btn ${danger ? "danger" : "primary"} sm" data-ask="1">${esc(ok)}</button></div></div>`;
@@ -30,10 +31,10 @@ export const ask = (msg, { ok = "Confirmer", cancel = "Annuler", danger = false,
   document.addEventListener("keydown", key, true);
   m.classList.add("show"); (field || m.querySelector('[data-ask="1"]')).focus(); field?.select();
 });
-export const ST = { collection: "Collection", avendre: "À vendre", cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", vendu: "Vendue" };
+export const ST = { collection: _t("pc.collection"), avendre: _t("pc.vendre"), cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", vendu: _t("pc.vendue") };
 export const SALE = ["cm", "ebay", "vinted"];
 export const COND_N = { MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor" };
-export const condBadge = (k) => k ? `<span class="cmc cmc-${k}" title="${COND_N[k] || k}">${k}</span>` : '<span class="nocond" title="État pas encore choisi">—</span>';
+export const condBadge = (k) => k ? `<span class="cmc cmc-${k}" title="${COND_N[k] || k}">${k}</span>` : '<span class="nocond" title="' + _t("pc.etatPasEncoreChoisi") + '">—</span>';
 
 /* badges de rareté : code partagé avec l'appli téléphone (core/rarity.js) */
 export { rarIcon } from "../core/rarity.js";
@@ -80,7 +81,7 @@ async function pollItems() {
     S.items = next;
     await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
     kv("readwrite", "items:" + S.user.id, { items: S.items, at: CI.newest(S.items) || at });
-    setSync(`Synchronisé · ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`);
+    setSync(_t("pc.synchronise", new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })));
     changed();
   } catch { /* réseau : on réessaie au prochain tour */ }
 }
@@ -90,7 +91,7 @@ export function startCollectionPoll() {
 }
 export function loadAll({ full = false } = {}) { return loadingP || (loadingP = doLoad(full).finally(() => { loadingP = null; })); }
 async function doLoad(full) {
-  setSync("Chargement…"); $("loadbar").hidden = false;
+  setSync(_t("pc.chargement")); $("loadbar").hidden = false;
   const key = "items:" + S.user.id, cached = full ? null : await kv("readonly", key);
   const side = Promise.all([
     sb.from("locations").select("*").eq("deleted", false).order("position"),
@@ -104,11 +105,11 @@ async function doLoad(full) {
     }
     S.items = await CI.loadItems(sb, cached?.at ? S.items : null, cached?.at);
     kv("readwrite", key, { items: S.items, at: CI.newest(S.items) || cached?.at || new Date().toISOString() });
-  } catch (e) { toast("Collection indisponible : " + esc(e.message || e)); }
+  } catch (e) { toast(_t("pc.collectionIndisponible") + esc(e.message || e)); }
   const [{ data: locs }, { data: ss }] = await side;
   S.locations = locs || []; S.sessions = ss || [];
   await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
-  $("loadbar").hidden = true; setSync(`Synchronisé · ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`);
+  $("loadbar").hidden = true; setSync(_t("pc.synchronise", new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })));
   changed();
 }
 
@@ -118,7 +119,7 @@ export function patch(it, ch) {
   const now = new Date().toISOString();
   Object.assign(it, ch, { updated_at: now });
   pending.set(it.id, { ...(pending.get(it.id) || {}), ...ch, updated_at: now });
-  clearTimeout(saveT); saveT = setTimeout(flush, 500); setSync("Enregistrement…");
+  clearTimeout(saveT); saveT = setTimeout(flush, 500); setSync(_t("pc.enregistrement"));
 }
 export function patchMany(list, ch) { list.forEach((it) => patch(it, ch)); }
 async function flush() {
@@ -129,9 +130,9 @@ async function flush() {
   for (const { ch, ids } of byCh.values())
     for (let i = 0; i < ids.length; i += 200) {
       const { error } = await sb.from("collection_items").update(ch).in("id", ids.slice(i, i + 200));
-      if (error) { toast("Non enregistré : " + esc(error.message)); setSync("Erreur d'enregistrement"); return; }
+      if (error) { toast(_t("pc.nonEnregistre") + esc(error.message)); setSync(_t("pc.erreurEnregistrement")); return; }
     }
-  setSync("Enregistré · synchronisé");
+  setSync(_t("pc.enregistreSynchronise"));
 }
 /** Ajoute des lignes (id créé ici si absent). ignoreDuplicates : une ligne déjà là n'est pas écrasée. */
 export const insertRows = (rows, { ignoreDuplicates = true } = {}) => CI.insertRows(sb, rows, { ignoreDuplicates, uid });

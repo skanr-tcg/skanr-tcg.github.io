@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "./i18n/i18n.js?v=1";
 /* Page « Pré-grading » : photo HD du recto et du verso → carte repérée et redressée → parcours guidé côté par
    côté (loupe, ligne A sur la découpe, ligne B sur le début du cadre imprimé, placées d'avance par la mesure
    automatique) → centrage et note maximale qu'il permet chez PSA, BGS, CGC et PCA. */
@@ -6,8 +7,8 @@ import { SCALES, capFor, wearGrade, SURFACE, surfaceGrade, finalGrade, centerSub
 import { analyseWear, CORNERS, CORNER_LBL, M_WHITE, M_MISS } from "./grade-wear.js";
 
 const SIDES = ["left", "right", "top", "bottom"];
-const LBL = { left: "Gauche", right: "Droite", top: "Haut", bottom: "Bas" };
-const FACE = { front: "Recto", back: "Verso" };
+const LBL = { left: _t("grade.gauche2"), right: _t("grade.droite2"), top: _t("grade.haut"), bottom: _t("grade.bas") };
+const FACE = { front: _t("grade.recto"), back: _t("grade.verso") };
 const fmt = (v, n = 1) => v.toFixed(n).replace(".", ",");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -17,7 +18,7 @@ let root = null, face = "front", busy = "", ab = "b";
 const S = { front: null, back: null };
 const WEAR = 4, DONE = 5, NSTEP = 5;
 const surf = { checked: false, v: {} }; // surface : liste cochée par l'utilisateur (les deux faces)
-const SEV = ["Net", "Léger", "Marqué"];
+const SEV = [_t("grade.net"), _t("grade.leger"), _t("grade.marque")];
 const D0 = -1.5, D1 = 7.5; // la loupe montre de 1,5 mm hors de la carte à 7,5 mm à l'intérieur
 
 export function open(el) {
@@ -30,26 +31,26 @@ export function open(el) {
 
 function build() {
   root.innerHTML = `
-  <header class="list-head"><h1 class="title-input static">Pré-grading</h1></header>
-  <p class="gr-intro">Mesure le <b>centrage</b> de ta carte Pokémon sur une photo HD, repère l'usure des <b>coins</b> et des <b>bords</b>, te guide pour la <b>surface</b>, puis estime la note chez PSA, BGS, CGC et PCA.</p>
+  <header class="list-head"><h1 class="title-input static">${_t("grade.preGrading")}</h1></header>
+  <p class="gr-intro">${_t("grade.mesureLeCentrageDeTa")}</p>
   <details class="gr-tips" id="grTips">
-    <summary>Comment prendre la photo (important pour la précision)</summary>
+    <summary>${_t("grade.commentPrendreLaPhotoImportant")}</summary>
     <ol>
-      <li><b>Sors la carte de sa pochette</b> : le plastique cache les bords et fait des reflets.</li>
-      <li>Pose-la <b>bien à plat</b> sur un <b>fond uni, mat et sombre</b> (tapis de jeu noir, feuille noire) : pas de fond blanc ou crème, qui se confond avec les bordures jaunes ou argentées.</li>
-      <li>Lumière <b>douce</b> (jour près d'une fenêtre, plafonnier), <b>sans flash</b>, sans l'ombre du téléphone sur la carte.</li>
-      <li>Tiens le téléphone <b>bien parallèle</b> à la carte, à 25-30 cm, avec le <b>zoom ×2</b> (moins de déformation qu'en grand-angle). Coudes posés sur la table.</li>
-      <li>Laisse une <b>marge</b> tout autour : la carte remplit environ les deux tiers de l'image. Touche la carte à l'écran pour faire la mise au point.</li>
-      <li>Utilise <b>l'appareil photo du téléphone</b> en <b>résolution maximale</b> (iPhone : Réglages › Appareil photo › Formats › Mode Photo : 48 Mpx, sur les modèles qui l'ont ; Android : résolution maximale), sans mode Portrait ni filtre, puis « Choisir une photo ».</li>
-      <li>Une photo pour le <b>recto</b>, une pour le <b>verso</b>.</li>
+      <li>${_t("grade.sorsLaCarteDeSa")}</li>
+      <li>${_t("grade.poseLaBienPlatSur")}</li>
+      <li>${_t("grade.lumiereDouceJourPresUne")}</li>
+      <li>${_t("grade.tiensLeTelephoneBienParallele")}</li>
+      <li>${_t("grade.laisseUneMargeToutAutour")}</li>
+      <li>${_t("grade.utiliseAppareilPhotoDuTelephone")}</li>
+      <li>${_t("grade.unePhotoPourLeRecto")}</li>
     </ol>
   </details>
   <div class="segmented gr-face" role="tablist">
-    <button class="seg on" type="button" data-face="front">Recto</button><button class="seg" type="button" data-face="back">Verso</button>
+    <button class="seg on" type="button" data-face="front">${_t("grade.recto")}</button><button class="seg" type="button" data-face="back">${_t("grade.verso")}</button>
   </div>
   <div class="gr-slot" id="grSlot"></div>
   <div class="gr-result" id="grResult"></div>
-  <p class="gr-foot">Estimation indicative : seules les sociétés de grading donnent une note. PSA et CGC : barèmes officiels. BGS : barème des guides, à confirmer. PCA : pas de barème de centrage publié, estimation sur la même base. Coins, bords, surface et note finale : estimation d'après les repères des guides, aucune société ne publie sa formule.</p>`;
+  <p class="gr-foot">${_t("grade.estimationIndicativeSeulesLesSocietes")}</p>`;
   if (!localStorage.getItem("cs-grade-tips")) { root.querySelector("#grTips").open = true; localStorage.setItem("cs-grade-tips", "1"); }
   root.addEventListener("click", onClick);
   root.addEventListener("change", (e) => { const f = e.target.closest("input[type=file]")?.files?.[0]; if (f) { run(f); e.target.value = ""; } });
@@ -84,7 +85,7 @@ function onClick(e) {
 }
 
 async function run(file) {
-  const f = face; busy = "Analyse…"; renderSlot();
+  const f = face; busy = _t("grade.analyse"); renderSlot();
   const step = (m) => { busy = m; const b = root.querySelector(".gr-busy"); if (b) b.textContent = m; };
   try {
     const det = await detect(file, step);
@@ -92,14 +93,14 @@ async function run(file) {
     else if (!det.quad) { // carte non trouvée : on propose de placer les coins à la main
       const { w, h } = det.img, mx = w * 0.25, my = h * 0.2;
       S[f] = { det, manual: {}, edit: det.guess || [[mx, my], [w - mx, my], [w - mx, h - my], [mx, h - my]],
-        hint: "Je n'ai pas trouvé la carte avec certitude : place les 4 coins à la main" + (det.bgLum > 140 ? " (un fond sombre aide beaucoup)." : ".") };
+        hint: _t("grade.jeAiPasTrouveLa") + (det.bgLum > 140 ? _t("grade.unFondSombreAideBeaucoup") : ".") };
     } else {
       await new Promise((r) => setTimeout(r, 16));
       S[f] = { det, manual: {} }; setResult(S[f], measure(det, step));
       if (det.sure && plausible(S[f].res)) await toFullRes(S[f], step);
-      else { S[f].edit = det.quad.map((p) => p.slice()); S[f].hint = "Contour incertain : vérifie que les 4 coins bleus sont bien sur les coins de la carte" + (det.bgLum > 140 ? " (un fond sombre aide beaucoup)." : "."); }
+      else { S[f].edit = det.quad.map((p) => p.slice()); S[f].hint = _t("grade.contourIncertainVerifieQueLes") + (det.bgLum > 140 ? _t("grade.unFondSombreAideBeaucoup") : "."); }
     }
-  } catch (err) { console.error(err); S[f] = { err: "Impossible de lire cette photo (" + (err.message || err) + ")." }; }
+  } catch (err) { console.error(err); S[f] = { err: _t("grade.impossibleDeLireCettePhoto") + (err.message || err) + ")." }; }
   busy = ""; render();
 }
 function setResult(st, res) {
@@ -125,7 +126,7 @@ function moveZone(st, side, dir) {
 const widths = (st) => Object.fromEntries(SIDES.map((s) => [s, st.lines[s].b - st.lines[s].a]));
 /* la carte relue en pleine résolution (photo 48 Mpx…) ; gardée seulement si la mesure reste vraisemblable */
 async function toFullRes(st, step = () => {}) {
-  step("Lecture de la carte en pleine résolution…"); await new Promise((r) => setTimeout(r, 16));
+  step(_t("grade.lectureDeLaCarteEn")); await new Promise((r) => setTimeout(r, 16));
   try {
     const hi = await sharpen(st.det); if (hi === st.det) return;
     const res = measure(hi, step);
@@ -133,10 +134,10 @@ async function toFullRes(st, step = () => {}) {
   } catch (err) { console.warn("pleine résolution indisponible", err); }
 }
 async function applyQuad(st) {
-  busy = "Mesure…"; renderSlot(); await new Promise((r) => setTimeout(r, 30));
+  busy = _t("grade.mesure"); renderSlot(); await new Promise((r) => setTimeout(r, 30));
   try { st.det = snapQuad(st.det, st.edit); setResult(st, measure(st.det)); await toFullRes(st, (m) => { busy = m; }); st.edit = null; st.hint = null;
-    st.warn = st.res.quality.raw || plausible(st.res) ? null : "Les bordures mesurées ne ressemblent pas à celles d'une carte : contour mal placé, ou fond trop proche de la couleur des bordures. Reprends la photo sur un fond sombre."; }
-  catch (err) { console.error(err); st.hint = "Mesure impossible avec ce contour."; }
+    st.warn = st.res.quality.raw || plausible(st.res) ? null : _t("grade.lesBorduresMesureesNeRessemblent"); }
+  catch (err) { console.error(err); st.hint = _t("grade.mesureImpossibleAvecCeContour"); }
   busy = ""; render();
 }
 
@@ -154,48 +155,48 @@ function renderSlot() {
   if (st?.edit) { renderEdit(slot, st); return; }
   if (!st?.res) {
     slot.innerHTML = `<div class="gr-empty">
-      ${st?.err ? `<p class="note">${esc(st.err)}</p>` : `<p>Photo du <b>${FACE[face].toLowerCase()}</b> de la carte</p>`}
+      ${st?.err ? `<p class="note">${esc(st.err)}</p>` : `<p>${_t("grade.photoDuDeLaCarte", FACE[face].toLowerCase())}</p>`}
       <div class="gr-pick">
-        <label class="btn primary"><svg class="ico"><use href="#i-image"/></svg> Choisir une photo<input type="file" accept="image/*" hidden></label>
-        <label class="btn"><svg class="ico"><use href="#i-camera"/></svg> Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="btn primary"><svg class="ico"><use href="#i-image"/></svg> ${_t("grade.choisirUnePhoto")}<input type="file" accept="image/*" hidden></label>
+        <label class="btn"><svg class="ico"><use href="#i-camera"/></svg> ${_t("grade.prendreUnePhoto")}<input type="file" accept="image/*" capture="environment" hidden></label>
       </div>
-      <p class="gr-hint">« Choisir une photo » garde la pleine résolution de l'appareil photo du téléphone.</p></div>`;
+      <p class="gr-hint">${_t("grade.choisirUnePhotoGardeLa")}</p></div>`;
     return;
   }
   if (st.step < WEAR) renderStep(slot, st); else if (st.step === WEAR) renderWear(slot, st); else renderSummary(slot, st);
 }
 
 /* ---------- parcours guidé : un côté par étape ---------- */
-const HINT = { left: "à gauche", right: "à droite", top: "en haut", bottom: "en bas" };
+const HINT = { left: _t("grade.gauche"), right: _t("grade.droite"), top: _t("grade.enHaut"), bottom: _t("grade.enBas") };
 function renderStep(slot, st) {
   const side = SIDES[st.step], b = st.res.borders[side];
-  const warn = !b.ok ? "Bordure non trouvée automatiquement (carte sans bordure ?) : place B toi-même."
-    : Math.abs(b.tiltDeg) > 0.35 ? `Cadre imprimé incliné de ${fmt(Math.abs(b.tiltDeg), 1)}° : la largeur change le long du côté, déplace la zone pour vérifier.`
-    : b.inliers < 0.6 ? "Bordure irrégulière à cet endroit (texte, motif) : vérifie bien la ligne B." : "";
+  const warn = !b.ok ? _t("grade.bordureNonTrouveeAutomatiquementCarte")
+    : Math.abs(b.tiltDeg) > 0.35 ? _t("grade.cadreImprimeInclineDeLa", fmt(Math.abs(b.tiltDeg), 1))
+    : b.inliers < 0.6 ? _t("grade.bordureIrreguliereCetEndroitTexte") : "";
   slot.innerHTML = `
     <div class="gr-step">
-      <div class="gr-step-head"><h2>Bordure ${LBL[side].toLowerCase()}</h2><span>${FACE[face]} · ${st.step + 1}/${NSTEP}</span></div>
+      <div class="gr-step-head"><h2>${_t("grade.bordure", LBL[side].toLowerCase())}</h2><span>${FACE[face]} · ${st.step + 1}/${NSTEP}</span></div>
       ${prog(st)}
-      <p class="gr-hint">Le bord de la carte est ${HINT[side]}. Place <b class="gr-a">A</b> sur la découpe de la carte et <b class="gr-b">B</b> au début du cadre imprimé.</p>
+      <p class="gr-hint">${_t("grade.leBordDeLaCarte", HINT[side])}</p>
       ${warn ? `<p class="gr-warn">${esc(warn)}</p>` : ""}
       <canvas class="gr-loupe" id="grLoupe"></canvas>
       <div class="gr-readout"><span id="grState"></span><b id="grMm"></b></div>
       <div class="gr-tools">
-        <div class="segmented gr-ab"><button class="seg" type="button" data-ab="a">A · découpe</button><button class="seg" type="button" data-ab="b">B · cadre</button></div>
-        <button class="btn small gr-nudge" type="button" data-nudge="-1" aria-label="Déplacer la ligne vers le bord">−</button>
-        <button class="btn small gr-nudge" type="button" data-nudge="1" aria-label="Déplacer la ligne vers l'intérieur">+</button>
+        <div class="segmented gr-ab"><button class="seg" type="button" data-ab="a">${_t("grade.decoupe")}</button><button class="seg" type="button" data-ab="b">${_t("grade.cadre")}</button></div>
+        <button class="btn small gr-nudge" type="button" data-nudge="-1" aria-label="${_t("grade.deplacerLaLigneVersLe")}">−</button>
+        <button class="btn small gr-nudge" type="button" data-nudge="1" aria-label="${_t("grade.deplacerLaLigneVersInterieur")}">+</button>
       </div>
       <div class="gr-tools gr-zone">
-        <button class="btn small" type="button" data-move="-1" aria-label="Zone précédente">‹</button>
+        <button class="btn small" type="button" data-move="-1" aria-label="${_t("grade.zonePrecedente")}">‹</button>
         <span id="grZone"></span>
-        <button class="btn small" type="button" data-move="1" aria-label="Zone suivante">›</button>
-        <button class="btn small" type="button" id="grAutoLines"><svg class="ico sm"><use href="#i-refresh"/></svg> Auto</button>
+        <button class="btn small" type="button" data-move="1" aria-label="${_t("grade.zoneSuivante")}">›</button>
+        <button class="btn small" type="button" id="grAutoLines"><svg class="ico sm"><use href="#i-refresh"/></svg> ${_t("grade.auto")}</button>
       </div>
-      <div class="gr-nav"><button class="btn" type="button" id="grPrev"${st.step ? "" : " hidden"}>Précédent</button>
-        <button class="btn primary" type="button" id="grNext">${st.step < 3 ? "Suivant" : "Coins et bords"}</button></div>
+      <div class="gr-nav"><button class="btn" type="button" id="grPrev"${st.step ? "" : " hidden"}>${_t("grade.precedent")}</button>
+        <button class="btn primary" type="button" id="grNext">${st.step < 3 ? _t("grade.suivant") : _t("grade.coinsEtBords")}</button></div>
     </div>
-    <div class="gr-acts gr-minor"><button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> Contour de la carte</button>
-      <button class="btn small" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> Autre photo</button></div>`;
+    <div class="gr-acts gr-minor"><button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> ${_t("grade.contourDeLaCarte")}</button>
+      <button class="btn small" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> ${_t("grade.autrePhoto")}</button></div>`;
   bindLoupe(); drawStep(true);
 }
 let lp = null; // loupe en cours : { side, img (fond déjà calculé), g (géométrie), W, H, dpr }
@@ -224,10 +225,10 @@ function drawStep(rebuild = false) {
   };
   line(pa, "#ffffff", "A", ab === "a"); line(pb, "#2fd3ff", "B", ab === "b");
   root.querySelector("#grMm").textContent = fmt(L.b - L.a, 2) + " mm";
-  root.querySelector("#grState").textContent = L.adj ? "Ajustée à la main" : L.miss ? "À placer" : "Placée automatiquement";
+  root.querySelector("#grState").textContent = L.adj ? _t("grade.ajusteeLaMain") : L.miss ? _t("grade.placer") : _t("grade.placeeAutomatiquement");
   root.querySelectorAll("[data-ab]").forEach((x) => x.classList.toggle("on", x.dataset.ab === ab));
   const len = side === "left" || side === "right" ? CARD_H : CARD_W, z = st.zone[side];
-  root.querySelector("#grZone").textContent = Math.abs(z - len / 2) < 1 ? "Zone : milieu du côté" : `Zone : à ${fmt(z, 0)} mm du coin`;
+  root.querySelector("#grZone").textContent = Math.abs(z - len / 2) < 1 ? _t("grade.zoneMilieuDuCote") : _t("grade.zoneMmDuCoin", fmt(z, 0));
 }
 function bindLoupe() {
   const cv = root.querySelector("#grLoupe"); if (!cv) return;
@@ -254,18 +255,18 @@ function renderSummary(slot, st) {
     <div class="gr-sum">
       <canvas class="gr-card" id="grCard" width="${st.res.card.w}" height="${st.res.card.h}"></canvas>
       <div class="gr-sum-side">
-        ${SIDES.map((s) => `<button class="gr-chip" type="button" data-goside="${s}"><span>${LBL[s]}</span><b>${fmt(w[s], 2)} mm</b>${st.lines[s].adj ? "<em>ajustée</em>" : ""}</button>`).join("")}
-        ${st.wear ? `<button class="gr-chip" type="button" data-gostep="${WEAR}"><span>Coins</span><b class="gr-w">${wearText(CORNERS.map((id) => st.wear.corners[id].sev))}</b></button>
-        <button class="gr-chip" type="button" data-gostep="${WEAR}"><span>Bords</span><b class="gr-w">${wearText(SIDES.map((id) => st.wear.edges[id].sev))}</b></button>` : ""}
-        <p class="gr-hint">${adj ? `${adj} ligne${adj > 1 ? "s" : ""} ajustée${adj > 1 ? "s" : ""} à la main` : "Lignes de la mesure automatique"} · touche une ligne pour la revoir.</p>
+        ${SIDES.map((s) => `<button class="gr-chip" type="button" data-goside="${s}"><span>${LBL[s]}</span><b>${fmt(w[s], 2)} mm</b>${st.lines[s].adj ? _t("grade.ajustee") : ""}</button>`).join("")}
+        ${st.wear ? `<button class="gr-chip" type="button" data-gostep="${WEAR}"><span>${_t("grade.coins2")}</span><b class="gr-w">${wearText(CORNERS.map((id) => st.wear.corners[id].sev))}</b></button>
+        <button class="gr-chip" type="button" data-gostep="${WEAR}"><span>${_t("grade.bords2")}</span><b class="gr-w">${wearText(SIDES.map((id) => st.wear.edges[id].sev))}</b></button>` : ""}
+        <p class="gr-hint">${_t("grade.toucheUneLignePourLa", adj ? _t("grade.ligneAjusteeLaMain", adj, adj > 1 ? "s" : "", adj > 1 ? "s" : "") : _t("grade.lignesDeLaMesureAutomatique"))}</p>
       </div>
     </div>
     <ul class="gr-quality" id="grQuality"></ul>
     <div class="gr-acts">
-      ${!S[other]?.res ? `<button class="btn primary small" type="button" id="grToBack">Passer au ${FACE[other].toLowerCase()}</button>` : ""}
-      <button class="btn small" type="button" id="grReview">Revoir les bordures</button>
-      <button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> Contour</button>
-      <button class="btn small" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> Autre photo</button>
+      ${!S[other]?.res ? `<button class="btn primary small" type="button" id="grToBack">${_t("grade.passerAu", FACE[other].toLowerCase())}</button>` : ""}
+      <button class="btn small" type="button" id="grReview">${_t("grade.revoirLesBordures")}</button>
+      <button class="btn small" type="button" id="grEdit"><svg class="ico sm"><use href="#i-pencil"/></svg> ${_t("grade.contour")}</button>
+      <button class="btn small" type="button" id="grRedo"><svg class="ico sm"><use href="#i-refresh"/></svg> ${_t("grade.autrePhoto")}</button>
     </div>`;
   drawCard(); renderQuality();
 }
@@ -274,39 +275,39 @@ const prog = (st) => `<div class="gr-prog">${Array.from({ length: NSTEP }, (_, i
 
 /* ---------- coins et bords : loupes sur la découpe, verdict proposé, corrigeable ---------- */
 const sevSeg = (kind, id, v) => `<div class="segmented gr-sev" data-kind="${kind}" data-id="${id}">${SEV.map((l, i) => `<button class="seg${v === i ? " on" : ""}" type="button" data-sev="${i}">${l}</button>`).join("")}</div>`;
-const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+const plural = (n, w) => `${n} ${w}${n > 1 && LOCALE === "fr-FR" ? "s" : ""}`;
 function cornerInfo(c) {
-  if (c.auto == null) return "à juger à l'œil";
+  if (c.auto == null) return _t("grade.jugerIl");
   const t = [];
-  if (c.whitePx >= 6 && c.whiteMm2 >= 0.03) t.push(`blanchi sur ${fmt(c.whiteMm2, 2)} mm²`);
-  if (c.extra > 0.45) t.push("plus arrondi que les autres");
-  return t.length ? t.join(", ") : "rien repéré";
+  if (c.whitePx >= 6 && c.whiteMm2 >= 0.03) t.push(_t("grade.blanchiSurMm", fmt(c.whiteMm2, 2)));
+  if (c.extra > 0.45) t.push(_t("grade.plusArrondiQueLesAutres"));
+  return t.length ? t.join(", ") : _t("grade.rienRepere");
 }
 function edgeInfo(e) {
-  if (e.auto == null) return "à juger à l'œil";
-  if (!e.spots.length) return "rien repéré";
+  if (e.auto == null) return _t("grade.jugerIl");
+  if (!e.spots.length) return _t("grade.rienRepere");
   const w = e.spots.filter((s) => s.kind === "white").length, c = e.spots.length - w;
-  return [w ? (w > 1 ? `${w} points blancs` : "1 point blanc") : "", c ? plural(c, "manque") : ""].filter(Boolean).join(", ") +
-    ` · ${fmt(e.total, 1)} mm` + (e.spots.length > 1 ? ` · ${(e.view || 0) + 1}/${e.spots.length}, touche la bande` : "");
+  return [w ? (w > 1 ? _t("grade.pointsBlancs", w) : _t("grade.1PointBlanc")) : "", c ? plural(c, "manque") : ""].filter(Boolean).join(", ") +
+    ` · ${fmt(e.total, 1)} mm` + (e.spots.length > 1 ? _t("grade.toucheLaBande", (e.view || 0) + 1, e.spots.length) : "");
 }
 function renderWear(slot, st) {
   if (!st.wear) st.wear = analyseWear(st.det, st.res.quality);
   const w = st.wear, nat = st.res.quality.native;
   slot.innerHTML = `
     <div class="gr-step">
-      <div class="gr-step-head"><h2>Coins et bords</h2><span>${FACE[face]} · ${NSTEP}/${NSTEP}</span></div>
+      <div class="gr-step-head"><h2>${_t("grade.coinsEtBords")}</h2><span>${FACE[face]} · ${NSTEP}/${NSTEP}</span></div>
       ${prog(st)}
-      <p class="gr-hint">En <b class="gr-o">orange</b> : carton blanc apparent (blanchiment) et manques repérés sur la découpe (pointillés). Vérifie chaque loupe et corrige le verdict si c'est un reflet ou une poussière.</p>
-      ${!w.reliable ? `<p class="gr-warn">Fond clair : je ne peux pas distinguer le blanchiment du fond. Juge à l'œil sur les loupes, ou reprends la photo sur un fond sombre.</p>` : ""}
-      ${nat < 15 ? `<p class="gr-warn">Résolution faible (${Math.round(nat)} px/mm) : les petits points blancs peuvent passer inaperçus. Photo en 48 Mpx ou zoom ×2 conseillés.</p>` : ""}
-      <h3 class="gr-sub">Coins</h3>
+      <p class="gr-hint">${_t("grade.enOrangeCartonBlancApparent")}</p>
+      ${!w.reliable ? `<p class="gr-warn">${_t("grade.fondClairJeNePeux")}</p>` : ""}
+      ${nat < 15 ? `<p class="gr-warn">${_t("grade.resolutionFaiblePxMmLes", Math.round(nat))}</p>` : ""}
+      <h3 class="gr-sub">${_t("grade.coins2")}</h3>
       <div class="gr-corners">${CORNERS.map((id) => { const c = w.corners[id]; return `<div class="gr-cn"><canvas data-cv="${id}"></canvas>
         <div class="gr-cn-h"><span>${CORNER_LBL[id]}</span><small>${esc(cornerInfo(c))}</small></div>${sevSeg("c", id, c.sev)}</div>`; }).join("")}</div>
-      <h3 class="gr-sub">Bords <small>le bord de la carte est en haut de chaque bande</small></h3>
+      <h3 class="gr-sub">${_t("grade.bordsLeBordDeLa")}</h3>
       <div class="gr-edges">${SIDES.map((s) => { const e = w.edges[s]; return `<div class="gr-ed">
         <div class="gr-cn-h"><span>${LBL[s]}</span><small data-ei="${s}">${esc(edgeInfo(e))}</small></div><canvas data-ev="${s}"></canvas>${sevSeg("e", s, e.sev)}</div>`; }).join("")}</div>
-      <div class="gr-nav"><button class="btn" type="button" id="grPrev">Précédent</button>
-        <button class="btn primary" type="button" id="grNext">Voir le résultat</button></div>
+      <div class="gr-nav"><button class="btn" type="button" id="grPrev">${_t("grade.precedent")}</button>
+        <button class="btn primary" type="button" id="grNext">${_t("grade.voirLeResultat")}</button></div>
     </div>`;
   drawWear();
 }
@@ -347,17 +348,17 @@ function drawWear() {
   });
 }
 const wearText = (list) => { const n2 = list.filter((v) => v === 2).length, n1 = list.filter((v) => v === 1).length, n0 = list.filter((v) => v == null).length;
-  const t = [n2 ? plural(n2, "marqué") : "", n1 ? plural(n1, "léger") : "", n0 ? `${n0} à juger` : ""].filter(Boolean); return t.length ? t.join(", ") : "nets"; };
+  const t = [n2 ? plural(n2, _t("grade.marque2")) : "", n1 ? plural(n1, _t("grade.leger2")) : "", n0 ? _t("grade.juger", n0) : ""].filter(Boolean); return t.length ? t.join(", ") : "nets"; };
 
 /* ---------- contour de la carte, coins déplaçables ---------- */
 let edGeo = null;
 function renderEdit(slot, st) {
   slot.innerHTML = `
     ${st.hint ? `<p class="note">${esc(st.hint)}</p>` : ""}
-    <p class="gr-hint">Fais glisser chaque rond bleu sur le coin de la carte (le bout de la découpe, pas l'arrondi). La loupe montre le coin que tu déplaces ; le contour est ensuite recollé aux bords tout seul.</p>
+    <p class="gr-hint">${_t("grade.faisGlisserChaqueRondBleu")}</p>
     <canvas class="gr-photo" id="grPhoto"></canvas>
-    <div class="gr-acts"><button class="btn primary small" type="button" id="grEditOk"><svg class="ico sm"><use href="#i-check"/></svg> Valider le contour</button>
-    <button class="btn small" type="button" id="grEditCancel">Annuler</button></div>`;
+    <div class="gr-acts"><button class="btn primary small" type="button" id="grEditOk"><svg class="ico sm"><use href="#i-check"/></svg> ${_t("grade.validerLeContour")}</button>
+    <button class="btn small" type="button" id="grEditCancel">${_t("grade.annuler")}</button></div>`;
   const cv = slot.querySelector("#grPhoto"), img = st.det.img, k = Math.min(1, 1400 / Math.max(img.w, img.h));
   cv.width = Math.round(img.w * k); cv.height = Math.round(img.h * k);
   const small = document.createElement("canvas"); small.width = cv.width; small.height = cv.height;
@@ -397,17 +398,17 @@ function drawEdit() {
 function renderQuality() {
   const st = S[face], q = st.res.quality, el = root.querySelector("#grQuality"), out = [];
   const mp = (q.srcW * q.srcH / 1e6);
-  out.push([q.native >= 20 ? "ok" : q.native >= 12 ? "mid" : "bad", `Résolution sur la carte : ${Math.round(q.native)} px/mm (photo ${fmt(mp, 0)} Mpx${q.sharp ? ", carte lue en pleine résolution" : ""})` + (q.native < 12 ? " — trop faible : rapproche-toi ou zoome ×2" : q.native < 20 ? " — correcte, mieux avec le zoom ×2" : "")]);
+  out.push([q.native >= 20 ? "ok" : q.native >= 12 ? "mid" : "bad", _t("grade.resolutionSurLaCartePx", Math.round(q.native), fmt(mp, 0), q.sharp ? _t("grade.carteLueEnPleineResolution") : "") + (q.native < 12 ? _t("grade.tropFaibleRapprocheToiOu") : q.native < 20 ? _t("grade.correcteMieuxAvecLeZoom") : "")]);
   if (st.warn) out.push(["bad", st.warn]);
-  else if (!q.raw && !plausible(st.res, widths(st))) out.push(["bad", "Bordures peu vraisemblables : vérifie le contour de la carte et les lignes bleues"]);
-  if (q.bgLum > 140) out.push(["mid", "Fond clair : un fond uni sombre et mat (tapis noir, feuille noire) rend le repérage de la carte plus sûr"]);
-  if (q.raw) out.push(["bad", "Bords de la carte trop peu contrastés avec le fond : contour gardé tel que tu l'as placé, précision réduite. Reprends la photo sur un fond sombre."]);
-  else if (st.det?.manual) out.push(["ok", "Contour placé à la main puis recollé aux bords"]);
-  if (q.persp > 1.06) out.push(["mid", "Photo prise de biais : c'est corrigé, mais tiens le téléphone plus parallèle pour plus de précision"]);
-  if (Math.abs(q.aspect - 1) > 0.07) out.push(["bad", "Proportions inhabituelles : carte pas bien à plat ou bord mal détecté — reprends la photo"]);
-  if (q.edgeRms > 1.6) out.push(["mid", "Bords de la carte irréguliers ou flous (mise au point, pochette, coins abîmés ?)"]);
+  else if (!q.raw && !plausible(st.res, widths(st))) out.push(["bad", _t("grade.borduresPeuVraisemblablesVerifieLe")]);
+  if (q.bgLum > 140) out.push(["mid", _t("grade.fondClairUnFondUni")]);
+  if (q.raw) out.push(["bad", _t("grade.bordsDeLaCarteTrop")]);
+  else if (st.det?.manual) out.push(["ok", _t("grade.contourPlaceLaMainPuis")]);
+  if (q.persp > 1.06) out.push(["mid", _t("grade.photoPriseDeBiaisEst")]);
+  if (Math.abs(q.aspect - 1) > 0.07) out.push(["bad", _t("grade.proportionsInhabituellesCartePasBien")]);
+  if (q.edgeRms > 1.6) out.push(["mid", _t("grade.bordsDeLaCarteIrreguliers")]);
   for (const s of SIDES) { const b = st.res.borders[s];
-    if (b.ok && Math.abs(b.tiltDeg) > 0.35) out.push(["mid", `Cadre imprimé incliné de ${fmt(Math.abs(b.tiltDeg), 1)}° côté ${LBL[s].toLowerCase()} (impression ou découpe de travers)`]); }
+    if (b.ok && Math.abs(b.tiltDeg) > 0.35) out.push(["mid", _t("grade.cadreImprimeInclineDeCote", fmt(Math.abs(b.tiltDeg), 1), LBL[s].toLowerCase())]); }
   el.innerHTML = out.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join("");
 }
 
@@ -439,28 +440,28 @@ const gfmt = (v) => String(v).replace(".", ",");
 function renderResult() {
   const el = root.querySelector("#grResult"), F = faceSummary("front"), B = faceSummary("back");
   if (!F && !B) { el.innerHTML = ""; return; }
-  const line = (f, s) => !s ? `<div class="gr-ax"><span>${FACE[f]}</span><em>${S[f]?.res ? "à terminer" : "pas encore de photo"}</em></div>` : !s.worst ? `<div class="gr-ax"><span>${FACE[f]}</span><em>bordure manquante : place-la à la main</em></div>` :
-    `<div class="gr-ax"><span>${FACE[f]}</span><b>G/D ${pair(s.r.lr)}</b><b>H/B ${pair(s.r.tb)}</b><small>± ${fmt(s.err)}</small></div>`;
-  let html = `<h2>Centrage</h2>${line("front", F)}${line("back", B)}`;
-  html += `<h2>Surface</h2>
-    <p class="gr-hint">Incline la carte sous une lampe (lumière rasante), recto puis verso : rayures, bosses et plis apparaissent dans le reflet. Une photo à plat ne les montre pas, c'est à toi de juger.</p>
-    <div class="gr-surf">${SURFACE.map((it) => `<div class="gr-surf-row"><span>${esc(it.label)}</span><div class="segmented gr-sev">${["Aucun", "Léger", "Marqué"].map((l, i) =>
+  const line = (f, s) => !s ? `<div class="gr-ax"><span>${FACE[f]}</span><em>${S[f]?.res ? _t("grade.terminer") : _t("grade.pasEncoreDePhoto")}</em></div>` : !s.worst ? `<div class="gr-ax"><span>${FACE[f]}</span>${_t("grade.bordureManquantePlaceLaLa")}</div>` :
+    `<div class="gr-ax"><span>${FACE[f]}</span>${_t("grade.txt", pair(s.r.lr), pair(s.r.tb), fmt(s.err))}</div>`;
+  let html = `<h2>${_t("grade.centrage")}</h2>${line("front", F)}${line("back", B)}`;
+  html += `<h2>${_t("grade.surface2")}</h2>
+    <p class="gr-hint">${_t("grade.inclineLaCarteSousUne")}</p>
+    <div class="gr-surf">${SURFACE.map((it) => `<div class="gr-surf-row"><span>${esc(it.label)}</span><div class="segmented gr-sev">${[_t("grade.aucun"), _t("grade.leger"), _t("grade.marque")].map((l, i) =>
       `<button class="seg${surf.checked && (surf.v[it.id] || 0) === i ? " on" : ""}" type="button" data-surf="${it.id}" data-v="${i}">${l}</button>`).join("")}</div></div>`).join("")}</div>
-    ${surf.checked ? "" : `<button class="btn small gr-none" type="button" id="grSurfNone"><svg class="ico sm"><use href="#i-check"/></svg> Je n'ai rien vu</button>`}`;
+    ${surf.checked ? "" : `<button class="btn small gr-none" type="button" id="grSurfNone"><svg class="ico sm"><use href="#i-check"/></svg> ${_t("grade.jeAiRienVu")}</button>`}`;
   if (F?.worst) {
     const back = B?.worst ?? null, err = Math.max(F.err, B?.err ?? 0), faces = [F, B].filter(Boolean).map((x) => x.st);
     const sub = { corners: wearGrade(faces.flatMap((s) => CORNERS.map((id) => s.wear?.corners[id].sev ?? 0))),
       edges: wearGrade(faces.flatMap((s) => SIDES.map((id) => s.wear?.edges[id].sev ?? 0))), surface: surfaceGrade(surf.v) };
     const unjudged = faces.some((s) => !s.wear || CORNERS.some((id) => s.wear.corners[id].sev == null) || SIDES.some((id) => s.wear.edges[id].sev == null));
-    const notes = [back == null ? "Verso pas encore fait : la note ne tient compte que du recto (le verso compte aussi pour le centrage, les coins et les bords)." : "",
-      surf.checked ? "" : "Surface pas encore vérifiée : supposée parfaite.",
-      unjudged ? "Des coins ou des bords sont sans verdict (fond clair) : comptés comme nets." : ""].filter(Boolean);
-    html += `<h2>Note estimée</h2>
-      <div class="gr-subs"><span>Coins <b>${gfmt(sub.corners)}</b></span><span>Bords <b>${gfmt(sub.edges)}</b></span><span>Surface <b>${gfmt(sub.surface)}</b>${surf.checked ? "" : "<em>?</em>"}</span></div>
-      <table class="gr-table"><thead><tr><th>Société</th><th>Note estimée</th><th>Centrage seul</th></tr></thead><tbody>` +
+    const notes = [back == null ? _t("grade.versoPasEncoreFaitLa") : "",
+      surf.checked ? "" : _t("grade.surfacePasEncoreVerifieeSupposee"),
+      unjudged ? _t("grade.desCoinsOuDesBords") : ""].filter(Boolean);
+    html += `<h2>${_t("grade.noteEstimee")}</h2>
+      <div class="gr-subs"><span>${_t("grade.coins", gfmt(sub.corners))}</span><span>${_t("grade.bords", gfmt(sub.edges))}</span><span>${_t("grade.surface", gfmt(sub.surface), surf.checked ? "" : "<em>?</em>")}</span></div>
+      <table class="gr-table"><thead><tr><th>${_t("grade.societe")}</th><th>${_t("grade.noteEstimee")}</th><th>${_t("grade.centrageSeul")}</th></tr></thead><tbody>` +
       SCALES.map((sc) => { const cap = capFor(sc, F.worst, back, err), fg = finalGrade(sc, { ...sub, center: centerSub(sc, cap) });
-        return `<tr><td><b>${sc.name}</b></td><td><b class="gr-grade">${esc(fg.label)}</b>${fg.lim.length ? `<small class="gr-lim">limitée par : ${fg.lim.map((k) => LIM[k]).join(", ")}</small>` : ""}</td>
-          <td>${cap.row ? esc(cap.row[1]) : "sous le barème"}${cap.up ? `<small class="gr-border">limite : ${esc(cap.up[1])} possible</small>` : cap.borderline ? `<small class="gr-border">à la limite</small>` : ""}
+        return `<tr><td><b>${sc.name}</b></td><td><b class="gr-grade">${esc(fg.label)}</b>${fg.lim.length ? _t("grade.limiteePar", fg.lim.map((k) => LIM[k]).join(", ")) : ""}</td>
+          <td>${cap.row ? esc(cap.row[1]) : _t("grade.sousLeBareme")}${cap.up ? _t("grade.limitePossible", esc(cap.up[1])) : cap.borderline ? _t("grade.laLimite") : ""}
           <small class="gr-sc">${cap.row ? `${cap.row[2]}/${100 - cap.row[2]} · ${cap.row[3]}/${100 - cap.row[3]}` : ""}</small></td></tr>`; }).join("") + `</tbody></table>` +
       notes.map((n) => `<p class="gr-hint">${n}</p>`).join("");
   }

@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "./i18n/i18n.js?v=1";
 /* Barèmes de centrage : part maximale du côté le plus large (en %), recto puis verso.
    PSA : page officielle (psacard.com/gradingstandards, lue le 2026-12-18).
    CGC : page officielle (cgccards.com/card-grading/grading-scale) ; verso non précisé → 90 par défaut.
@@ -41,11 +42,11 @@ export function wearGrade(list) {
 }
 // note maximale selon le défaut de surface : [léger, marqué]
 export const SURFACE = [
-  { id: "scratch", label: "Rayures, holo rayé ou terni", caps: [9, 7] },
-  { id: "print", label: "Défaut d'impression (point, ligne, encre)", caps: [9, 8] },
-  { id: "stain", label: "Taches, traces, marques d'encre ou de stylo", caps: [8.5, 6] },
-  { id: "dent", label: "Enfoncement, bosse, trace d'ongle", caps: [7, 5] },
-  { id: "crease", label: "Pli ou carte cornée", caps: [5, 3] },
+  { id: "scratch", label: _t("grade.rayuresHoloRayeOuTerni"), caps: [9, 7] },
+  { id: "print", label: _t("grade.defautImpressionPointLigneEncre"), caps: [9, 8] },
+  { id: "stain", label: _t("grade.tachesTracesMarquesEncreOu"), caps: [8.5, 6] },
+  { id: "dent", label: _t("grade.enfoncementBosseTraceOngle"), caps: [7, 5] },
+  { id: "crease", label: _t("grade.pliOuCarteCornee"), caps: [5, 3] },
 ];
 export function surfaceGrade(sel) {
   let g = 10, n = 0;

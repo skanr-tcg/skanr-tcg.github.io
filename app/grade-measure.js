@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "./i18n/i18n.js?v=1";
 /* Pré-grading : mesure du centrage d'une carte sur une photo HD, entièrement sur le téléphone.
    1. repère la carte à basse résolution (couleur du fond, plus grande tache, quadrilatère d'aire maximale) ;
    2. affine les 4 bords sur la photo pleine résolution (gradient sous-pixel + droite robuste) ;
@@ -199,7 +200,7 @@ function coarseQuad(sm) {
     }
   }
   const rect = quads.filter((q) => q.fill > 0.85).sort((a, b) => b.area - a.area);
-  if (!rect.length) return { plane, bg, err: "Carte introuvable : pose-la sur un fond uni bien contrasté et prends-la en entier." };
+  if (!rect.length) return { plane, bg, err: _t("grade.carteIntrouvablePoseLaSur") };
   return { quad: rect[0].quad, quads: rect, bg, plane };
 }
 
@@ -381,9 +382,9 @@ const quadOk = (det) => { const res = measure(det); return { res, ok: det.sure &
    carte (une enveloppe, un classeur, un tapis sous la carte), on cherche à l'intérieur, son contenu devenant le
    fond. Puis, si rien n'est sûr, le modèle des coins du scanner. Le premier contour vraisemblable gagne. */
 export async function detect(file, onStep = () => {}) {
-  onStep("Lecture de la photo…");
+  onStep(_t("grade.lectureDeLaPhoto"));
   const img = await loadPhoto(file);
-  onStep("Recherche de la carte…");
+  onStep(_t("grade.rechercheDeLaCarte"));
   const cands = [], guesses = [];
   let R = [0, 0, img.w, img.h], poly = null, bgAt = null, bgLum = null, s = 1;
   const pack = (r, from, ctx) => ({ img, s: ctx.s, bgLum: ctx.bgLum, bgAt: ctx.bgAt, quad: orderQuad(r.quad), lines: r.lines, score: r.score, from,
@@ -408,18 +409,18 @@ export async function detect(file, onStep = () => {}) {
     if ((nR[2] - nR[0]) * (nR[3] - nR[1]) < img.w * img.h * 0.06) break;
     R = nR.map(Math.round);
   }
-  onStep("Recherche des coins…");
+  onStep(_t("grade.rechercheDesCoins"));
   const pq = await poseCorners(img);
   if (pq) { guesses.push(pq);
     // le fond autour de la carte : celui du niveau le plus intérieur où la carte est encore entière
     for (const ctx of [{ s, bgLum, bgAt }, { s, bgLum, bgAt: null }]) {
       const r = refine2(img, pq, ctx.s, Math.max(14, 4 * ctx.s, 0.03 * Math.max(img.w, img.h)), 30, ctx.bgAt);
-      if (r) { const det = pack(r, "modèle", ctx), q = quadOk(det); cands.push(det); if (q.ok) return det; }
+      if (r) { const det = pack(r, _t("grade.modele"), ctx), q = quadOk(det); cands.push(det); if (q.ok) return det; }
     } }
   // rien de sûr : le mieux noté, à vérifier à la main
   cands.sort((a, b) => b.score - a.score);
   if (cands[0]) return { ...cands[0], sure: false };
-  return { img, s, bgLum, bgAt, err: "Carte introuvable automatiquement.", quad: null, guess: guesses.length ? orderQuad(guesses[guesses.length - 1]) : null };
+  return { img, s, bgLum, bgAt, err: _t("grade.carteIntrouvableAutomatiquement"), quad: null, guess: guesses.length ? orderQuad(guesses[guesses.length - 1]) : null };
 }
 
 /* Contour corrigé à la main : on part des coins donnés et on recolle aux bords réels (rayon plus petit). */
@@ -439,10 +440,10 @@ export function measure(det, onStep = () => {}) {
   const persp = Math.max(side(0) / side(2), side(2) / side(0), side(1) / side(3), side(3) / side(1));
   const aspect = pxmmH / pxmm; // ≈ 1 si la carte est bien de format 63×88 et vue de face
   const edgeRms = det.lines ? Math.max(...det.lines.map((l) => l.rms)) : 0.4 * native; // coins posés au doigt sans recollage : ≈ 0,4 mm
-  onStep("Redressement de la carte…");
+  onStep(_t("grade.redressementDeLaCarte"));
   const P = Math.max(12, Math.min(32, Math.round(native))); // pixels par mm de la carte redressée
   const card = warp(img, quad, P);
-  onStep("Mesure des bordures…");
+  onStep(_t("grade.mesureDesBordures"));
   const borders = {}; for (const sd of ["left", "right", "top", "bottom"]) borders[sd] = measureBorder(card, sd);
   return { card, borders, quality: { native, persp, aspect, edgeRms, srcW: img.srcW, srcH: img.srcH, usedW: img.w, usedH: img.h, sharp: !!det.sharp, sure: det.sure, from: det.from, bgLum: det.bgLum, raw: !det.lines }, quad };
 }

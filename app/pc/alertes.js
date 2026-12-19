@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — alertes de nouvelles commandes Cardmarket.
    Tant que le site est ouvert, il relit la relève du programme local toutes les minutes (rien ne part vers Cardmarket :
    c'est l'extension qui relève). Une commande jamais vue → notification de l'ordinateur, bandeau sur le site,
@@ -22,8 +23,8 @@ function orders(rel) {
 }
 const resume = (list) => {
   const n = list.reduce((a, o) => a + o.n, 0), total = list.reduce((a, o) => a + o.total, 0);
-  return { title: list.length > 1 ? `${list.length} nouvelles commandes Cardmarket` : "Nouvelle commande Cardmarket",
-    body: `${n} carte${n > 1 ? "s" : ""} · ${eur(total)} — ${[...new Set(list.flatMap((o) => o.names))].slice(0, 4).join(", ")}${list.reduce((a, o) => a + o.names.length, 0) > 4 ? "…" : ""}` };
+  return { title: list.length > 1 ? _t("pc.nouvellesCommandesCardmarket", list.length) : _t("pc.nouvelleCommandeCardmarket"),
+    body: `${_t("pc.nCarte", n, n > 1 ? "s" : "")} · ${eur(total)} — ${[...new Set(list.flatMap((o) => o.names))].slice(0, 4).join(", ")}${list.reduce((a, o) => a + o.names.length, 0) > 4 ? "…" : ""}` };
 };
 
 export function titleBadge() { document.title = document.title.replace(/^\(\d+\) /, ""); if (unread) document.title = `(${unread}) ${document.title}`; }
@@ -38,8 +39,8 @@ async function discord(url, text) {
 async function notify(list) {
   const { title, body } = resume(list), c = cfg();
   unread += list.length; titleBadge();
-  toast(`<b>${esc(title)}</b> · ${esc(body)} · <a class="lnk" href="#ventes">À expédier ›</a>`, 9000);
-  if (c.notif && "Notification" in window && Notification.permission === "granted") {
+  toast(`<b>${esc(title)}</b> · ${esc(body)} · <a class="lnk" href="#ventes">${_t("pc.expedier")}</a>`, 9000);
+  if (c.notif && _t("pc.notification") in window && Notification.permission === "granted") {
     try { const n = new Notification(title, { body, icon: "../icons/icon-192.png", tag: "skanr-commandes" }); n.onclick = () => { window.focus(); location.hash = "#ventes"; n.close(); }; } catch { /* navigateur sans notifications */ }
   }
   if (WEBHOOK.test(c.discord || "")) discord(c.discord, `🦈 **${title}**\n${body}\n<https://skanr-tcg.github.io/pc/#ventes>`).catch(() => {});
@@ -59,32 +60,32 @@ export function startAlerts() { check(); setInterval(check, 60000); addEventList
 
 /* ---------- Réglages ---------- */
 export function renderAlertes() {
-  const c = cfg(), perm = "Notification" in window ? Notification.permission : "absent";
+  const c = cfg(), perm = _t("pc.notification") in window ? Notification.permission : "absent";
   $("rgAlert").innerHTML = `<div class="alrt">
-    <label class="chk2"><input type="checkbox" id="alNotif"${c.notif && perm === "granted" ? " checked" : ""}${perm === "absent" ? " disabled" : ""}> Notification de l'ordinateur</label>
-    <small class="faint">${perm === "denied" ? "Refusées par le navigateur : autorise-les dans le cadenas à gauche de l'adresse, puis recoche." : perm === "absent" ? "Ce navigateur ne gère pas les notifications." : "Une petite fenêtre en bas de l'écran, même si l'onglet SkanR est caché."}</small>
-    <div class="fld"><label>Webhook Discord <small class="faint">(facultatif : Paramètres du salon › Intégrations › Webhooks › Copier l'URL)</small></label>
+    <label class="chk2"><input type="checkbox" id="alNotif"${c.notif && perm === "granted" ? " checked" : ""}${perm === "absent" ? " disabled" : ""}> ${_t("pc.notificationDeOrdinateur")}</label>
+    <small class="faint">${perm === "denied" ? _t("pc.refuseesParLeNavigateurAutorise") : perm === "absent" ? _t("pc.ceNavigateurNeGerePas") : _t("pc.unePetiteFenetreEnBas")}</small>
+    <div class="fld"><label>${_t("pc.webhookDiscordFacultatifParametresDu")}</label>
       <div class="ctl"><input class="in2" id="alDiscord" style="flex:1" placeholder="https://discord.com/api/webhooks/…" value="${esc(c.discord || "")}" spellcheck="false">
-      <button class="btn ghost sm" id="alSave">Enregistrer</button><button class="btn ghost sm" id="alTest">Envoyer un test</button></div></div>
-    <small class="faint">Le webhook reste dans ce navigateur. Message envoyé : nombre de cartes, total et noms des cartes, jamais l'acheteur.</small></div>`;
+      <button class="btn ghost sm" id="alSave">${_t("pc.enregistrer")}</button><button class="btn ghost sm" id="alTest">${_t("pc.envoyerUnTest")}</button></div></div>
+    ${_t("pc.leWebhookResteDansCe")}</div>`;
 }
 export function mountAlertes() {
   $("rgAlert").addEventListener("change", async (e) => {
     if (e.target.id !== "alNotif") return;
     const c = cfg();
-    if (e.target.checked && Notification.permission !== "granted") { const p = await Notification.requestPermission(); if (p !== "granted") { toast("Notifications refusées par le navigateur"); renderAlertes(); return; } }
-    c.notif = e.target.checked; saveCfg(c); renderAlertes(); toast(c.notif ? "Notifications activées" : "Notifications coupées");
+    if (e.target.checked && Notification.permission !== "granted") { const p = await Notification.requestPermission(); if (p !== "granted") { toast(_t("pc.notificationsRefuseesParLeNavigateur")); renderAlertes(); return; } }
+    c.notif = e.target.checked; saveCfg(c); renderAlertes(); toast(c.notif ? _t("pc.notificationsActivees") : _t("pc.notificationsCoupees"));
   });
   $("rgAlert").addEventListener("click", async (e) => {
     if (e.target.id === "alSave" || e.target.id === "alTest") {
       const url = $("alDiscord").value.trim(), c = cfg();
-      if (url && !WEBHOOK.test(url)) { toast("Ce n'est pas une adresse de webhook Discord (https://discord.com/api/webhooks/…)"); return; }
+      if (url && !WEBHOOK.test(url)) { toast(_t("pc.ceEstPasUneAdresse")); return; }
       c.discord = url; saveCfg(c);
-      if (e.target.id === "alSave") { toast(url ? "Webhook Discord enregistré" : "Webhook Discord retiré"); return; }
+      if (e.target.id === "alSave") { toast(url ? _t("pc.webhookDiscordEnregistre") : _t("pc.webhookDiscordRetire")); return; }
       const demo = [{ id: "test", n: 2, total: 7.5, names: ["Ash Blossom & Joyous Spring", "Maxx \"C\""] }], { title, body } = resume(demo);
-      if (c.notif && Notification.permission === "granted") new Notification("Test : " + title, { body, icon: "../icons/icon-192.png" });
-      if (url) { await discord(url, `🦈 **Test SkanR : ${title}**\n${body}`).catch(() => {}); toast("Test envoyé : regarde ton salon Discord"); }
-      else if (!c.notif) toast("Coche la notification ou ajoute un webhook Discord pour tester");
+      if (c.notif && Notification.permission === "granted") new Notification(_t("pc.test") + title, { body, icon: "../icons/icon-192.png" });
+      if (url) { await discord(url, _t("pc.testSkanr", title, body)).catch(() => {}); toast(_t("pc.testEnvoyeRegardeTonSalon")); }
+      else if (!c.notif) toast(_t("pc.cocheLaNotificationOuAjoute"));
     }
   });
 }

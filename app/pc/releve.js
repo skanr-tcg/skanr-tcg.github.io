@@ -1,3 +1,4 @@
+import { _t, LOCALE, LANG } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — relève des commandes Cardmarket, faite par l'extension BetterCardMarket (releve.js) et gardée
    par son programme local (127.0.0.1:8790, /api/releve). Le site la lit, montre les commandes payées à expédier, et note
    tout seul les cartes vendues dans la collection.
@@ -20,7 +21,7 @@ export async function fetchReleve(force) {
     if (!r.ok) throw new Error("refus " + r.status);
     REL = await r.json(); ERR = "";
     pushReleve(REL);
-  } catch (e) { REL = null; ERR = /refus 403/.test(e.message) ? "Le programme local refuse le site (mets à jour BetterCardMarket)." : "Programme local SkanR injoignable : extension SkanR pas installée, ou programme éteint (ouvre une page Cardmarket)."; }
+  } catch (e) { REL = null; ERR = /refus 403/.test(e.message) ? _t("pc.leProgrammeLocalRefuseLe") : _t("pc.programmeLocalSkanrInjoignableExtension"); }
   RELt = Date.now(); return REL;
 }
 export const releveError = () => ERR;
@@ -81,10 +82,10 @@ export async function donnerSuivis() {
 }
 /** Étiquette d'une commande, imprimée par l'extension (adresse qu'elle a relevée, rouleau déjà choisi) via le programme local. */
 export function askEtiquette(id) {
-  if (!presId || !window.chrome?.runtime?.sendMessage) return Promise.resolve({ ok: false, message: "extension SkanR introuvable" });
+  if (!presId || !window.chrome?.runtime?.sendMessage) return Promise.resolve({ ok: false, message: _t("pc.extensionSkanrIntrouvable") });
   return new Promise((res) => {
-    try { chrome.runtime.sendMessage(presId, { type: "etiquette-commande", id: String(id) }, (x) => res(chrome.runtime.lastError ? { ok: false, message: "extension indisponible" } : x || { ok: false, message: "pas de réponse" })); }
-    catch { res({ ok: false, message: "extension indisponible" }); }
+    try { chrome.runtime.sendMessage(presId, { type: "etiquette-commande", id: String(id) }, (x) => res(chrome.runtime.lastError ? { ok: false, message: _t("pc.extensionIndisponible") } : x || { ok: false, message: _t("pc.pasDeReponse") })); }
+    catch { res({ ok: false, message: _t("pc.extensionIndisponible") }); }
   });
 }
 /* Relève demandée depuis le téléphone (bouton « Relever sur le PC » de la page Commandes) : la demande est notée sur le
@@ -100,7 +101,7 @@ async function demandeDistante() {
   localStorage.setItem(REQ_KEY, String(req));
   if (!presId) await present();
   const r = presId ? await extMsg({ type: "veille-maintenant" }) : null;
-  const ack = { req, at: Date.now(), ok: !!r?.ok, message: r?.message || "extension SkanR injoignable sur l'ordinateur" };
+  const ack = { req, at: Date.now(), ok: !!r?.ok, message: r?.message || _t("pc.extensionSkanrInjoignableSurOrdinateur") };
   await sb.auth.updateUser({ data: { releve_ack: ack } }).catch((e) => console.warn(e));
   if (!ack.ok) return;
   // la relève arrive au programme local en une minute environ : on la relit, ce qui la recopie sur le compte
@@ -186,8 +187,8 @@ async function doAutoApply(force) {
   if (isLoading() || !S.items.length) return;
   const rel = await fetchReleve(force); if (!rel?.at) return;
   const a = analyse(rel); recordHors(a); if (!a.sure.length) return;
-  try { const n = await applySales(a.sure); if (n) toast(`Relève Cardmarket : ${n} vente${n > 1 ? "s" : ""} notée${n > 1 ? "s" : ""} toute${n > 1 ? "s" : ""} seule${n > 1 ? "s" : ""} · <a class="lnk" href="#ventes" data-vt="bilan">Voir</a>`); }
-  catch (e) { toast("Ventes non notées : " + esc(e.message || e)); }
+  try { const n = await applySales(a.sure); if (n) toast(`${_t("pc.releveCardmarketVenteNoteeToute", n, n > 1 ? "s" : "", n > 1 ? "s" : "", n > 1 ? "s" : "", n > 1 ? "s" : "")} <a class="lnk" href="#ventes" data-vt="bilan">${_t("pc.voir2")}</a>`); }
+  catch (e) { toast(_t("pc.ventesNonNotees") + esc(e.message || e)); }
 }
 
 /* « Relever maintenant » : demandé directement à l'extension (en arrière-plan, sans ouvrir Cardmarket).
@@ -210,7 +211,7 @@ async function present() {
   // l'identifiant déjà trouvé dans ce navigateur d'abord (extension chargée depuis son dossier : identifiant à elle)
   const ids = presId ? [presId] : [...new Set([localStorage.getItem("pc-releve-ext"), REL?.ext, ...KNOWN_EXT].filter(Boolean))];
   for (const id of ids) {
-    const ok = await new Promise((res) => { try { chrome.runtime.sendMessage(id, { type: "skanr-present" }, (x) => res(!chrome.runtime.lastError && !!x)); } catch { res(false); } });
+    const ok = await new Promise((res) => { try { chrome.runtime.sendMessage(id, { type: "skanr-present", lang: LANG }, (x) => res(!chrome.runtime.lastError && !!x)); } catch { res(false); } });
     if (ok) { presId = id; localStorage.setItem("pc-releve-ext", id); return; }   // retenu aussi pour la page extension.html
   }
   presId = null;   // extension rechargée ou absente : on recherche au prochain tour
@@ -218,8 +219,8 @@ async function present() {
 /** Encart de prix (fiche carte) : l'extension lit la fiche Cardmarket filtrée, dans un onglet Cardmarket déjà ouvert. */
 export async function ficheOffres(q) {
   if (!presId) await present();
-  if (!presId) return { ok: false, raison: "extension", message: "extension SkanR introuvable dans ce navigateur" };
-  return (await extMsg({ type: "fiche-offres", ...q })) || { ok: false, message: "l'extension ne répond pas (recharge-la dans brave://extensions)" };
+  if (!presId) return { ok: false, raison: "extension", message: _t("pc.extensionSkanrIntrouvableDansCe") };
+  return (await extMsg({ type: "fiche-offres", ...q })) || { ok: false, message: _t("pc.extensionNeRepondPasRecharge") };
 }
 export const extensionFound = () => !!presId;   // l'extension SkanR répond (bandeau de l'Accueil)
 export function startPresence() { present(); setInterval(present, 30000); }

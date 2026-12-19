@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — Accueil : valeur de la collection (et son évolution, notée à chaque visite),
    par jeu, ce qu'il reste à faire, cotes du jour de tes cartes (moyenne d'hier contre moyenne 7 jours),
    statuts de vente et activité récente. Tout vient des données déjà chargées (store.js). */
@@ -9,8 +10,8 @@ import { fetchReleve, analyse, askExtension, autoApply, PAID_URL, extensionFound
 
 /** bandeau en haut à droite : l'extension SkanR pour Cardmarket (page d'installation guidée, publique) */
 const extBanner = () => extensionFound()
-  ? `<a class="extban on" href="extension.html" title="Guide de l'extension SkanR"><img src="../icons/icon-192.png" alt=""><span><b>Extension SkanR</b><small>installée ✓ · voir le guide</small></span></a>`
-  : `<a class="extban" href="extension.html"><img src="../icons/icon-192.png" alt=""><span><b>Extension SkanR pour Cardmarket</b><small>Installer en 5 min, guidé ›</small></span></a>`;
+  ? `<a class="extban on" href="extension.html" title="${_t("pc.guideDeExtensionSkanr")}"><img src="../icons/icon-192.png" alt=""><span>${_t("pc.extensionSkanrInstalleeVoirLe")}</span></a>`
+  : `<a class="extban" href="extension.html"><img src="../icons/icon-192.png" alt=""><span>${_t("pc.extensionSkanrPourCardmarketInstaller")}</span></a>`;
 
 const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", pj: "pokemon-jp.png", mg: "magic.svg" };
 let moveTab = "up";
@@ -22,13 +23,13 @@ function history(total) {
   return Object.entries(h).sort((a, b) => a[0].localeCompare(b[0])).slice(-90);
 }
 function chart(pts) {
-  if (pts.length < 2) return `<p class="faint" style="font-size:12.5px;margin:6px 0 0">La courbe se dessine au fil des jours : la valeur est notée à chaque visite de cette page.</p>`;
+  if (pts.length < 2) return `<p class="faint" style="font-size:12.5px;margin:6px 0 0">${_t("pc.laCourbeSeDessineAu")}</p>`;
   const W = 600, H = 160, vs = pts.map((p) => p[1]), lo = Math.min(...vs) * 0.98, hi = Math.max(...vs) * 1.02 || 1;
   const x = (i) => (i / (pts.length - 1)) * W, y = (v) => H - ((v - lo) / (hi - lo || 1)) * H;
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H + 18}" preserveAspectRatio="none" style="height:180px"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--o)" stop-opacity=".25"/><stop offset="1" stop-color="var(--o)" stop-opacity="0"/></linearGradient></defs>
     <path class="area" d="${line}L${W},${H}L0,${H}Z"/><path class="line" d="${line}"/>
-    <g class="xl"><text x="0" y="${H + 14}">${new Date(pts[0][0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</text><text x="${W}" y="${H + 14}" text-anchor="end">${new Date(pts[pts.length - 1][0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</text></g></svg>`;
+    <g class="xl"><text x="0" y="${H + 14}">${new Date(pts[0][0]).toLocaleDateString(LOCALE, { day: "numeric", month: "short" })}</text><text x="${W}" y="${H + 14}" text-anchor="end">${new Date(pts[pts.length - 1][0]).toLocaleDateString(LOCALE, { day: "numeric", month: "short" })}</text></g></svg>`;
 }
 
 function movers(items) {
@@ -51,13 +52,13 @@ function quick(sessLeft) {
   const fix = S.items.filter((i) => ISSUES.noid.test(i)).length;
   const b = (k, label, sub, n, attrs) => `<${attrs.href ? "a" : "button"} class="qa${n ? " hot" : ""}" ${attrs.href ? `href="${attrs.href}"` : ""} ${attrs.data || ""}${attrs.dis ? " disabled" : ""}>
       <svg viewBox="0 0 24 24">${ICONS[k]}</svg><span><b>${label}${n != null ? ` <em>${n}</em>` : ""}</b><small>${sub}</small></span></${attrs.href ? "a" : "button"}>`;
-  return `<div class="box qbox"><h3>Actions rapides</h3><div class="qgrid">
-    ${b("rel", relBusy ? "Relève en cours…" : "Relever maintenant", "ouvre Cardmarket : l'extension relève tes commandes payées", null, { data: 'data-qa="rel"', dis: relBusy })}
-    ${b("ship", "À expédier", shipN == null ? "lecture de la relève…" : shipN ? "commandes payées, avec l'emplacement des cartes" : "aucune commande en attente", shipN || null, { href: "#ventes" })}
-    ${b("stock", "Mettre à jour mon stock", "export de stock Cardmarket : il fait foi", null, { href: "#io/import?mode=stock" })}
-    ${b("sess", "Ranger les sessions", sessLeft ? "scannées sur le téléphone, pas encore dans la collection" : "tout est rangé", sessLeft || null, { data: sessLeft ? 'data-qa="sess"' : "", dis: !sessLeft })}
-    ${b("fix", "Corriger", fix ? "cartes sans identifiant Cardmarket" : "rien à corriger", fix || null, fix ? { href: "#collection?issue=noid&view=table" } : { dis: true })}
-    ${b("imp", "Importer un CSV", "dans la collection, sans toucher au stock Cardmarket", null, { href: "#io/import" })}
+  return `<div class="box qbox"><h3>${_t("pc.actionsRapides")}</h3><div class="qgrid">
+    ${b("rel", relBusy ? _t("pc.releveEnCours") : _t("pc.releverMaintenant"), _t("pc.ouvreCardmarketExtensionReleveTes"), null, { data: 'data-qa="rel"', dis: relBusy })}
+    ${b("ship", _t("pc.expedier2"), shipN == null ? _t("pc.lectureDeLaReleve") : shipN ? _t("pc.commandesPayeesAvecEmplacementDes") : _t("pc.aucuneCommandeEnAttente"), shipN || null, { href: "#ventes" })}
+    ${b("stock", _t("pc.mettreJourMonStock"), _t("pc.exportDeStockCardmarketIl"), null, { href: "#io/import?mode=stock" })}
+    ${b("sess", _t("pc.rangerLesSessions"), sessLeft ? _t("pc.scanneesSurLeTelephonePas") : _t("pc.toutEstRange"), sessLeft || null, { data: sessLeft ? 'data-qa="sess"' : "", dis: !sessLeft })}
+    ${b("fix", _t("pc.corriger2"), fix ? _t("pc.cartesSansIdentifiantCardmarket2") : _t("pc.rienCorriger"), fix || null, fix ? { href: "#collection?issue=noid&view=table" } : { dis: true })}
+    ${b("imp", _t("pc.importerUnCsv"), _t("pc.dansLaCollectionSansToucher"), null, { href: "#io/import" })}
   </div></div>`;
 }
 /* nombre de commandes à expédier, d'après la dernière relève (programme local) */
@@ -69,8 +70,8 @@ async function relever() {
   relBusy = true; renderHome();
   const r = await askExtension().catch(() => null);
   relBusy = false;
-  if (!r || r.ouvrir) { toast(r?.ouvrir ? "La relève se fait depuis Cardmarket : la page des ventes payées s'ouvre, reviens ici ensuite" : "Extension SkanR injoignable depuis le site : Cardmarket s'ouvre pour faire la relève"); window.open(PAID_URL + "#skanr-releve", "_blank", "noopener"); renderHome(); return; }
-  toast(r.ok ? `Relève : ${esc(r.message)}` : `Relève arrêtée : ${esc(r.message)}`);
+  if (!r || r.ouvrir) { toast(r?.ouvrir ? _t("pc.laReleveSeFaitDepuis") : _t("pc.extensionSkanrInjoignableDepuisLe")); window.open(PAID_URL + "#skanr-releve", "_blank", "noopener"); renderHome(); return; }
+  toast(r.ok ? _t("pc.releve", esc(r.message)) : _t("pc.releveArretee", esc(r.message)));
   await new Promise((x) => setTimeout(x, 600)); await autoApply(true); shipN = null; await loadShipCount(true);
 }
 
@@ -80,45 +81,45 @@ async function relever() {
    ni de bloc qui saute ailleurs. « Personnaliser » : glisser par la poignée, taille, retirer, ajouter depuis la liste.
    Disposition enregistrée sur le compte (données du compte Supabase, user_metadata.pc_dash : rien à créer côté serveur),
    avec une copie dans ce navigateur (pc-home-layout) pour s'afficher tout de suite. */
-const SPAN = { s: 2, m: 3, l: 4, f: 6 }, SIZE_TXT = { s: "S", m: "M", l: "L", f: "Pleine" };
+const SPAN = { s: 2, m: 3, l: 4, f: 6 }, SIZE_TXT = { s: "S", m: "M", l: "L", f: _t("pc.pleine") };
 const LAYOUT_KEY = "pc-home-layout";
 let editing = false, drag = null;
 
 const box = (title, body, cls = "") => `<div class="box${cls ? " " + cls : ""}"><h3>${title}</h3>${body}</div>`;
 const W = {
-  quick: { t: "Actions rapides", d: "Relève, commandes à expédier, stock, sessions, corrections, import.", sizes: ["f"], r: (c) => quick(c.left.length) },
-  value: { t: "Valeur de mes collections", d: "Valeur du jour et sa courbe au fil des visites.", sizes: ["l", "f", "m"],
-    r: (c) => box(`Valeur de mes collections <small>tous les jeux · cote Cardmarket du jour</small>`, `
-      <div class="hero"><span class="v">${eur(c.total)}</span>${c.prev != null ? `<span class="d ${c.total >= c.prev ? "" : "dn"}">${c.total >= c.prev ? "▲ +" : "▼ "}${eur(Math.abs(c.total - c.prev))}<small>depuis le ${new Date(c.pts[c.pts.length - 2][0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>` : ""}<span class="faint" style="margin-left:auto;font-size:13px">${c.cards.toLocaleString("fr-FR")} cartes · ${c.items.length.toLocaleString("fr-FR")} lignes</span></div>
+  quick: { t: _t("pc.actionsRapides"), d: _t("pc.releveCommandesExpedierStockSessions"), sizes: ["f"], r: (c) => quick(c.left.length) },
+  value: { t: _t("pc.valeurDeMesCollections"), d: _t("pc.valeurDuJourEtSa"), sizes: ["l", "f", "m"],
+    r: (c) => box(_t("pc.valeurDeMesCollectionsTous"), `
+      <div class="hero"><span class="v">${eur(c.total)}</span>${c.prev != null ? `<span class="d ${c.total >= c.prev ? "" : "dn"}">${_t("pc.depuisLe", c.total >= c.prev ? "▲ +" : "▼ ", eur(Math.abs(c.total - c.prev)), new Date(c.pts[c.pts.length - 2][0]).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }))}</span>` : ""}<span class="faint" style="margin-left:auto;font-size:13px">${_t("pc.cartesLignes", c.cards.toLocaleString(LOCALE), c.items.length.toLocaleString(LOCALE))}</span></div>
       <div class="chartw">${chart(c.pts)}</div>`, "hot") },
-  games: { t: "Par jeu", d: "Valeur et nombre de cartes de chaque jeu.", sizes: ["s", "m", "l"],
-    r: (c) => box("Par jeu", `<div class="bars">${c.games.map(({ g, v, n }) => `<a class="brow" href="#collection?game=${g}" title="Voir mes cartes ${esc(GAMES[g]?.name || g)}"><span class="gname"><img src="../icons/games/${ICON[g] || "yugioh.png"}" alt="">${esc(GAMES[g]?.name || g)}</span>
-        <span class="track"><b style="width:${c.total ? Math.max(1, v / c.games[0].v * 100) : 0}%"></b></span><span class="val">${eur(v)}</span><small>${n.toLocaleString("fr-FR")} cartes · ${c.total ? Math.round(v / c.total * 100) : 0} %</small></a>`).join("") || '<p class="faint">Aucune carte</p>'}</div>`) },
-  todo: { t: "À faire", d: "Sessions à ranger, cartes sans prix, sans identifiant ou sans état.", sizes: ["s", "m"],
-    r: (c) => box("À faire", `<ul class="todo">${c.todo.map(([n, b, s, href, lab]) => `<li class="${n ? "" : "okk"}"><span class="n">${n ? n.toLocaleString("fr-FR") : "✓"}</span><span><b>${b}</b><small>${esc(s)}</small></span>${n && href ? (href.startsWith("issue:") ? `<a href="#collection" data-issue="${href.slice(6)}">${lab} ›</a>` : `<a href="${href}">${lab} ›</a>`) : "<span></span>"}</li>`).join("")}</ul>`, "hot") },
-  movers: { t: "Cotes du jour", d: "Tes cartes qui montent ou baissent le plus (hier contre 7 jours).", sizes: ["s", "m"],
-    r: (c) => box(`Cotes du jour <span class="minitabs" id="mvTabs"><button data-mv="up" class="${moveTab === "up" ? "on" : ""}">Hausses</button><button data-mv="dn" class="${moveTab === "dn" ? "on" : ""}">Baisses</button></span>`,
-      `<div id="mvList">${(c.mv[moveTab].map(mvRow).join("")) || '<p class="faint" style="font-size:12.5px">Aucun écart de plus de 5 % entre hier et la moyenne sur 7 jours.</p>'}</div>
-      <p class="faint" style="font-size:11.5px;margin:8px 0 0">Prix moyen d'hier comparé à la moyenne sur 7 jours, cartes à plus de 1 €.</p>`) },
-  top: { t: "Mes cartes les plus chères", d: "Les 7 cartes de ta collection à la plus forte cote.", sizes: ["s", "m"],
-    r: (c) => box("Mes cartes les plus chères", c.top.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)}${it.qty > 1 ? " · ×" + it.qty : ""}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("")) },
-  status: { t: "Statuts", d: "Nombre de cartes par statut (collection, à vendre, en vente, vendues).", sizes: ["m", "l", "f", "s"],
-    r: (c) => box(`Statuts <a href="#collection">Voir la collection ›</a>`, `<div class="stt-grid">${c.st.map(([k, n]) => `<button class="stc" data-st="${k}"><b>${n.toLocaleString("fr-FR")}</b><span class="stt st-${k}">${ST[k]}</span></button>`).join("")}</div>`) },
-  activity: { t: "Activité récente", d: "Dernières sessions de scan et derniers imports.", sizes: ["m", "s", "l"],
-    r: (c) => box("Activité récente", c.acts.map((a) => `<a class="act" href="${a.href}"><span class="ic">${a.ic}</span><span><b>${esc(a.b)}</b><small>${esc(a.s)} · ${new Date(a.t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span></a>`).join("") || '<p class="faint">Rien pour l\'instant.</p>') },
+  games: { t: _t("pc.parJeu"), d: _t("pc.valeurEtNombreDeCartes"), sizes: ["s", "m", "l"],
+    r: (c) => box(_t("pc.parJeu"), `<div class="bars">${c.games.map(({ g, v, n }) => `<a class="brow" href="#collection?game=${g}" title="${_t("pc.voirMesCartes2", esc(GAMES[g]?.name || g))}"><span class="gname"><img src="../icons/games/${ICON[g] || "yugioh.png"}" alt="">${esc(GAMES[g]?.name || g)}</span>
+        <span class="track"><b style="width:${c.total ? Math.max(1, v / c.games[0].v * 100) : 0}%"></b></span><span class="val">${eur(v)}</span><small>${_t("pc.nCartePl", n.toLocaleString(LOCALE))} · ${c.total ? Math.round(v / c.total * 100) : 0} %</small></a>`).join("") || '<p class="faint">' + _t("pc.aucuneCarte2") + '</p>'}</div>`) },
+  todo: { t: _t("pc.faire"), d: _t("pc.sessionsRangerCartesSansPrix"), sizes: ["s", "m"],
+    r: (c) => box(_t("pc.faire"), `<ul class="todo">${c.todo.map(([n, b, s, href, lab]) => `<li class="${n ? "" : "okk"}"><span class="n">${n ? n.toLocaleString(LOCALE) : "✓"}</span><span><b>${b}</b><small>${esc(s)}</small></span>${n && href ? (href.startsWith("issue:") ? `<a href="#collection" data-issue="${href.slice(6)}">${lab} ›</a>` : `<a href="${href}">${lab} ›</a>`) : "<span></span>"}</li>`).join("")}</ul>`, "hot") },
+  movers: { t: _t("pc.cotesDuJour"), d: _t("pc.tesCartesQuiMontentOu"), sizes: ["s", "m"],
+    r: (c) => box(`${_t("pc.cotesDuJour")} <span class="minitabs" id="mvTabs"><button data-mv="up" class="${moveTab === "up" ? "on" : ""}">${_t("pc.hausses")}</button><button data-mv="dn" class="${moveTab === "dn" ? "on" : ""}">${_t("pc.baisses")}</button></span>`,
+      `<div id="mvList">${(c.mv[moveTab].map(mvRow).join("")) || '<p class="faint" style="font-size:12.5px">' + _t("pc.aucunEcartDePlusDe") + '</p>'}</div>
+      <p class="faint" style="font-size:11.5px;margin:8px 0 0">${_t("pc.prixMoyenHierCompareLa")}</p>`) },
+  top: { t: _t("pc.mesCartesLesPlusCheres"), d: _t("pc.les7CartesDeTa"), sizes: ["s", "m"],
+    r: (c) => box(_t("pc.mesCartesLesPlusCheres"), c.top.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)}${it.qty > 1 ? " · ×" + it.qty : ""}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("")) },
+  status: { t: _t("pc.statuts"), d: _t("pc.nombreDeCartesParStatut"), sizes: ["m", "l", "f", "s"],
+    r: (c) => box(`${_t("pc.statuts")} <a href="#collection">${_t("pc.voirLaCollection")}</a>`, `<div class="stt-grid">${c.st.map(([k, n]) => `<button class="stc" data-st="${k}"><b>${n.toLocaleString(LOCALE)}</b><span class="stt st-${k}">${ST[k]}</span></button>`).join("")}</div>`) },
+  activity: { t: _t("pc.activiteRecente"), d: _t("pc.dernieresSessionsDeScanEt"), sizes: ["m", "s", "l"],
+    r: (c) => box(_t("pc.activiteRecente"), c.acts.map((a) => `<a class="act" href="${a.href}"><span class="ic">${a.ic}</span><span><b>${esc(a.b)}</b><small>${esc(a.s)} · ${new Date(a.t).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span></a>`).join("") || '<p class="faint">' + _t("pc.rienPourInstant") + '</p>') },
   // ---- blocs proposés (à ajouter depuis « Personnaliser ») ----
-  ship: { t: "Commandes à expédier", d: "Le nombre de commandes Cardmarket payées, d'après la dernière relève.", sizes: ["s", "m"],
-    r: () => box(`Commandes à expédier <a href="#ventes">Préparer ›</a>`, `<div class="bign"><b>${shipN == null ? "…" : shipN}</b><span>${shipN == null ? "lecture de la relève…" : shipN ? `commande${shipN > 1 ? "s" : ""} payée${shipN > 1 ? "s" : ""}, avec l'emplacement des cartes` : "aucune commande en attente"}</span></div>`) },
-  sales: { t: "Ventes du mois", d: "Ce que tu as vendu ce mois-ci, par plateforme.", sizes: ["s", "m"],
-    r: (c) => box(`Ventes du mois <small>${new Date().toLocaleDateString("fr-FR", { month: "long" })}</small>`, `<div class="bign"><b>${eur(c.sales.sum)}</b><span>${c.sales.n.toLocaleString("fr-FR")} carte${c.sales.n > 1 ? "s" : ""} vendue${c.sales.n > 1 ? "s" : ""}</span></div>
-      <div class="kvl">${Object.entries(c.sales.by).map(([k, v]) => `<div><span>${esc(PF_NAME[k] || k)}</span><b>${eur(v.sum)}</b><small>${v.n}</small></div>`).join("") || '<p class="faint" style="font-size:12.5px;margin:0">Aucune vente enregistrée ce mois-ci.</p>'}</div>`) },
-  forsale: { t: "En vente", d: "Cartes à vendre et en vente sur chaque plateforme, avec leur valeur.", sizes: ["s", "m"],
-    r: (c) => box(`En vente <a href="#collection?tab=sale">Voir ›</a>`, `<div class="kvl">${c.forsale.map(([k, n, v]) => `<div><span class="stt st-${k}">${ST[k]}</span><b>${eur(v)}</b><small>${n.toLocaleString("fr-FR")}</small></div>`).join("")}</div>`) },
-  recent: { t: "Dernières cartes ajoutées", d: "Les 7 dernières cartes entrées dans ta collection.", sizes: ["s", "m"],
-    r: (c) => box("Dernières cartes ajoutées", c.recent.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)} · ${new Date(it.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("") || '<p class="faint">Rien pour l\'instant.</p>') },
+  ship: { t: _t("pc.commandesExpedier"), d: _t("pc.leNombreDeCommandesCardmarket"), sizes: ["s", "m"],
+    r: () => box(`${_t("pc.commandesExpedier")} <a href="#ventes">${_t("pc.preparer")}</a>`, `<div class="bign"><b>${shipN == null ? "…" : shipN}</b><span>${shipN == null ? _t("pc.lectureDeLaReleve") : shipN ? _t("pc.commandePayeeAvecEmplacementDes", shipN > 1 ? "s" : "", shipN > 1 ? "s" : "") : _t("pc.aucuneCommandeEnAttente")}</span></div>`) },
+  sales: { t: _t("pc.ventesDuMois2"), d: _t("pc.ceQueTuAsVendu"), sizes: ["s", "m"],
+    r: (c) => box(_t("pc.ventesDuMois", new Date().toLocaleDateString(LOCALE, { month: "long" })), `<div class="bign"><b>${eur(c.sales.sum)}</b><span>${_t("pc.carteVendue", c.sales.n.toLocaleString(LOCALE), c.sales.n > 1 ? "s" : "", c.sales.n > 1 ? "s" : "")}</span></div>
+      <div class="kvl">${Object.entries(c.sales.by).map(([k, v]) => `<div><span>${esc(PF_NAME[k] || k)}</span><b>${eur(v.sum)}</b><small>${v.n}</small></div>`).join("") || '<p class="faint" style="font-size:12.5px;margin:0">' + _t("pc.aucuneVenteEnregistreeCeMois") + '</p>'}</div>`) },
+  forsale: { t: _t("pc.enVente"), d: _t("pc.cartesVendreEtEnVente"), sizes: ["s", "m"],
+    r: (c) => box(`${_t("pc.enVente")} <a href="#collection?tab=sale">${_t("pc.voir")}</a>`, `<div class="kvl">${c.forsale.map(([k, n, v]) => `<div><span class="stt st-${k}">${ST[k]}</span><b>${eur(v)}</b><small>${n.toLocaleString(LOCALE)}</small></div>`).join("")}</div>`) },
+  recent: { t: _t("pc.dernieresCartesAjoutees"), d: _t("pc.les7DernieresCartesEntrees"), sizes: ["s", "m"],
+    r: (c) => box(_t("pc.dernieresCartesAjoutees"), c.recent.map((it) => `<div class="mv" data-open-id="${esc(it.id)}">${imgTag(it, "")}<div class="nm"><b title="${esc(nameIn(it))}">${esc(nameIn(it))}</b><small>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)} · ${new Date(it.created_at).toLocaleDateString(LOCALE, { day: "numeric", month: "short" })}</small></div><div class="ch"><b>${eur(cote(it))}</b></div></div>`).join("") || '<p class="faint">' + _t("pc.rienPourInstant") + '</p>') },
 };
 const DEFAULT = { order: ["quick", "value", "games", "todo", "movers", "top", "status", "activity"], size: {} };
-const PF_NAME = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", autre: "Autre" };
+const PF_NAME = { cm: "Cardmarket", ebay: "eBay", vinted: "Vinted", autre: _t("pc.autre") };
 function loadLayout() {
   const clean = (l) => (l?.order ? { order: l.order.filter((id) => W[id]), size: l.size || {} } : null);
   // le compte d'abord (même disposition sur tous les ordinateurs), sinon la copie de ce navigateur
@@ -134,7 +135,7 @@ function saveLayout(l) {
   // sur le compte : une seule écriture après une série de changements (glisser, tailles…)
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => sb.auth.updateUser({ data: { pc_dash: l } }).then(({ error }) => { if (error) throw error; })
-    .catch((e) => { console.warn(e); toast("Disposition gardée sur cet ordinateur seulement (compte injoignable)"); }), 800);
+    .catch((e) => { console.warn(e); toast(_t("pc.dispositionGardeeSurCetOrdinateur")); }), 800);
 }
 function resetLayout() {
   localStorage.removeItem(LAYOUT_KEY);
@@ -161,13 +162,13 @@ const HANDLE = '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle 
 function dashHtml(ctx) {
   const L = loadLayout(), sp = spans(L);
   const cells = L.order.map((id) => `<section class="w" data-w="${id}" style="grid-column:span ${sp[id]}">
-      ${editing ? `<div class="w-bar"><span class="w-grip" data-grip title="Glisser pour déplacer">${HANDLE}</span><b>${esc(W[id].t)}</b>
-        ${W[id].sizes.length > 1 ? `<button class="w-size" data-wsize="${id}" title="Changer la taille">${SIZE_TXT[sizeOf(L, id)]}</button>` : ""}
-        <button class="w-del" data-wdel="${id}" title="Retirer ce bloc" aria-label="Retirer">✕</button></div>` : ""}
+      ${editing ? `<div class="w-bar"><span class="w-grip" data-grip title="${_t("pc.glisserPourDeplacer")}">${HANDLE}</span><b>${esc(W[id].t)}</b>
+        ${W[id].sizes.length > 1 ? `<button class="w-size" data-wsize="${id}" title="${_t("pc.changerLaTaille")}">${SIZE_TXT[sizeOf(L, id)]}</button>` : ""}
+        <button class="w-del" data-wdel="${id}" title="${_t("pc.retirerCeBloc")}" aria-label="${_t("pc.retirer")}">✕</button></div>` : ""}
       <div class="w-in">${W[id].r(ctx)}</div></section>`).join("");
   const hidden = Object.keys(W).filter((id) => !L.order.includes(id));
-  const add = editing ? `<section class="w w-add" style="grid-column:span 6"><div class="w-addh"><b>Ajouter un bloc</b><small>${hidden.length ? "Touche un bloc pour l'ajouter à la fin ; glisse-le ensuite à sa place." : "Tous les blocs sont déjà sur ton tableau de bord."}</small></div>
-      <div class="w-cat">${hidden.map((id) => `<button class="w-pick" data-wadd="${id}"><b>${esc(W[id].t)}</b><small>${esc(W[id].d)}</small><span>+ Ajouter</span></button>`).join("")}</div></section>` : "";
+  const add = editing ? `<section class="w w-add" style="grid-column:span 6"><div class="w-addh">${_t("pc.ajouterUnBloc", hidden.length ? _t("pc.toucheUnBlocPourAjouter") : _t("pc.tousLesBlocsSontDeja"))}</div>
+      <div class="w-cat">${hidden.map((id) => `<button class="w-pick" data-wadd="${id}"><b>${esc(W[id].t)}</b><small>${esc(W[id].d)}</small><span>${_t("pc.ajouter")}</span></button>`).join("")}</div></section>` : "";
   return `<div class="dash${editing ? " edit" : ""}" id="dash">${cells}${add}</div>`;
 }
 
@@ -182,14 +183,14 @@ export function renderHome() {
   const noId = items.filter((i) => onCardmarket(i.game) && !cmIdOf(i)).length, noCond = items.filter((i) => !i.condition).length;
   const st = Object.keys(ST).map((k) => [k, S.items.filter((i) => i.status === k).reduce((a, i) => a + i.qty, 0)]);
   const mv = movers(items), top = [...items].sort((a, b) => (cote(b) ?? 0) - (cote(a) ?? 0)).slice(0, 7);
-  const imports = new Map(); for (const i of S.items) if (i.source?.startsWith("import:")) { const h = imports.get(i.source) || { file: i.extra?.file || "Import", t: i.created_at, n: 0 }; h.n += i.qty; imports.set(i.source, h); }
-  const acts = [...S.sessions.slice(0, 6).map((s) => ({ t: s.updated_at, ic: "📱", b: "Session de scan · " + (s.name || ""), s: done.has(s.id) ? "rangée dans la collection" : "pas encore rangée", href: "#sessions" })),
-    ...[...imports].map(([src, h]) => ({ t: h.t, ic: "⬆", b: "Import · " + h.file, s: `${h.n} cartes`, href: "#collection?src=" + encodeURIComponent(src) }))].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 7);
+  const imports = new Map(); for (const i of S.items) if (i.source?.startsWith("import:")) { const h = imports.get(i.source) || { file: i.extra?.file || _t("pc.import2"), t: i.created_at, n: 0 }; h.n += i.qty; imports.set(i.source, h); }
+  const acts = [...S.sessions.slice(0, 6).map((s) => ({ t: s.updated_at, ic: "📱", b: _t("pc.sessionDeScan") + (s.name || ""), s: done.has(s.id) ? _t("pc.rangeeDansLaCollection") : _t("pc.pasEncoreRangee"), href: "#sessions" })),
+    ...[...imports].map(([src, h]) => ({ t: h.t, ic: "⬆", b: _t("pc.import") + h.file, s: `${_t("pc.nCartePl", h.n)}`, href: "#collection?src=" + encodeURIComponent(src) }))].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 7);
   const todo = [
-    [left.length, "Sessions du téléphone à ranger", left.length ? left.slice(0, 2).map((s) => s.name).join(", ") + (left.length > 2 ? "…" : "") : "tout est rangé", "#sessions", "Ranger"],
-    [noPrice, "Cartes à vendre sans prix ni cote", "la règle de prix de l'export ne peut pas les compléter", "issue:noprice", "Corriger"],
-    [noId, "Cartes sans identifiant Cardmarket", "version à choisir dans la fiche, sinon refusées à l'import Cardmarket", "issue:noid", "Corriger"],
-    [noCond, "Cartes sans état", "exportées en NM si rien n'est choisi", "issue:nocond", "Corriger"],
+    [left.length, _t("pc.sessionsDuTelephoneRanger"), left.length ? left.slice(0, 2).map((s) => s.name).join(", ") + (left.length > 2 ? "…" : "") : _t("pc.toutEstRange"), "#sessions", _t("pc.ranger")],
+    [noPrice, _t("pc.cartesVendreSansPrixNi"), _t("pc.laRegleDePrixDe"), "issue:noprice", _t("pc.corriger2")],
+    [noId, _t("pc.cartesSansIdentifiantCardmarket"), _t("pc.versionChoisirDansLaFiche"), "issue:noid", _t("pc.corriger2")],
+    [noCond, _t("pc.cartesSansEtat"), _t("pc.exporteesEnNmSiRien"), "issue:nocond", _t("pc.corriger2")],
   ];
   // ventes du mois (par plateforme), cartes en vente, dernières cartes : pour les blocs proposés
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
@@ -203,11 +204,11 @@ export function renderHome() {
   const ctx = { items, cards, total, games, pts, prev, left, todo, st, mv, top, acts, sales, forsale, recent };
   const name = (S.user?.email || "").split("@")[0];
   $("homeBody").innerHTML = `
-    <div class="head"><div><h1>Tableau de bord</h1><div class="hello">Bonjour ${esc(name)} · ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div></div>
+    <div class="head"><div><h1>${_t("pc.tableauDeBord")}</h1><div class="hello">${_t("pc.bonjour", esc(name), new Date().toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" }))}</div></div>
       <div class="acts" style="margin-left:auto;display:flex;gap:10px;align-items:center">${extBanner()}
-        ${editing ? `<button class="btn" data-dash="reset" title="Revenir aux blocs de départ">Par défaut</button><button class="btn primary" data-dash="done">Terminer</button>`
-          : `<button class="btn" data-dash="edit" title="Déplacer, retirer ou ajouter des blocs">Personnaliser</button>`}
-        <a class="btn export" href="#io/export" style="text-decoration:none">Exporter CSV Cardmarket</a></div></div>
+        ${editing ? `<button class="btn" data-dash="reset" title="${_t("pc.revenirAuxBlocsDeDepart")}">${_t("pc.parDefaut")}</button><button class="btn primary" data-dash="done">${_t("pc.terminer")}</button>`
+          : `<button class="btn" data-dash="edit" title="${_t("pc.deplacerRetirerOuAjouterDes")}">${_t("pc.personnaliser")}</button>`}
+        <a class="btn export" href="#io/export" style="text-decoration:none">${_t("pc.exporterCsvCardmarket")}</a></div></div>
     ${dashHtml(ctx)}`;
 }
 
@@ -257,14 +258,14 @@ export function mountHome() {
   $("homeBody").addEventListener("pointerdown", (e) => { const g = editing && e.target.closest("[data-grip]"); if (g) dragStart(e, g.closest(".w")); });
   $("homeBody").addEventListener("click", (e) => {
     const d = e.target.closest("[data-dash]")?.dataset.dash;
-    if (d) { if (d === "edit") editing = true; if (d === "done") editing = false; if (d === "reset") { resetLayout(); toast("Tableau de bord remis par défaut"); } renderHome(); return; }
+    if (d) { if (d === "edit") editing = true; if (d === "done") editing = false; if (d === "reset") { resetLayout(); toast(_t("pc.tableauDeBordRemisPar")); } renderHome(); return; }
     const L = loadLayout();
     const sz = e.target.closest("[data-wsize]")?.dataset.wsize;
     if (sz) { const ss = W[sz].sizes, cur = sizeOf(L, sz); L.size[sz] = ss[(ss.indexOf(cur) + 1) % ss.length]; saveLayout(L); renderHome(); return; }
     const del = e.target.closest("[data-wdel]")?.dataset.wdel;
     if (del) { L.order = L.order.filter((id) => id !== del); saveLayout(L); renderHome(); return; }
     const add = e.target.closest("[data-wadd]")?.dataset.wadd;
-    if (add) { L.order.push(add); saveLayout(L); renderHome(); toast(`« ${W[add].t} » ajouté à la fin`); return; }
+    if (add) { L.order.push(add); saveLayout(L); renderHome(); toast(_t("pc.ajouteLaFin", W[add].t)); return; }
     if (editing) return;   // en mode Personnaliser, le contenu des blocs ne réagit pas
     const q = e.target.closest("[data-qa]"); if (q) { if (q.dataset.qa === "rel") relever(); if (q.dataset.qa === "sess") openSessions(); return; }
     const is = e.target.closest("[data-issue]"); if (is) { e.preventDefault(); showIssue(is.dataset.issue); return; }

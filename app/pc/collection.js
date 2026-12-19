@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — page Collection : tableau, filtres, sélection et actions groupées, fiche carte,
    rangement des sessions de scan de l'appli (copiées, jamais modifiées). */
 import { GAMES, onCardmarket, dataFor, candidatesFor, cmPrice, priceRow, cardImage, cardImageAlt, LANG_SHORT, langView } from "../core/games.js";
@@ -13,7 +14,7 @@ const F = { view: localStorage.getItem("pc-view") || "table", binderBy: localSto
 const sel = new Set(); let drawerId = null;
 const PER = 50, nat = new Intl.Collator("fr", { numeric: true });
 /** petite icône appareil photo quand la carte a des photos envoyées depuis l'appli */
-const camIco = (it) => { const n = photosOf(it.id).length; return n ? `<span class="camic" title="${n} photo${n > 1 ? "s" : ""} (fiche de la carte)"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13.5" rx="2"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/></svg>${n > 1 ? n : ""}</span>` : ""; };
+const camIco = (it) => { const n = photosOf(it.id).length; return n ? `<span class="camic" title="${_t("pc.photoFicheDeLaCarte", n, n > 1 ? "s" : "")}"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13.5" rx="2"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/></svg>${n > 1 ? n : ""}</span>` : ""; };
 export const filters = F;
 export const selection = () => S.items.filter((i) => sel.has(i.id));
 
@@ -21,10 +22,10 @@ export const selection = () => S.items.filter((i) => sel.has(i.id));
 const inTab = (it, t) => t === "all" || (t === "sale" ? SALE.includes(it.status) : it.status === t);
 /* cartes à corriger (alertes de l'export et de l'Accueil) : la collection filtrée sur elles, avec ce qu'il faut faire */
 export const ISSUES = {
-  noid: { label: "sans identifiant Cardmarket", test: (it) => it.status !== "vendu" && onCardmarket(it.game) && !cmIdOf(it),
-    help: "Ouvre chaque carte et choisis sa <b>version</b> (rareté) dans la fiche : l'identifiant Cardmarket se remplit tout seul. Sans identifiant, Cardmarket refuse la ligne à l'import du CSV." },
-  nocond: { label: "sans état", test: (it) => it.status !== "vendu" && !it.condition, help: "Choisis l'état dans la fiche, ou sélectionne-les toutes et utilise « État… » dans la barre du bas. Sinon elles partent en NM." },
-  noprice: { label: "sans prix ni cote", test: (it) => it.status !== "vendu" && it.price == null && cote(it) == null, help: "Donne un prix dans la fiche (« Mon prix »), ou sélectionne-les et règle le prix dans le tableau." },
+  noid: { label: _t("pc.sansIdentifiantCardmarket"), test: (it) => it.status !== "vendu" && onCardmarket(it.game) && !cmIdOf(it),
+    help: _t("pc.ouvreChaqueCarteEtChoisis") },
+  nocond: { label: _t("pc.sansEtat"), test: (it) => it.status !== "vendu" && !it.condition, help: _t("pc.choisisEtatDansLaFiche") },
+  noprice: { label: _t("pc.sansPrixNiCote"), test: (it) => it.status !== "vendu" && it.price == null && cote(it) == null, help: _t("pc.donneUnPrixDansLa") },
 };
 export function showIssue(kind, game = "") { location.hash = "#collection?" + new URLSearchParams({ issue: kind, view: "table", ...(game ? { game } : {}) }); }
 
@@ -64,19 +65,19 @@ export function visible() {
 const count = (get) => { const m = new Map(); S.items.filter((i) => !F.game || i.game === F.game).forEach((i) => { const k = get(i); m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
 function filtersHtml() {
   const chips = (k, list, lab = (v) => esc(v)) => list.map(([v, n]) => `<button class="chip${F[k].has(v) ? " on" : ""}" data-f="${k}" data-v="${esc(v)}" title="${esc(v)} · ${n}">${lab(v)}</button>`).join("");
-  return `<div class="fg"><h5>Extension ${F.sets.size ? '<a data-clear="sets">Effacer</a>' : ""}</h5><div class="sets">${count((i) => i.set_name).map(([s, n]) => `<label class="chk"><input type="checkbox" data-f="sets" data-v="${esc(s)}"${F.sets.has(s) ? " checked" : ""}><span class="t">${esc(s || "—")}</span><span class="k">${n}</span></label>`).join("")}</div></div>
-    <div class="fg"><h5>Rareté</h5><div class="chips">${chips("rar", count((i) => i.rarity).filter(([r]) => r), (v) => rarIcon(v, F.game || S.items.find((i) => i.rarity === v)?.game))}</div></div>
-    <div class="fg"><h5>État</h5><div class="chips">${chips("cond", count((i) => i.condition || "—"), (v) => v === "—" ? "Aucun" : condBadge(v))}</div></div>
-    <div class="fg"><h5>Langue</h5><div class="chips">${chips("lang", count((i) => langView(i)), (v) => LANG_SHORT[v] || esc(v))}</div></div>
-    <div class="fg"><h5>Cote (€)</h5><div class="range"><input id="fmin" placeholder="Min" value="${esc(F.min)}"><input id="fmax" placeholder="Max" value="${esc(F.max)}"></div></div>
-    ${S.locations.length ? `<div class="fg"><h5>Emplacement</h5>${count((i) => i.location_id || "—").map(([l, n]) => `<label class="chk"><input type="checkbox" data-f="loc" data-v="${esc(l)}"${F.loc.has(l) ? " checked" : ""}><span class="t">${esc(l === "—" ? "Sans emplacement" : locName(l))}</span><span class="k">${n}</span></label>`).join("")}</div>` : ""}`;
+  return `<div class="fg"><h5>${_t("pc.extension", F.sets.size ? '<a data-clear="sets">' + _t("pc.effacer") + '</a>' : "")}</h5><div class="sets">${count((i) => i.set_name).map(([s, n]) => `<label class="chk"><input type="checkbox" data-f="sets" data-v="${esc(s)}"${F.sets.has(s) ? " checked" : ""}><span class="t">${esc(s || "—")}</span><span class="k">${n}</span></label>`).join("")}</div></div>
+    <div class="fg"><h5>${_t("pc.rarete")}</h5><div class="chips">${chips("rar", count((i) => i.rarity).filter(([r]) => r), (v) => rarIcon(v, F.game || S.items.find((i) => i.rarity === v)?.game))}</div></div>
+    <div class="fg"><h5>${_t("pc.etat")}</h5><div class="chips">${chips("cond", count((i) => i.condition || "—"), (v) => v === "—" ? _t("pc.aucun") : condBadge(v))}</div></div>
+    <div class="fg"><h5>${_t("pc.langue")}</h5><div class="chips">${chips("lang", count((i) => langView(i)), (v) => LANG_SHORT[v] || esc(v))}</div></div>
+    <div class="fg"><h5>${_t("pc.cote3")}</h5><div class="range"><input id="fmin" placeholder="${_t("pc.min")}" value="${esc(F.min)}"><input id="fmax" placeholder="${_t("pc.max")}" value="${esc(F.max)}"></div></div>
+    ${S.locations.length ? `<div class="fg"><h5>${_t("pc.emplacement")}</h5>${count((i) => i.location_id || "—").map(([l, n]) => `<label class="chk"><input type="checkbox" data-f="loc" data-v="${esc(l)}"${F.loc.has(l) ? " checked" : ""}><span class="t">${esc(l === "—" ? _t("pc.sansEmplacement") : locName(l))}</span><span class="k">${n}</span></label>`).join("")}</div>` : ""}`;
 }
 
 /* ================= rendu ================= */
 /** jeux du haut (toutes les pages) : sur la collection ils filtrent, ailleurs ils y mènent */
 export function renderGames() {
   const gs = [...new Set(S.items.map((i) => i.game))], onCol = !$("view-collection").hidden;
-  $("games").innerHTML = gs.length > 1 ? [`<button class="${onCol && !F.game ? "on" : ""}" data-g="">Tous</button>`, ...gs.map((g) => `<button class="${onCol && F.game === g ? "on" : ""}" data-g="${g}" title="${onCol ? "" : "Voir mes cartes " + esc(GAMES[g]?.name || g)}">${esc(GAMES[g]?.name || g)}</button>`)].join("") : "";
+  $("games").innerHTML = gs.length > 1 ? [`<button class="${onCol && !F.game ? "on" : ""}" data-g="">${_t("pc.tous")}</button>`, ...gs.map((g) => `<button class="${onCol && F.game === g ? "on" : ""}" data-g="${g}" title="${onCol ? "" : _t("pc.voirMesCartes") + esc(GAMES[g]?.name || g)}">${esc(GAMES[g]?.name || g)}</button>`)].join("") : "";
 }
 export function render() {
   if (!S.user || $("view-collection").hidden) return;
@@ -86,39 +87,38 @@ export function render() {
 function renderList() {
   const ib = $("issueBar"); ib.hidden = !F.issue && !F.src;
   if (F.src && !F.issue) { const l = S.items.filter((it) => it.source === F.src), sess = F.src.startsWith("session:") && S.sessions.find((x) => x.id === F.src.slice(8));
-    ib.innerHTML = `<i>↳</i><div><b>${F.src.startsWith("session:") ? "Cartes de la session « " + esc(sess?.name || "supprimée") + " »" : "Cartes de l'import « " + esc(l[0]?.extra?.file || "fichier") + " »"}</b><small>${l.length} ligne${l.length > 1 ? "s" : ""} · ${l.reduce((a, i) => a + i.qty, 0)} cartes</small></div><button class="btn ghost sm" id="issueX">Voir toute la collection</button>`; }
+    ib.innerHTML = `<i>↳</i><div>${_t("pc.ligneCartes", F.src.startsWith("session:") ? _t("pc.cartesDeLaSession") + esc(sess?.name || _t("pc.supprimee")) + " »" : _t("pc.cartesDeImport") + esc(l[0]?.extra?.file || "fichier") + " »", l.length, l.length > 1 ? "s" : "", l.reduce((a, i) => a + i.qty, 0))}</div><button class="btn ghost sm" id="issueX">${_t("pc.voirTouteLaCollection")}</button>`; }
   if (F.issue) { const I = ISSUES[F.issue], l = S.items.filter((it) => (!F.game || it.game === F.game) && I.test(it)), k = l.length, q = l.reduce((a, i) => a + i.qty, 0);
-    ib.innerHTML = `<i>!</i><div><b>${k} ligne${k > 1 ? "s" : ""} (${q} carte${q > 1 ? "s" : ""}) ${I.label}${F.game ? " · " + esc(GAMES[F.game]?.name || F.game) : ""}</b><small>${I.help}</small></div><button class="btn ghost sm" id="issueX">Voir toute la collection</button>`; }
+    ib.innerHTML = `<i>!</i><div>${_t("pc.ligneCarte", k, k > 1 ? "s" : "", q, q > 1 ? "s" : "", I.label, F.game ? " · " + esc(GAMES[F.game]?.name || F.game) : "", I.help)}</div><button class="btn ghost sm" id="issueX">${_t("pc.voirTouteLaCollection")}</button>`; }
   const live = S.items.filter((i) => i.status !== "vendu"), n = live.reduce((s, i) => s + i.qty, 0);
-  $("sCards").textContent = n.toLocaleString("fr-FR");
+  $("sCards").textContent = n.toLocaleString(LOCALE);
   const val = live.reduce((s, i) => s + (cote(i) || 0) * i.qty, 0); $("sValue").textContent = val ? eur(Math.round(val)) : "—";
   $("sSale").textContent = S.items.filter((i) => i.status === "avendre" || SALE.includes(i.status)).length;
   renderGames();
   const cnt = (k) => S.items.filter((it) => (!F.game || it.game === F.game) && inTab(it, k)).length;
-  $("tabs").innerHTML = [["all", "Tout"], ["collection", "Collection"], ["avendre", "À vendre"], ["sale", "En vente"], ["vendu", "Vendues"]].map(([k, l]) => `<button data-tab="${k}" class="${F.tab === k ? "on" : ""}">${l}<span class="c">${cnt(k)}</span></button>`).join("");
+  $("tabs").innerHTML = [["all", _t("pc.tout")], ["collection", _t("pc.collection")], ["avendre", _t("pc.vendre")], ["sale", _t("pc.enVente")], ["vendu", _t("pc.vendues")]].map(([k, l]) => `<button data-tab="${k}" class="${F.tab === k ? "on" : ""}">${l}<span class="c">${cnt(k)}</span></button>`).join("");
   $("comlist").innerHTML = [...new Set(S.items.map((i) => i.comment).filter(Boolean))].sort(nat.compare).map((c) => `<option value="${esc(c)}">`).join("");
   $("filters").innerHTML = filtersHtml(); $("cbody").classList.toggle("nofilters", !F.show); $("ftoggle").classList.toggle("on", F.show);
   const nf = F.sets.size + F.rar.size + F.cond.size + F.lang.size + F.loc.size + (F.min ? 1 : 0) + (F.max ? 1 : 0); $("fcount").hidden = !nf; $("fcount").textContent = nf;
   banner();
   const rows = visible(), pages = Math.max(1, Math.ceil(rows.length / PER)); F.page = Math.min(F.page, pages);
-  if (!S.items.length) { $("list").innerHTML = `<div class="empty"><b>Aucune carte pour l'instant</b>Range tes sessions de scan avec le bandeau ci-dessus, importe un CSV, ou scanne des cartes avec l'appli.</div>`; selbar(); return; }
+  if (!S.items.length) { $("list").innerHTML = `<div class="empty">${_t("pc.aucuneCartePourInstantRange")}</div>`; selbar(); return; }
   document.querySelectorAll("#viewseg [data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === F.view));
   if (F.view === "grid") { $("list").innerHTML = gridHtml(rows); selbar(); if (drawerId) drawer(drawerId); return; }
   if (F.view === "binder") { $("list").innerHTML = binderSwitch() + (F.binderBy === "comment" ? binderByComment(rows) : binderHtml(rows)); $("list").querySelectorAll(".book").forEach(bookPos); selbar(); if (drawerId) drawer(drawerId); return; }
   const vis = rows.slice((F.page - 1) * PER, F.page * PER), allOn = vis.length && vis.every((i) => sel.has(i.id));
-  $("list").innerHTML = `<div class="tablewrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selAll"${allOn ? " checked" : ""} title="Tout cocher sur cette page"></th><th></th><th>Carte</th><th>Rangement</th><th>État · langue</th><th class="r">Qté</th><th class="r">Cote</th><th class="r">Mon prix</th><th>Statut</th></tr></thead><tbody>
+  $("list").innerHTML = `<div class="tablewrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selAll"${allOn ? " checked" : ""} title="${_t("pc.toutCocherSurCettePage")}"></th><th></th><th>${_t("pc.carte")}</th><th>${_t("pc.rangement2")}</th><th>${_t("pc.etatLangue")}</th><th class="r">${_t("pc.qte")}</th><th class="r">${_t("pc.cote2")}</th><th class="r">${_t("pc.monPrix2")}</th><th>${_t("pc.statut")}</th></tr></thead><tbody>
     ${vis.map((it) => { const c = cote(it);
       return `<tr data-id="${esc(it.id)}" class="${sel.has(it.id) ? "sel" : ""}"><td><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></td><td><span class="thw" data-open>${imgTag(it)}${foilIcon(it)}${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</span></td>
-      <td><div class="cname"><b data-open title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || "Extension inconnue")}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
-      <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || "Non rangée")}</span>${it.comment ? `<small class="comm">Comm. « ${esc(it.comment)} »</small>` : ""}</div></td>
+      <td><div class="cname"><b data-open title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name || _t("pc.extensionInconnue"))}">${esc(it.code || it.card_key)}</span>${it.first_ed ? '<span class="ed">1re</span>' : ""}${camIco(it)}</small></div></td>
+      <td><div class="cname"><span class="loc${it.location_id ? "" : " none"}">${esc(locName(it.location_id) || _t("pc.nonRangee"))}</span>${it.comment ? _t("pc.comm", esc(it.comment)) : ""}</div></td>
       <td>${condBadge(it.condition)} <span class="lng">${LANG_SHORT[langView(it)] || esc(langView(it))}</span></td>
       <td class="r"><span class="qty"><button data-q="-1">−</button><span>${it.qty}</span><button data-q="1">+</button></span></td>
       <td class="r">${c != null ? `<span class="trend">${eur(c)}</span>` : '<span class="faint">—</span>'}</td>
-      <td class="r"><input class="pin" data-price value="${it.price != null ? Number(it.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 }) : ""}" placeholder="—"></td>
+      <td class="r"><input class="pin" data-price value="${it.price != null ? Number(it.price).toLocaleString(LOCALE, { minimumFractionDigits: 2 }) : ""}" placeholder="—"></td>
       <td><select class="stsel" data-st>${Object.entries(ST).map(([k, l]) => `<option value="${k}"${it.status === k ? " selected" : ""}>${l}</option>`).join("")}</select></td></tr>`; }).join("")}
     </tbody></table></div>
-    <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes · ${eur(rows.reduce((s, i) => s + (cote(i) || 0) * i.qty, 0))} de cote
-      ${rows.length > vis.length ? `<button class="lnk" id="selFilter">Cocher les ${rows.length} lignes du filtre</button>` : ""}
+    <div class="tfoot">${_t("pc.lignesCartesDeCote", rows.length, rows.reduce((s, i) => s + i.qty, 0), eur(rows.reduce((s, i) => s + (cote(i) || 0) * i.qty, 0)), rows.length > vis.length ? `<button class="lnk" id="selFilter">${_t("pc.cocherLesLignesDuFiltre", rows.length)}</button>` : "")}
       <div class="pager">${pageButtons(pages)}</div></div>`;
   selbar();
   if (drawerId) drawer(drawerId);
@@ -133,8 +133,8 @@ function gridHtml(rows) {
       <label class="ck" onclick="event.stopPropagation()"><input type="checkbox" data-sel${sel.has(it.id) ? " checked" : ""}></label>${it.qty > 1 ? `<span class="qb">×${it.qty}</span>` : ""}
       <div class="meta">${condBadge(it.condition)}<span>${LANG_SHORT[langView(it)] || esc(langView(it))}</span>${it.first_ed ? "<span>1re</span>" : ""}${foilIcon(it)}</div>${it.rarity ? `<span class="rarb">${rarIcon(it.rarity, it.game)}</span>` : ""}</div>
       <div class="in"><b title="${esc(nameIn(it))}">${esc(nameIn(it) || it.card_key)}</b><small><span class="setc" title="${esc(it.set_name)}">${esc(it.code || it.card_key)}</span>${it.comment ? " · " + esc(it.comment) : ""}${camIco(it)}</small>
-      <div class="pr"><strong title="${it.price != null ? "Mon prix" : "Cote"}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
-    <div class="tfoot">${rows.length} lignes · ${rows.reduce((s, i) => s + i.qty, 0)} cartes<div class="pager">${pageButtons(pages)}</div></div>`;
+      <div class="pr"><strong title="${it.price != null ? _t("pc.monPrix2") : _t("pc.cote2")}">${eur(p)}</strong><span class="stt st-${it.status}">${ST[it.status]}</span></div></div></div>`; }).join("")}</div>
+    <div class="tfoot">${_t("pc.lignesCartes", rows.length, rows.reduce((s, i) => s + i.qty, 0))}<div class="pager">${pageButtons(pages)}</div></div>`;
 }
 /* ---- un classeur feuilletable : deux pages à la fois, flèches, onglets de pages, page qui tourne ---- */
 const BOOK = new Map();   // position de chaque classeur (gardée quand la liste se redessine)
@@ -142,7 +142,7 @@ function book(key, leaves) {   // leaves : [[titre, html des cases]]
   const n = leaves.length, spreads = Math.ceil(n / 2), at = Math.min(BOOK.get(key) || 0, spreads - 1);
   const leaf = (l, i) => `<div class="leaf${Math.floor(i / 2) === at ? " vis" : ""}" data-i="${i}"><div class="pgh">${esc(l[0])}</div><div class="page">${l[1]}</div></div>`;
   return `<div class="book" data-book="${esc(key)}" data-at="${at}" data-s="${spreads}">
-    ${spreads > 1 ? `<div class="bnav"><button class="bgo" data-go="-1" title="Pages précédentes (←)"${at ? "" : " disabled"}>‹</button><span class="bpos"></span><button class="bgo" data-go="1" title="Pages suivantes (→)"${at < spreads - 1 ? "" : " disabled"}>›</button>
+    ${spreads > 1 ? `<div class="bnav"><button class="bgo" data-go="-1" title="${_t("pc.pagesPrecedentes")}"${at ? "" : " disabled"}>‹</button><span class="bpos"></span><button class="bgo" data-go="1" title="${_t("pc.pagesSuivantes")}"${at < spreads - 1 ? "" : " disabled"}>›</button>
       <div class="ticks">${Array.from({ length: spreads }, (_, i) => `<button data-to="${i}" class="${i === at ? "on" : ""}" title="${esc(leaves[i * 2][0])}${leaves[i * 2 + 1] ? " – " + esc(leaves[i * 2 + 1][0]) : ""}"></button>`).join("")}</div></div>` : ""}
     <div class="spread">${leaves.map(leaf).join("")}</div></div>`;
 }
@@ -177,38 +177,38 @@ function binderHtml(rows) {
     const name = [...s.names].sort((a, b) => b[1] - a[1])[0][0] || s.pre, got = keys.filter((k) => own.has(k)).length, pct = keys.length ? Math.round(got / keys.length * 100) : 0;
     const chunks = []; for (let i = 0; i < keys.length; i += 9) chunks.push([i / 9 + 1, keys.slice(i, i + 9)]);
     const shown = chunks.filter(([, ks]) => ks.some((k) => own.has(k)));
-    return `<div class="binder-set"><h3>${esc(name)} <small>${esc(s.pre)} · ${got} / ${keys.length} · ${pct} %${shown.length < chunks.length ? ` · ${chunks.length - shown.length} ${(chunks.length - shown.length) > 1 ? "pages vides masquées" : "page vide masquée"}` : ""}</small><span class="prog"><i style="width:${pct}%"></i></span></h3>
-      ${book(s.game + "|" + s.pre, shown.map(([n, ks]) => ["Page " + n, ks.map((k) => { const its = own.get(k);
-        if (!its) return `<div class="slot" title="Manquante : ${esc(k)}">${esc(s.pre)}<br>${esc(k.slice(s.pre.length + 1))}</div>`;
+    return `<div class="binder-set"><h3>${esc(name)} <small>${esc(s.pre)} · ${got} / ${keys.length} · ${pct} %${shown.length < chunks.length ? ` · ${chunks.length - shown.length} ${(chunks.length - shown.length) > 1 ? _t("pc.pagesVidesMasquees") : _t("pc.pageVideMasquee")}` : ""}</small><span class="prog"><i style="width:${pct}%"></i></span></h3>
+      ${book(s.game + "|" + s.pre, shown.map(([n, ks]) => [_t("pc.page") + n, ks.map((k) => { const its = own.get(k);
+        if (!its) return `<div class="slot" title="${_t("pc.manquante", esc(k))}">${esc(s.pre)}<br>${esc(k.slice(s.pre.length + 1))}</div>`;
         const it = its[0], q = its.reduce((a, x) => a + x.qty, 0);
         return `<div class="slot got" data-id="${esc(it.id)}" data-open title="${esc(nameIn(it))} · ${esc(k)}">${imgTag(it, "", true)}${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; }).join("")]))}</div>`;
   }).join("");
-  return (html || '<div class="empty"><b>Rien à ranger en classeur</b>Les cartes filtrées n\'ont pas de code de set.</div>') + `<div class="tfoot">${list.length} extensions · ${rows.length} lignes<div class="pager">${pageButtons(pages)}</div></div>`;
+  return (html || '<div class="empty">' + _t("pc.rienRangerEnClasseurLes") + '</div>') + `<div class="tfoot">${_t("pc.extensionsLignes", list.length, rows.length)}<div class="pager">${pageButtons(pages)}</div></div>`;
 }
 /* ---- Classeur par commentaire / emplacement ----
    Les commentaires choisis comme classeurs (binders.js) : « CM1-40 » = classeur CM1, page 40 ; un classeur sans numéros
    de page (« Dark », « Synchro ») est rempli à la suite, 9 cartes par page. Les autres cartes : par commentaire, sinon par emplacement. */
-const binderSwitch = () => `<div class="bswitch"><span>Ranger le classeur</span><div class="seg" id="bySeg"><button data-by="set" class="${F.binderBy === "set" ? "on" : ""}">Par extension</button><button data-by="comment" class="${F.binderBy === "comment" ? "on" : ""}">Par commentaire / emplacement</button></div>${F.binderBy === "comment" ? `<button class="btn ghost sm" id="bpickBtn">Choisir les classeurs (${chosenBinders().length})</button>` : ""}</div>${F.binderBy === "comment" && F.bpick ? bpickHtml() : ""}`;
+const binderSwitch = () => `<div class="bswitch"><span>${_t("pc.rangerLeClasseur")}</span><div class="seg" id="bySeg"><button data-by="set" class="${F.binderBy === "set" ? "on" : ""}">${_t("pc.parExtension")}</button><button data-by="comment" class="${F.binderBy === "comment" ? "on" : ""}">${_t("pc.parCommentaireEmplacement")}</button></div>${F.binderBy === "comment" ? `<button class="btn ghost sm" id="bpickBtn">${_t("pc.choisirLesClasseurs", chosenBinders().length)}</button>` : ""}</div>${F.binderBy === "comment" && F.bpick ? bpickHtml() : ""}`;
 function bpickHtml() {
   const all = [...binderStats().values()], q = (F.bq || "").toLowerCase();
   const list = all.filter((e) => !q || e.label.toLowerCase().includes(q)).sort((a, b) => (isBinder(b.key) - isBinder(a.key)) || nat.compare(a.label, b.label));
-  return `<div class="bpick"><div class="bph"><div><b>Quels commentaires sont des classeurs ?</b><small>Tous les débuts de commentaire de ta collection (cartes scannées et CSV importés). « CM1-40 » = classeur CM1, page 40 ; un classeur sans numéro de page est rempli à la suite, 9 cartes par page.</small></div>
-    <input class="in2" id="bq" placeholder="Chercher…" value="${esc(F.bq || "")}"><button class="lnk" data-bp="all">Tout</button><button class="lnk" data-bp="none">Aucun</button><button class="lnk" data-bp="reset">Par défaut</button><button class="x" data-bp="close" title="Fermer">✕</button></div>
-    <div class="bpl">${list.map((e) => `<label class="${isBinder(e.key) ? "on" : ""}"><input type="checkbox" data-bk="${esc(e.key)}"${isBinder(e.key) ? " checked" : ""}><b>${esc(e.label)}</b><small>${e.n} carte${e.n > 1 ? "s" : ""}${e.pages.size ? ` · ${e.pages.size} p.` : ""}</small></label>`).join("")}</div></div>`;
+  return `<div class="bpick"><div class="bph"><div>${_t("pc.quelsCommentairesSontDesClasseurs")}</div>
+    <input class="in2" id="bq" placeholder="${_t("pc.chercher")}" value="${esc(F.bq || "")}"><button class="lnk" data-bp="all">${_t("pc.tout")}</button><button class="lnk" data-bp="none">${_t("pc.aucun")}</button><button class="lnk" data-bp="reset">${_t("pc.parDefaut")}</button><button class="x" data-bp="close" title="${_t("pc.fermer")}">✕</button></div>
+    <div class="bpl">${list.map((e) => `<label class="${isBinder(e.key) ? "on" : ""}"><input type="checkbox" data-bk="${esc(e.key)}"${isBinder(e.key) ? " checked" : ""}><b>${esc(e.label)}</b><small>${_t("pc.nCarte", e.n, e.n > 1 ? "s" : "")}${e.pages.size ? ` · ${e.pages.size} p.` : ""}</small></label>`).join("")}</div></div>`;
 }
 const cell = (it) => `<div class="slot got" data-id="${esc(it.id)}" data-open title="${esc(nameIn(it))} · ${esc(it.code || it.card_key)}${it.comment ? " · " + esc(it.comment) : ""}">${imgTag(it, "", true)}${it.qty > 1 ? `<span class="q">×${it.qty}</span>` : ""}</div>`;
 /* même carte (même nom, toutes raretés et éditions confondues) plusieurs fois sur une page, avec des commentaires différents : une seule case, on choisit la version au clic */
 const sameCard = (l) => { const m = new Map(); for (const it of l) { const D = dataFor(it.game), c = cardOf(it), n = D && c != null ? D.cards[c]?.[0] : null;
     const k = it.game + "|" + String(n || it.extra?.nameEN || it.name || it.card_key).toLowerCase(); if (!m.has(k)) m.set(k, []); m.get(k).push(it); } return [...m.values()]; };
 const gcell = (g) => { if (g.length === 1) return cell(g[0]); const it = g[0], q = g.reduce((a, x) => a + x.qty, 0);
-  return `<div class="slot got multi" data-id="${esc(it.id)}" data-ids="${esc(g.map((x) => x.id).join(","))}" data-open title="${esc(nameIn(it))} · ${esc(it.code || it.card_key)} · ${g.length} versions (${esc(g.map((x) => x.comment || "sans commentaire").join(" / "))})">${imgTag(it, "", true)}<span class="vn">${g.length} versions</span>${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; };
+  return `<div class="slot got multi" data-id="${esc(it.id)}" data-ids="${esc(g.map((x) => x.id).join(","))}" data-open title="${esc(nameIn(it))} · ${esc(it.code || it.card_key)} · ${g.length} versions (${esc(g.map((x) => x.comment || _t("pc.sansCommentaire2")).join(" / "))})">${imgTag(it, "", true)}<span class="vn">${g.length} versions</span>${q > 1 ? `<span class="q">×${q}</span>` : ""}</div>`; };
 function versionPick(slot) {
   const its = slot.dataset.ids.split(",").map((id) => S.items.find((x) => x.id === id)).filter(Boolean);
   let m = $("vpick"); if (!m) { m = document.createElement("div"); m.id = "vpick"; document.body.appendChild(m);
     m.addEventListener("click", (e) => { const b = e.target.closest("[data-vid]"); if (b) { m.hidden = true; drawer(b.dataset.vid); } });
     document.addEventListener("pointerdown", (e) => { if (!m.hidden && !m.contains(e.target) && !e.target.closest(".slot.multi")) m.hidden = true; });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") m.hidden = true; }); }
-  m.innerHTML = `<small>Quelle version ?</small>` + its.map((it) => `<button data-vid="${esc(it.id)}"><b>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)} <i>${esc(it.comment || "Sans commentaire")}</i></b><span>${condBadge(it.condition)} ${esc(LANG_SHORT[it.lang] || it.lang || "")} · ×${it.qty}${it.first_ed ? " · 1re" : ""} · ${ST[it.status]}</span></button>`).join("");
+  m.innerHTML = _t("pc.quelleVersion") + its.map((it) => `<button data-vid="${esc(it.id)}"><b>${esc(it.code || it.card_key)} ${rarIcon(it.rarity, it.game)}${foilIcon(it)} <i>${esc(it.comment || _t("pc.sansCommentaire"))}</i></b><span>${condBadge(it.condition)} ${esc(LANG_SHORT[it.lang] || it.lang || "")} · ×${it.qty}${it.first_ed ? " · 1re" : ""} · ${ST[it.status]}</span></button>`).join("");
   m.hidden = false; const r = slot.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z")) || 1;
   m.style.left = Math.min(r.right / z + 6, innerWidth / z - 270) + "px"; m.style.top = Math.max(8, Math.min(r.top / z, innerHeight / z - m.offsetHeight - 8)) + "px";
 }
@@ -218,7 +218,7 @@ function binderByComment(rows) {
     const bp = binderPage(it.comment);
     if (bp) { let B = binders.get(bp.binder); if (!B) binders.set(bp.binder, B = { label: bp.label, pages: new Map(), nopage: [] });
       if (bp.page == null) B.nopage.push(it); else { if (!B.pages.has(bp.page)) B.pages.set(bp.page, []); B.pages.get(bp.page).push(it); } }
-    else { const k = it.comment ? "Commentaire « " + it.comment + " »" : it.location_id ? locName(it.location_id) || "Emplacement" : "Sans commentaire ni emplacement"; if (!loose.has(k)) loose.set(k, []); loose.get(k).push(it); }
+    else { const k = it.comment ? _t("pc.commentaire") + it.comment + " »" : it.location_id ? locName(it.location_id) || _t("pc.emplacement") : _t("pc.sansCommentaireNiEmplacement"); if (!loose.has(k)) loose.set(k, []); loose.get(k).push(it); }
   }
   const bl = [...binders].sort((a, b) => nat.compare(a[1].label, b[1].label)), ll = [...loose].sort((a, b) => nat.compare(a[0], b[0]));
   const groups = [...bl.map((b) => ["b", b]), ...ll.map((l) => ["l", l])], GP = 5, pages = Math.max(1, Math.ceil(groups.length / GP)); F.page = Math.min(F.page, pages);
@@ -226,21 +226,21 @@ function binderByComment(rows) {
   const classic = (a, b) => nat.compare(a.set_name, b.set_name) || nat.compare(a.card_key, b.card_key);
   const pageHtml = (label, gs) => [label, gs.map(gcell).join("") + (gs.length < 9 ? '<div class="slot empty"></div>'.repeat(9 - gs.length) : "")];
   const html = shown.map(([t, g]) => {
-    if (t === "l") { const [k, l] = g; return `<div class="binder-set"><h3>${esc(k)} <small>${l.reduce((a, i) => a + i.qty, 0)} cartes · pas un classeur : tri par extension et numéro</small></h3><div class="loosegrid">${l.sort(classic).map(cell).join("")}</div></div>`; }
+    if (t === "l") { const [k, l] = g; return `<div class="binder-set"><h3>${_t("pc.cartesPasUnClasseurTri", esc(k), l.reduce((a, i) => a + i.qty, 0))}</h3><div class="loosegrid">${l.sort(classic).map(cell).join("")}</div></div>`; }
     const [key, B] = g, ps = [...B.pages].sort((x, y) => x[0] - y[0]), n = [...B.pages.values(), B.nopage].reduce((s, l) => s + l.reduce((a, i) => a + i.qty, 0), 0);
-    const name = S.locations.find((l) => (l.comment || "").toUpperCase() === key)?.name || "Classeur " + B.label;
+    const name = S.locations.find((l) => (l.comment || "").toUpperCase() === key)?.name || _t("pc.classeur2") + B.label;
     let body, info;
     if (ps.length) {   // pages numérotées ; les cartes sans numéro à la fin
-      body = book("c|" + key, ps.map(([p, l]) => pageHtml("Page " + p, sameCard(l.sort(classic)))));
-      info = `${ps.length} page${ps.length > 1 ? "s" : ""} (${ps[0][0]} à ${ps[ps.length - 1][0]})`;
-      if (B.nopage.length) body += `<h4 class="nopg">Sans numéro de page · ${B.nopage.reduce((a, i) => a + i.qty, 0)} cartes</h4><div class="loosegrid">${B.nopage.sort(classic).map(cell).join("")}</div>`;
+      body = book("c|" + key, ps.map(([p, l]) => pageHtml(_t("pc.page") + p, sameCard(l.sort(classic)))));
+      info = _t("pc.page2", ps.length, ps.length > 1 ? "s" : "", ps[0][0], ps[ps.length - 1][0]);
+      if (B.nopage.length) body += `<h4 class="nopg">${_t("pc.sansNumeroDePageCartes", B.nopage.reduce((a, i) => a + i.qty, 0))}</h4><div class="loosegrid">${B.nopage.sort(classic).map(cell).join("")}</div>`;
     } else {           // classeur sans numéros de page : rempli à la suite
       const gs = sameCard(B.nopage.sort(classic)), chunks = []; for (let i = 0; i < gs.length; i += 9) chunks.push(gs.slice(i, i + 9));
-      body = book("c|" + key, chunks.map((c, i) => pageHtml("Page " + (i + 1), c))); info = `${chunks.length} page${chunks.length > 1 ? "s" : ""} remplie${chunks.length > 1 ? "s" : ""} à la suite`;
+      body = book("c|" + key, chunks.map((c, i) => pageHtml(_t("pc.page") + (i + 1), c))); info = _t("pc.pageRemplieLaSuite", chunks.length, chunks.length > 1 ? "s" : "", chunks.length > 1 ? "s" : "");
     }
-    return `<div class="binder-set"><h3>${esc(name)} <small>${esc(B.label)} · ${info} · ${n} cartes</small></h3>${body}</div>`;
+    return `<div class="binder-set"><h3>${esc(name)} <small>${esc(B.label)} · ${info} · ${_t("pc.nCartePl", n)}</small></h3>${body}</div>`;
   }).join("");
-  return (html || '<div class="empty"><b>Aucune carte</b></div>') + `<div class="tfoot">${bl.length} ${(bl.length) > 1 ? "classeurs" : "classeur"} · ${ll.length} ${(ll.length) > 1 ? "autres groupes" : "autre groupe"} · ${rows.length} lignes<div class="pager">${pageButtons(pages)}</div></div>`;
+  return (html || '<div class="empty">' + _t("pc.aucuneCarte") + '</div>') + `<div class="tfoot">${bl.length} ${(bl.length) > 1 ? _t("pc.motClasseurPl") : _t("pc.motClasseur")} · ${ll.length} ${(ll.length) > 1 ? _t("pc.autresGroupes") : _t("pc.autreGroupe")} · ${_t("pc.nLignePl", rows.length)}<div class="pager">${pageButtons(pages)}</div></div>`;
 }
 const pageButtons = (pages) => { if (pages <= 1) return ""; const P = F.page, set = new Set([1, pages, P - 1, P, P + 1].filter((p) => p >= 1 && p <= pages)); let last = 0, h = "";
   for (const p of [...set].sort((a, b) => a - b)) { if (p - last > 1) h += '<span class="faint">…</span>'; h += `<button data-page="${p}" class="${p === P ? "on" : ""}">${p}</button>`; last = p; } return h; };
@@ -250,47 +250,47 @@ export const doneSessions = () => CI.doneSessions(S.items);   // règle commune 
 function banner() {
   const left = S.sessions.filter((s) => !doneSessions().has(s.id));
   $("banner").hidden = !left.length;
-  $("bTitle").textContent = S.items.length ? `${left.length} session${left.length > 1 ? "s" : ""} de scan pas encore rangée${left.length > 1 ? "s" : ""}` : "Ta collection est vide : range tes sessions de scan";
+  $("bTitle").textContent = S.items.length ? _t("pc.sessionDeScanPasEncore", left.length, left.length > 1 ? "s" : "", left.length > 1 ? "s" : "") : _t("pc.taCollectionEstVideRange");
 }
 export const fromSession = CI.fromSession;
 export function openSessions() {
   const d = doneSessions();
-  $("sessPick").innerHTML = S.sessions.map((s) => `<label><input type="checkbox" value="${esc(s.id)}"${d.has(s.id) ? " disabled" : " checked"}><span><b>${esc(s.name || "Session sans nom")}</b><br><small>${new Date(s.updated_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</small></span>${d.has(s.id) ? '<span class="done">déjà rangée ✓</span>' : ""}</label>`).join("");
+  $("sessPick").innerHTML = S.sessions.map((s) => `<label><input type="checkbox" value="${esc(s.id)}"${d.has(s.id) ? " disabled" : " checked"}><span><b>${esc(s.name || _t("pc.sessionSansNom"))}</b><br><small>${new Date(s.updated_at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" })}</small></span>${d.has(s.id) ? '<span class="done">' + _t("pc.dejaRangee") + '</span>' : ""}</label>`).join("");
   $("mSess").classList.add("show");
 }
 /** Copie les cartes des sessions dans la collection (une carte déjà copiée ne l'est pas deux fois : même identifiant). */
 export async function storeSessions(ids, btn = $("sessGo")) {
   ids = ids || [...$("sessPick").querySelectorAll("input:checked:not(:disabled)")].map((i) => i.value);
   if (!ids.length) return;
-  const label = btn.textContent; btn.disabled = true; btn.textContent = "Rangement…";
+  const label = btn.textContent; btn.disabled = true; btn.textContent = _t("pc.rangement");
   let n = 0;
   try {
     n = await CI.storeSessions(sb, ids, insertRows);
-    $("mSess").classList.remove("show"); toast(`${n} carte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""} dans ta collection`); await loadAll();
-  } catch (e) { toast("Rangement interrompu : " + esc(e.message || e)); }
+    $("mSess").classList.remove("show"); toast(_t("pc.carteRangeeDansTaCollection", n, n > 1 ? "s" : "", n > 1 ? "s" : "")); await loadAll();
+  } catch (e) { toast(_t("pc.rangementInterrompu") + esc(e.message || e)); }
   btn.disabled = false; btn.textContent = label;
 }
 
 /* ---- barre de sélection : actions groupées ---- */
 function selbar() {
   const cs = selection(); $("selbar").classList.toggle("show", cs.length > 0);
-  $("selN").textContent = cs.length + (cs.length > 1 ? " lignes sélectionnées" : " ligne sélectionnée");
-  $("selV").textContent = `${cs.reduce((s, i) => s + i.qty, 0)} cartes · ${eur(cs.reduce((s, i) => s + (cote(i) || 0) * i.qty, 0))} de cote`;
-  $("bulkLoc").innerHTML = `<option value="">Emplacement…</option><option value="-">Aucun emplacement</option>${S.locations.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("")}`;
+  $("selN").textContent = cs.length + (cs.length > 1 ? _t("pc.lignesSelectionnees") : _t("pc.ligneSelectionnee"));
+  $("selV").textContent = _t("pc.cartesDeCote", cs.reduce((s, i) => s + i.qty, 0), eur(cs.reduce((s, i) => s + (cote(i) || 0) * i.qty, 0)));
+  $("bulkLoc").innerHTML = `<option value="">${_t("pc.emplacement2")}</option><option value="-">${_t("pc.aucunEmplacement")}</option>${S.locations.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("")}`;
 }
 async function bulk(act, v) {
   const cs = selection(); if (!cs.length) return;
-  if (act === "status") { patchMany(cs, { status: v }); toast(`${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} : ${ST[v]}`); }
-  if (act === "cond") { patchMany(cs, { condition: v === "-" ? null : v }); toast(`État appliqué à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
-  if (act === "lang") { patchMany(cs, { lang: v }); toast(`Langue appliquée à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
-  if (act === "foil") { patchMany(cs, { foil: v === "1" }); toast(`${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} : ${v === "1" ? "foil" : "pas foil"}`); }
-  if (act === "loc") { patchMany(cs, { location_id: v === "-" ? null : v }); toast(`Emplacement appliqué à ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"}`); }
-  if (act === "comment") { const c = await ask("Commentaire Cardmarket pour les lignes sélectionnées (vide = effacer) :", { input: cs[0].comment || "", ok: "Enregistrer" }); if (c === null) return; patchMany(cs, { comment: c.trim() }); toast("Commentaire appliqué"); }
+  if (act === "status") { patchMany(cs, { status: v }); toast(`${cs.length} ${(cs.length) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne")} : ${ST[v]}`); }
+  if (act === "cond") { patchMany(cs, { condition: v === "-" ? null : v }); toast(_t("pc.etatApplique", cs.length, (cs.length) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne"))); }
+  if (act === "lang") { patchMany(cs, { lang: v }); toast(_t("pc.langueAppliquee", cs.length, (cs.length) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne"))); }
+  if (act === "foil") { patchMany(cs, { foil: v === "1" }); toast(`${cs.length} ${(cs.length) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne")} : ${v === "1" ? "foil" : _t("pc.pasFoil")}`); }
+  if (act === "loc") { patchMany(cs, { location_id: v === "-" ? null : v }); toast(_t("pc.emplacementApplique", cs.length, (cs.length) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne"))); }
+  if (act === "comment") { const c = await ask(_t("pc.commentaireCardmarketPourLesLignes"), { input: cs[0].comment || "", ok: _t("pc.enregistrer") }); if (c === null) return; patchMany(cs, { comment: c.trim() }); toast(_t("pc.commentaireApplique")); }
   if (act === "delete") {
-    if (!(await ask(`Retirer ${cs.length} ${(cs.length) > 1 ? "lignes" : "ligne"} de la collection ? (annulable tout de suite)`, { ok: "Retirer", danger: true }))) return;
+    if (!(await ask(_t("pc.retirerDeLaCollectionAnnulable", cs.length, (cs.length) > 1 ? _t("pc.motLignePl") : _t("pc.motLigne")), { ok: _t("pc.retirer"), danger: true }))) return;
     const ids = cs.map((i) => i.id); await softDelete(ids); S.items = S.items.filter((i) => !sel.has(i.id)); sel.clear();
-    toast(`${ids.length} ${(ids.length) > 1 ? "lignes retirées" : "ligne retirée"} · <button class="lnk" id="undoDel">Annuler</button>`);
-    $("undoDel")?.addEventListener("click", async () => { await softDelete(ids, false); await loadAll(); toast("Retour annulé ✓"); });
+    toast(`${ids.length} ${(ids.length) > 1 ? _t("pc.lignesRetirees") : _t("pc.ligneRetiree")} · <button class="lnk" id="undoDel">${_t("pc.annuler")}</button>`);
+    $("undoDel")?.addEventListener("click", async () => { await softDelete(ids, false); await loadAll(); toast(_t("pc.retourAnnule")); });
   }
   if (act === "export") { location.hash = "#io/export/selection"; return; }
   changed();
@@ -306,39 +306,39 @@ function drawer(id) {
   const it = S.items.find((x) => x.id === id); if (!it) return closeDrawer();
   drawerId = id; const D = dataFor(it.game), cands = candidatesFor(it.card_key, it.game), id0 = cmIdOf(it), row = id0 ? priceRow(id0) : null;
   const rows = visible(), i = rows.findIndex((x) => x.id === id);
-  $("dPos").textContent = i >= 0 ? `${i + 1} / ${rows.length}${F.issue ? " à corriger" : ""}` : "";
+  $("dPos").textContent = i >= 0 ? `${i + 1} / ${rows.length}${F.issue ? _t("pc.corriger") : ""}` : "";
   // carte française : nom français (fiche de l'exemplaire, sinon base du jeu), l'autre langue en dessous
   const name = nameIn(it), other = nameIn(it, it.lang !== "French");
   $("dBody").innerHTML = `<div class="top2">${imgTag(it, "dimg", true)}
       <div><h2>${esc(name || it.card_key)}</h2>${other && other !== name ? `<div class="en">${esc(other)}</div>` : ""}
-        <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity, it.game)}</span>` : ""}${it.first_ed ? '<span class="pill">1re édition</span>' : ""}${it.foil ? `<span class="pill pill-r">${foilIcon(it)}</span>` : ""}</div>
-        <div class="cote"><small>Cote Cardmarket</small><div class="big">${eur(cote(it))}</div>
-          <div class="row">${row ? `<span>Tendance <b>${eur(row[0])}</b></span><span>À partir de <b>${eur(row[1])}</b></span><span>Moy. 7 j <b>${eur(row[2])}</b></span>` : "<span>Pas de cote connue pour cette version</span>"}</div></div>
+        <div class="pills"><span class="pill code">${esc(it.code || it.card_key)}</span><span class="pill">${esc(it.set_name)}</span>${it.rarity ? `<span class="pill pill-r">${rarIcon(it.rarity, it.game)}</span>` : ""}${it.first_ed ? '<span class="pill">' + _t("pc.1reEdition") + '</span>' : ""}${it.foil ? `<span class="pill pill-r">${foilIcon(it)}</span>` : ""}</div>
+        <div class="cote">${_t("pc.coteCardmarket")}<div class="big">${eur(cote(it))}</div>
+          <div class="row">${row ? `<span>${_t("pc.tendance", eur(row[0]))}</span><span>${_t("pc.partirDe", eur(row[1]))}</span><span>${_t("pc.moy7", eur(row[2]))}</span>` : "<span>" + _t("pc.pasDeCoteConnuePour") + "</span>"}</div></div>
       </div></div>
     ${encartHtml(it)}
     ${photoStrip(it.id)}
-    ${!id0 && it.status !== "vendu" && onCardmarket(it.game) ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? "<b>Pas d'identifiant Cardmarket</b> : choisis la bonne version ci-dessous (rareté), il se remplit tout seul." : "<b>Pas d'identifiant Cardmarket</b> : cette version n'en a pas dans la base de SkanR (jeton, promo…). Cardmarket refusera cette ligne à l'import du CSV : mets-la en vente à la main."}</span></div>` : ""}
-    ${cands.length > 1 ? `<div class="sec"><h4>Version <small style="font:500 12px var(--f);color:var(--muted);text-transform:none">${cands.length} possibles pour ${esc(it.card_key)}</small></h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
+    ${!id0 && it.status !== "vendu" && onCardmarket(it.game) ? `<div class="dwarn"><i>!</i><span>${cands.length > 1 ? _t("pc.pasIdentifiantCardmarketChoisisLa") : _t("pc.pasIdentifiantCardmarketCetteVersion")}</span></div>` : ""}
+    ${cands.length > 1 ? `<div class="sec"><h4>${_t("pc.versionPossiblesPour", cands.length, esc(it.card_key))}</h4><div class="vers">${cands.map((c) => { const p = cmPrice(c.cm)?.lo;
       return `<button class="ver${c.rarity === it.rarity ? " on" : ""}" data-ver="${esc(c.rarity)}" data-card="${c.card}"><img src="${esc(cardImage(it.game, c.card, true, it.lang))}" data-alt="${esc(cardImageAlt(it.game, c.card, it.lang))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.style.visibility='hidden'">${rarIcon(c.rarity, it.game)}<span>${p != null ? eur(p) : "—"}</span></button>`; }).join("")}</div></div>` : ""}
-    <div class="sec"><h4>Cet exemplaire</h4><div class="form2">
-      <div class="fld"><label>État</label><select data-k="condition"><option value="">Aucun</option>${CONDS.map((c) => `<option${it.condition === c ? " selected" : ""}>${c}</option>`).join("")}</select></div>
-      <div class="fld"><label>Langue</label><select data-k="lang">${LANGS.map((l) => `<option value="${l}"${it.lang === l ? " selected" : ""}>${LANG_SHORT[l] || l} — ${l}</option>`).join("")}</select></div>
-      <div class="fld"><label>Quantité</label><input type="number" min="0" data-k="qty" value="${it.qty}"></div>
-      <div class="fld"><label>Statut</label><select data-k="status">${Object.entries(ST).map(([k, l]) => `<option value="${k}"${it.status === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div class="fld"><label>Mon prix (€)</label><input data-k="price" inputmode="decimal" value="${it.price ?? ""}"></div>
-      <div class="fld"><label>Prix d'achat (€)</label><input data-k="buy_price" inputmode="decimal" value="${it.buy_price ?? ""}"></div>
-      <div class="fld"><label>Emplacement</label><select data-k="location_id"><option value="">Aucun</option>${S.locations.map((l) => `<option value="${esc(l.id)}"${it.location_id === l.id ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></div>
-      <div class="fld"><label>Commentaire Cardmarket</label><input data-k="comment" class="mono" value="${esc(it.comment)}"></div>
-      <label class="chk2"><input type="checkbox" data-k="first_ed"${it.first_ed ? " checked" : ""}> 1re édition</label>
+    <div class="sec"><h4>${_t("pc.cetExemplaire")}</h4><div class="form2">
+      <div class="fld"><label>${_t("pc.etat")}</label><select data-k="condition"><option value="">${_t("pc.aucun")}</option>${CONDS.map((c) => `<option${it.condition === c ? " selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div class="fld"><label>${_t("pc.langue")}</label><select data-k="lang">${LANGS.map((l) => `<option value="${l}"${it.lang === l ? " selected" : ""}>${LANG_SHORT[l] || l} — ${l}</option>`).join("")}</select></div>
+      <div class="fld"><label>${_t("pc.quantite")}</label><input type="number" min="0" data-k="qty" value="${it.qty}"></div>
+      <div class="fld"><label>${_t("pc.statut")}</label><select data-k="status">${Object.entries(ST).map(([k, l]) => `<option value="${k}"${it.status === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="fld"><label>${_t("pc.monPrix")}</label><input data-k="price" inputmode="decimal" value="${it.price ?? ""}"></div>
+      <div class="fld"><label>${_t("pc.prixAchat")}</label><input data-k="buy_price" inputmode="decimal" value="${it.buy_price ?? ""}"></div>
+      <div class="fld"><label>${_t("pc.emplacement")}</label><select data-k="location_id"><option value="">${_t("pc.aucun")}</option>${S.locations.map((l) => `<option value="${esc(l.id)}"${it.location_id === l.id ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></div>
+      <div class="fld"><label>${_t("pc.commentaireCardmarket")}</label><input data-k="comment" class="mono" value="${esc(it.comment)}"></div>
+      <label class="chk2"><input type="checkbox" data-k="first_ed"${it.first_ed ? " checked" : ""}> ${_t("pc.1reEdition")}</label>
       <label class="chk2"><input type="checkbox" data-k="foil"${it.foil ? " checked" : ""}> Foil ${foilIcon({ foil: 1 })}</label>
-      <label class="chk2"><input type="checkbox" data-k="signed"${it.signed ? " checked" : ""}> Signée</label>
+      <label class="chk2"><input type="checkbox" data-k="signed"${it.signed ? " checked" : ""}> ${_t("pc.signee")}</label>
     </div></div>
-    <div class="sec"><h4>Ailleurs</h4><div class="links2">
-      <button class="btn sm primary" data-annonce="${esc(it.id)}" title="Titre, prix, description et photos pour Vinted, eBay ou un autre site">Préparer une annonce</button>
-      <a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(cmLink(it))}"><img src="../icons/brands/pf-cardmarket.png" alt="" onerror="this.remove()">Cardmarket — offres filtrées</a>
-      <a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent((it.code || it.card_key) + " " + (it.extra?.nameEN || it.name))}&LH_Sold=1&LH_Complete=1">eBay — ventes réussies</a>
-    </div><p class="hint">Provenance : ${esc(it.source || "—")} · ajoutée le ${new Date(it.created_at).toLocaleDateString("fr-FR")}</p>
-    <button class="lnk danger2" data-del>Retirer de la collection</button></div>`;
+    <div class="sec"><h4>${_t("pc.ailleurs")}</h4><div class="links2">
+      <button class="btn sm primary" data-annonce="${esc(it.id)}" title="${_t("pc.titrePrixDescriptionEtPhotos")}">${_t("pc.preparerUneAnnonce")}</button>
+      <a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(cmLink(it))}"><img src="../icons/brands/pf-cardmarket.png" alt="" onerror="this.remove()">${_t("pc.cardmarketOffresFiltrees")}</a>
+      <a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent((it.code || it.card_key) + " " + (it.extra?.nameEN || it.name))}&LH_Sold=1&LH_Complete=1">${_t("pc.ebayVentesReussies")}</a>
+    </div><p class="hint">${_t("pc.provenanceAjouteeLe", esc(it.source || "—"), new Date(it.created_at).toLocaleDateString(LOCALE))}</p>
+    <button class="lnk danger2" data-del>${_t("pc.retirerDeLaCollection")}</button></div>`;
   $("drawer").classList.add("show"); $("scrim").classList.add("show"); syncUrl();
   fillPhotoStrip($("dBody"));
   remplirEncart(it);
@@ -349,8 +349,8 @@ function nextFix(list, id) {
   if (!F.issue) return false;
   const it = S.items.find((x) => x.id === id); if (!it || ISSUES[F.issue].test(it)) return false;
   const i = list.findIndex((x) => x.id === id), rest = list.slice(i + 1).concat(list.slice(0, i)).filter((x) => ISSUES[F.issue].test(x));
-  if (rest.length) { drawer(rest[0].id); toast(`Corrigée ✓ · encore ${rest.length} à corriger`); }
-  else { closeDrawer(); toast("Tout est corrigé ✓"); }
+  if (rest.length) { drawer(rest[0].id); toast(_t("pc.corrigeeEncoreCorriger", rest.length)); }
+  else { closeDrawer(); toast(_t("pc.toutEstCorrige")); }
   return true;
 }
 const step = (d) => { const rows = visible(), i = rows.findIndex((x) => x.id === drawerId); const n = rows[i + d]; if (n) drawer(n.id); };
@@ -361,9 +361,9 @@ export function mountCollection() {
   // « Partager » : lien en lecture seule vers les cartes affichées (filtres compris), vendues exclues
   $("shareView").onclick = () => {
     const rows = visible().filter((i) => i.status !== "vendu" && i.qty > 0), binder = F.view === "binder";
-    if (!rows.length) { toast("Aucune carte à partager avec ces filtres"); return; }
-    const title = [F.com ? `Classeur ${F.com}` : binder ? "Mon classeur" : "Ma collection", F.game ? GAMES[F.game]?.name : "", F.q ? `« ${F.q} »` : ""].filter(Boolean).join(" · ");
-    openShare({ kind: binder ? "classeur" : "vue", title, note: rows.length > 5000 ? "Seules les 5 000 premières lignes sont partagées." : "",
+    if (!rows.length) { toast(_t("pc.aucuneCartePartagerAvecCes")); return; }
+    const title = [F.com ? _t("pc.classeur", F.com) : binder ? _t("pc.monClasseur") : _t("pc.maCollection"), F.game ? GAMES[F.game]?.name : "", F.q ? `« ${F.q} »` : ""].filter(Boolean).join(" · ");
+    openShare({ kind: binder ? "classeur" : "vue", title, note: rows.length > 5000 ? _t("pc.seulesLes5000Premieres") : "",
       build: (prices) => ({ rows: rows.slice(0, 5000).map((it) => rowOf(it, prices)), mode: binder ? "binder" : "grid" }) });
   };   // photos lues ou supprimées : icônes et fiche à jour
   $("issueBar").addEventListener("click", (e) => { if (e.target.id === "issueX") { F.issue = ""; F.src = ""; F.page = 1; render(); } });
@@ -426,8 +426,8 @@ export function mountCollection() {
     const it = S.items.find((x) => x.id === drawerId); if (!it) return;
     const vb = e.target.closest("[data-ver]");
     if (vb) { const c = candidatesFor(it.card_key, it.game).find((x) => x.rarity === vb.dataset.ver), list = visible();
-      patch(it, { rarity: c.rarity, cm_id: typeof c.cm === "number" && c.cm ? c.cm : null, extra: { ...(it.extra || {}), card: c.card, cm: Array.isArray(c.cm) ? c.cm : undefined } }); render(); if (!nextFix(list, it.id)) toast("Version choisie : " + esc(c.rarity)); return; }
-    if (e.target.closest("[data-del]")) { await softDelete([it.id]); S.items = S.items.filter((x) => x.id !== it.id); closeDrawer(); changed(); toast("Carte retirée · <button class=\"lnk\" id=\"undoOne\">Annuler</button>"); $("undoOne")?.addEventListener("click", async () => { await softDelete([it.id], false); await loadAll(); }); }
+      patch(it, { rarity: c.rarity, cm_id: typeof c.cm === "number" && c.cm ? c.cm : null, extra: { ...(it.extra || {}), card: c.card, cm: Array.isArray(c.cm) ? c.cm : undefined } }); render(); if (!nextFix(list, it.id)) toast(_t("pc.versionChoisie") + esc(c.rarity)); return; }
+    if (e.target.closest("[data-del]")) { await softDelete([it.id]); S.items = S.items.filter((x) => x.id !== it.id); closeDrawer(); changed(); toast("" + _t("pc.carteRetiree") + " <button class=\"lnk\" id=\"undoOne\">" + _t("pc.annuler") + "</button>"); $("undoOne")?.addEventListener("click", async () => { await softDelete([it.id], false); await loadAll(); }); }
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeDrawer();

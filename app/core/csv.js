@@ -1,3 +1,4 @@
+import { _t } from "../i18n/i18n.js?v=1";
 /* SkanR — CSV Cardmarket (même format que l'export de l'appli et que l'export de stock de Cardmarket).
    Lecture : export de stock Cardmarket, CSV de l'appli SkanR, CSV PowerTools au même format.
    Écriture : fichier accepté par « Lister en masse » et par BetterCardMarket. Règles reprises d'app.js (export / import). */
@@ -59,12 +60,12 @@ const roundPrice = (v, m) => m === "x9" ? Math.max(0.09, Math.floor(v * 10) / 10
 const minFor = (rule, r) => +(rule.min?.[r] ?? (/Secret|Ultimate|Starlight|Quarter|Platinum|Prismatic/.test(r) ? rule.min?.["Secret Rare"] : 0) ?? 0) || 0;
 /** Prix exporté d'une carte : {price, src} — « mon prix » si la règle le garde, sinon la cote × %, arrondie, au moins le minimum de sa rareté. */
 export function priceFor(it, rule = DEFAULT_RULE) {
-  if (it.price != null && rule.keep) return { price: Number(it.price), src: "mon prix" };
-  if (rule.src === "none") return { price: null, src: "vide (auto-pricing)" };
+  if (it.price != null && rule.keep) return { price: Number(it.price), src: _t("core.monPrix") };
+  if (rule.src === "none") return { price: null, src: _t("core.videAutoPricing") };
   const id = cmIdOf(it), row = id ? priceRow(id) : null;
   const b = rule.src === "low" ? row?.[1] : shownPrice(row) ?? cmPrice(it.extra?.cm)?.lo;
-  if (b == null) return { price: null, src: "sans cote" };
-  let p = roundPrice(b * rule.pct / 100, rule.round), src = rule.src === "low" ? "à partir de" : "cote";
+  if (b == null) return { price: null, src: _t("core.sansCote") };
+  let p = roundPrice(b * rule.pct / 100, rule.round), src = rule.src === "low" ? _t("core.partirDe") : _t("core.cote");
   const mn = minFor(rule, it.rarity);
   if (mn && p < mn) { p = mn; src = "minimum"; }
   return { price: p, src };
@@ -114,7 +115,7 @@ export function readCardmarketCsv(text, game0 = "ygo") {
     const game = (game0 === "pk" || game0 === "pj") && dataFor("pk") && dataFor("pj") ? (r.language === "Japanese" ? "pj" : "pk") : game0;
     const setCode = String(r.setCode || "").toUpperCase().replace(/-[A-Z]$/, ""), cn = String(r.cn || "").trim(), cmId = parseInt(r.cardmarketId, 10) || 0;
     const qty = parseInt(r.quantity, 10) || 0;
-    if (!qty || (!setCode && !cmId)) { bad.push({ line: n + 2, why: !qty ? "quantité vide" : "ni code de set ni identifiant", raw: cells.join(" · ").slice(0, 80) }); return; }
+    if (!qty || (!setCode && !cmId)) { bad.push({ line: n + 2, why: !qty ? _t("core.quantiteVide") : _t("core.niCodeDeSetNi"), raw: cells.join(" · ").slice(0, 80) }); return; }
     // code + numéro ; sinon (One Piece DON!! : pas de numéro) le code de la base d'après l'identifiant Cardmarket
     let key = setCode && cn ? `${setCode}-${cn}` : `CM${cmId}`;
     if (cmId && !dataFor(game)?.prints?.[key]) key = keyOfCm(game, cmId) || key;

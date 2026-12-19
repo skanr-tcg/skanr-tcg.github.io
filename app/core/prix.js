@@ -1,3 +1,4 @@
+import { _t } from "../i18n/i18n.js?v=1";
 /* SkanR — encart de prix : calculs partagés par le site (fiche carte) et l'appli mobile.
    Les offres viennent de l'extension (lecteur-fiche.js : une fiche Cardmarket filtrée par langue, édition, signée)
    ou du relevé partagé (table prix_releves). Prix en centimes.
@@ -15,7 +16,8 @@ export const CM_LANG_ID = { English: 1, French: 2, German: 3, Spanish: 4, Italia
 const norm = (s) => String(s || "").trim().toLowerCase();
 
 export function descRegle(r) {
-  const c = r.calcul === "bas" ? "offre la moins chère" : r.calcul === "moyx" ? `moyenne des ${r.n} premières offres sans la plus basse ni la plus haute` : `moyenne des ${r.n} premières offres`;
+  if (r.calcul === "souspro") return _t("core.1erVendeurPro", String(r.coef).replace(".", ","));
+  const c = r.calcul === "bas" ? _t("core.offreLaMoinsChere") : r.calcul === "moyx" ? _t("core.moyenneDesPremieresOffresSans", r.n) : _t("core.moyenneDesPremieresOffres", r.n);
   return `${c} × ${String(r.coef).replace(".", ",")}`;
 }
 
@@ -26,20 +28,20 @@ export function autoPricing(offres, regles, opts = {}) {
   const candidats = offres.map((o, i) => ({ ...o, i })).filter((o) => !o.moi && (RANG[o.etat] ?? 99) <= rangMax
     && (!r.pays || norm(o.pays) === norm(r.paysNom)) && (!opts.proSeul || o.pro)).sort((a, b) => a.prix - b.prix);
   const pas = Math.max(1, Math.round(r.arrondi * 100)), plancher = Math.max(Math.round(r.plancher * 100), 2);
-  if (opts.sousPro) {
+  if (opts.sousPro || r.calcul === "souspro") {   // règle « Sous le 1er vendeur pro » de l'Auto-Pricing (coefficient), ou bouton de l'encart (−1 %)
     const p1 = candidats.find((o) => o.pro);
-    if (!p1) return { raison: "aucun vendeur pro sur la fiche", utilises: new Set() };
-    const c = Math.max(Math.floor(p1.prix * 0.99 / pas) * pas, plancher);
+    if (!p1) return { raison: _t("core.aucunVendeurProSurLa"), utilises: new Set() };
+    const c = Math.max(Math.floor(p1.prix * (r.calcul === "souspro" ? r.coef : 0.99) / pas) * pas, plancher);
     return { prix: c, base: p1.prix, n: 1, utilises: new Set([p1.i]) };
   }
   const top = candidats.slice(0, r.n);
-  if (top.length < r.minOffres) return { raison: `${top.length} offre${top.length > 1 ? "s" : ""} trouvée${top.length > 1 ? "s" : ""} (minimum ${r.minOffres})`, utilises: new Set(top.map((o) => o.i)) };
+  if (top.length < r.minOffres) return { raison: _t("core.offreTrouveeMinimum", top.length, top.length > 1 ? "s" : "", top.length > 1 ? "s" : "", r.minOffres), utilises: new Set(top.map((o) => o.i)) };
   const px = top.map((o) => o.prix);
   let base;
   if (r.calcul === "bas") base = px[0];
   else { const p = r.calcul === "moyx" && px.length >= 3 ? px.slice(1, -1) : px; base = p.reduce((s, x) => s + x, 0) / p.length; }
   const c = Math.max(Math.round(base * r.coef / pas) * pas, plancher);
-  if (r.plafond !== "" && r.plafond != null && c > r.plafond * 100) return { raison: `prix calculé au-dessus du plafond de ${r.plafond} €`, utilises: new Set(top.map((o) => o.i)) };
+  if (r.plafond !== "" && r.plafond != null && c > r.plafond * 100) return { raison: _t("core.prixCalculeAuDessusDu", r.plafond), utilises: new Set(top.map((o) => o.i)) };
   return { prix: c, base: Math.round(base), n: top.length, utilises: new Set(top.map((o) => o.i)) };
 }
 
@@ -62,7 +64,7 @@ export const offresDepuisReleve = (l) => (l || []).map((o) => ({ prix: o.p, etat
 
 export const ageTexte = (at) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));
-  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 48 * 60 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`;
+  return m < 1 ? _t("core.instant") : m < 60 ? _t("core.ilMin", m) : m < 48 * 60 ? _t("core.il2", Math.round(m / 60)) : _t("core.il", Math.round(m / 1440));
 };
 /** Au-delà, l'appli n'affiche plus le prix relevé (rien plutôt que faux). */
 export const RELEVE_MAX_JOURS = 7;

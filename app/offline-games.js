@@ -1,3 +1,4 @@
+import { _t, LOCALE } from "./i18n/i18n.js?v=1";
 /* Jeux hors connexion (like CardNexus): each game's card database and artwork index are downloaded when the
    user chooses, and kept by the phone across app updates; the scan engine (models + ONNX Runtime) is shared by
    all games and comes with the first one. Files go into the same caches the service worker serves them from:
@@ -6,7 +7,7 @@
 const DATA_CACHE = "card-scanner-data", MODEL_CACHE = "card-scanner-models";
 const MODEL_V = "?v=1"; // same as V in visual-scan/embed-worker.js
 const abs = (p) => new URL(p, location.href).href;
-const mo = (b) => (b >= 1e6 ? (b / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: b >= 1e7 ? 0 : 1 }) + " Mo" : Math.max(1, Math.round(b / 1e3)) + " Ko");
+const mo = (b) => (b >= 1e6 ? (b / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: b >= 1e7 ? 0 : 1 }) + _t("og.mo") : Math.max(1, Math.round(b / 1e3)) + _t("og.ko"));
 
 /** Files of the scan engine this phone uses (same choice as visual-scan/embed-worker.js: the plain build, plus
  *  the WebGPU one — JSPI where the browser has it — when the graphics chip is allowed). */
@@ -75,7 +76,7 @@ export function createOfflineGames({ games, icon, gpuOk, toast, onChange }) {
 
   async function download(g) {
     const st = state[g]; if (st.busy) return;
-    if (!navigator.onLine) { toast("Pas de connexion : le téléchargement reprendra quand tu seras en ligne."); return; }
+    if (!navigator.onLine) { toast(_t("og.pasDeConnexionLeTelechargement")); return; }
     st.busy = true; st.pct = 0; render();
     try {
       const live = await onlineMeta(g); if (!live) throw new Error(metaFile(g));
@@ -88,10 +89,10 @@ export function createOfflineGames({ games, icon, gpuOk, toast, onChange }) {
       await dropOldIndexes(g, meta.hash);
       st.have = true; st.update = false; engine.have = true;
       navigator.storage?.persist?.().catch(() => {});
-      toast(`${games[g].name} est sur ton téléphone : le scan marche sans connexion.`);
+      toast(_t("og.estSurTonTelephoneLe", games[g].name));
     } catch (e) {
       console.warn("offline download", g, e);
-      toast(`Téléchargement de ${games[g].name} interrompu. Réessaie avec une bonne connexion.`);
+      toast(_t("og.telechargementDeInterrompuReessaieAvec", games[g].name));
     } finally { st.busy = false; render(); }
   }
 
@@ -111,33 +112,33 @@ export function createOfflineGames({ games, icon, gpuOk, toast, onChange }) {
       for (const p of engineFiles(true).concat(engineFiles(false))) await c.delete(abs(p));
       engine.have = false;
     }
-    toast(`${games[g].name} retiré du téléphone.`);
+    toast(_t("og.retireDuTelephone", games[g].name));
     render();
   }
 
   function rowHtml(g) {
     const st = state[g] || {};
-    const sub = st.busy ? `Téléchargement… ${st.pct || 0} %` : st.have ? (st.update ? "Nouvelles cartes à télécharger" : "Sur le téléphone") : st.size ? mo(st.size) : "—";
+    const sub = st.busy ? _t("og.telechargement", st.pct || 0) : st.have ? (st.update ? _t("og.nouvellesCartesTelecharger") : _t("og.surLeTelephone3")) : st.size ? mo(st.size) : "—";
     const btn = st.busy ? `<span class="og-bar"><i style="width:${st.pct || 0}%"></i></span>`
-      : st.have ? `${st.update ? `<button class="btn small" type="button" data-og="get" data-g="${g}">Mettre à jour</button>` : `<span class="og-ok" aria-label="Téléchargé">✓</span>`}<button class="btn small danger" type="button" data-og="del" data-g="${g}">Supprimer</button>`
-      : `<button class="btn small primary" type="button" data-og="get" data-g="${g}">Télécharger</button>`;
+      : st.have ? `${st.update ? `<button class="btn small" type="button" data-og="get" data-g="${g}">${_t("og.mettreJour")}</button>` : `<span class="og-ok" aria-label="${_t("og.telecharge")}">✓</span>`}<button class="btn small danger" type="button" data-og="del" data-g="${g}">${_t("og.supprimer")}</button>`
+      : `<button class="btn small primary" type="button" data-og="get" data-g="${g}">${_t("og.telecharger")}</button>`;
     return `<div class="og-row" data-row="${g}"><span class="og-ico">${icon(g)}</span><div class="og-txt"><strong>${games[g].name}</strong><span class="muted small" data-sub>${sub}</span></div><div class="og-act">${btn}</div></div>`;
   }
   function paint(g) { // progress only, without rebuilding the sheet
     const row = sheet?.querySelector(`[data-row="${g}"]`); if (!row) return;
-    row.querySelector("[data-sub]").textContent = `Téléchargement… ${state[g].pct} %`;
+    row.querySelector("[data-sub]").textContent = _t("og.telechargement", state[g].pct);
     const bar = row.querySelector(".og-bar i"); if (bar) bar.style.width = state[g].pct + "%";
   }
   async function render() {
     onChange?.();
     if (!sheet || sheet.hidden) return;
     const body = sheet.querySelector("#offlineBody");
-    const eng = engine.have ? "sur le téléphone" : engine.size ? `${mo(engine.size)}, téléchargé avec le premier jeu` : "téléchargé avec le premier jeu";
+    const eng = engine.have ? _t("og.surLeTelephone2") : engine.size ? _t("og.telechargeAvecLePremierJeu2", mo(engine.size)) : _t("og.telechargeAvecLePremierJeu");
     let used = "";
-    try { const e = await navigator.storage?.estimate?.(); if (e?.usage) used = `Place utilisée par l'app : ${mo(e.usage)}.`; } catch {}
+    try { const e = await navigator.storage?.estimate?.(); if (e?.usage) used = _t("og.placeUtiliseeParApp", mo(e.usage)); } catch {}
     body.innerHTML = keys.map(rowHtml).join("") +
-      `<p class="muted small">Moteur de scan, commun à tous les jeux : ${eng}.</p>` +
-      `<p class="muted small">Un jeu téléchargé se scanne même sans réseau. Les nouvelles cartes s'ajoutent quand tu scannes en ligne. ${used}</p>`;
+      `<p class="muted small">${_t("og.moteurDeScanCommunTous", eng)}</p>` +
+      `<p class="muted small">${_t("og.unJeuTelechargeSeScanne", used)}</p>`;
   }
 
   return {
@@ -162,7 +163,7 @@ export function createOfflineGames({ games, icon, gpuOk, toast, onChange }) {
     async summary() {
       if (!keys.some((g) => state[g])) await refresh().catch(() => {});
       const on = keys.filter((g) => state[g]?.have).map((g) => games[g].name);
-      return on.length ? `Sur le téléphone : ${on.join(", ")}.` : "Aucun jeu téléchargé : le scan a besoin du réseau.";
+      return on.length ? _t("og.surLeTelephone", on.join(", ")) : _t("og.aucunJeuTelechargeLeScan");
     },
   };
 }
