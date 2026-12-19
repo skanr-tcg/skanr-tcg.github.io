@@ -881,7 +881,7 @@ export default {
   "html.scannerPourVendre": "Scan to sell",
   "html.faire": "To do",
   "html.mesCartes": "My cards",
-  "html.miseEnVente": "For sale",
+  "html.miseEnVente": "For sale · Listed",
   "html.mesListes": "My lists",
   "html.sessionsEtHistorique": "Sessions and history",
   "html.mesPhotos": "My photos",
@@ -1307,5 +1307,11 @@ export default {
   "core.histFait": "Undone: {0} card(s) put back ✓",
   "core.histErreur": "Cannot undo: {0}",
   "core.histIndispo": "History unavailable: {0}",
-  "html.histSous": "Undo an action, here or on the computer"
+  "html.histSous": "Undo an action, here or on the computer",
+  "html.sessionsDeScan": "Scan sessions",
+  "html.tesListesDeScan": "Your scan lists",
+  "html.annulerUneAction": "Undo an action",
+  "html.grpCompteLangue": "Account and language",
+  "html.grpScan": "Scan",
+  "html.grpRangement": "Storage"
 };

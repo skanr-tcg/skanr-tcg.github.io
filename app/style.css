@@ -1663,3 +1663,12 @@ select optgroup option{color:var(--ink)}
 .hist-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .hist-row span{flex:1;min-width:0}.hist-row b{display:block;font-size:14px}.hist-row small{color:var(--muted);font-size:12px}
 .hist-row.done{opacity:.5}
+
+/* --- nouvelle organisation (19/12) : tuile Historique, réglages en groupes, bandeau d'accueil fixe --- */
+.tile.b-hist{--bc:#1d2b45}
+.set-group{font:700 12px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--faint);margin:14px 2px 2px}
+.set-group:first-child{margin-top:4px}
+.hero-acts{flex-wrap:wrap}   /* petits téléphones (375 px) : « Scanner pour vendre » passe à la ligne au lieu de sortir de l'écran */
+/* bandeau SkanR TCG fixe en haut : le contenu défile dessous, rien ne passe derrière (marge calée par app.js) */
+#view-home{padding-top:var(--home-head,96px)}
+#view-home .hub-head{position:fixed;top:0;left:0;right:0;max-width:640px;margin:0 auto;z-index:20;padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-left,0px)) 8px;background:var(--bg);box-shadow:0 1px 0 #16213a}

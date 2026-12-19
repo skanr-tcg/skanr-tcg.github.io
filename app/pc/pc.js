@@ -20,30 +20,55 @@ import { renderShares, mountShares } from "./partage.js";
 import "./langue.js";   // langue du site (FR / EN)
 import "./annonce.js";   // « Préparer une annonce » (fiche carte)
 
-/* ---------- navigation ---------- */
+/* ---------- navigation : 5 menus (Accueil, Collection, Vendre, Chiffres, Réglages), chacun avec ses onglets ----------
+   Les pages restent les mêmes (une section par vue) ; les anciens liens (#io/export, #ventes, #sessions…) mènent au
+   bon menu et au bon onglet. Importer et Historique sont dans la barre du haut. */
+const VIEWS = ["home", "collection", "io", "reglages", "sessions", "ventes", "listes", "photos", "compta", "historique"];
+const GROUPES = {
+  collection: [["collection", "#collection", "pc.ongToutes"], ["sessions", "#sessions", "pc.ongARanger"], ["listes", "#listes", "pc.listes"]],
+  vendre: [["io-export", "#io/export", "pc.ongAMettreEnVente"], ["ventes-sale", "#ventes/sale", "pc.enVente"], ["ventes-ship", "#ventes/ship", "pc.expedier2"], ["photos", "#photos", "pc.photos"]],
+  chiffres: [["ventes-bilan", "#ventes/bilan", "pc.ongBilanDesVentes"], ["compta", "#compta", "pc.comptabilite"]],
+  reglages: [["reglages-compte", "#reglages/compte", "pc.ongCompteLangue"], ["reglages-prix", "#reglages/prix", "pc.ongPrix"], ["reglages-rangement", "#reglages/rangement", "pc.ongRangement"], ["reglages-connexions", "#reglages/connexions", "pc.ongConnexions"]],
+};
+const groupeDe = (cle) => Object.keys(GROUPES).find((g) => GROUPES[g].some(([k]) => k === cle)) || (cle === "io-import" ? "collection" : cle === "home" ? "home" : "");
+function grpTabs(g, cle) {
+  const el = $("grpTabs"), tabs = (GROUPES[g] || []).filter(([k]) => k !== "compta" || isPro());
+  el.hidden = !tabs.length;
+  el.innerHTML = tabs.map(([k, href, t]) => `<a href="${href}" class="${k === cle ? "on" : ""}">${_t(t)}<span class="n" data-cnt="${k}" hidden></span></a>`).join("");
+  navBadges();
+}
 function route() {
   if (!S.user) return;
   const [h, qs] = (location.hash.slice(1) || "home").split("?"), [page, ...rest] = h.split("/");
-  const v = page === "compta" && !isPro() ? "reglages" : ["io", "reglages", "sessions", "home", "ventes", "listes", "photos", "compta", "historique"].includes(page) ? page : "collection";
-  $("navCompta").hidden = !isPro();
-  for (const x of ["home", "collection", "io", "reglages", "sessions", "ventes", "listes", "photos", "compta", "historique"]) $("view-" + x).hidden = v !== x;
-  document.querySelectorAll(".nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
+  const v = page === "compta" && !isPro() ? "reglages" : VIEWS.includes(page) ? page : "collection";
+  let sub = rest[0] || "";
+  if (v === "ventes" && !["ship", "sale", "bilan"].includes(sub)) sub = "ship";
+  if (v === "io") sub = sub === "import" ? "import" : "export";
+  if (v === "reglages" && !["compte", "prix", "rangement", "connexions"].includes(sub)) sub = "compte";
+  const cle = ["ventes", "io", "reglages"].includes(v) ? v + "-" + sub : v, g = groupeDe(cle);
+  for (const x of VIEWS) $("view-" + x).hidden = v !== x;
+  document.querySelectorAll(".nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === g));
+  $("topHist").classList.toggle("on", v === "historique");
+  $("view-reglages").dataset.grp = v === "reglages" ? sub : "";
+  grpTabs(g, cle);
   document.title = _t("pc.skanr") + { home: _t("pc.accueil"), ventes: _t("pc.ventes"), listes: _t("pc.listes"), photos: _t("pc.photos"), io: _t("pc.importExport"), reglages: _t("pc.reglages"), compta: _t("pc.comptabilite"), historique: _t("core.histTitre"), sessions: _t("pc.sessionsDeScan"), collection: _t("pc.maCollection") }[v]; titleBadge();
-  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); renderCompte(); } else if (v === "compta") renderCompta(); else if (v === "historique") openHistorique(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(); else { fromQuery(qs); renderCollection(); }
+  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); renderCompte(); } else if (v === "compta") renderCompta(); else if (v === "historique") openHistorique(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(sub); else { fromQuery(qs); renderCollection(); }
   renderGames();
   const c = $("content"); c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
 }
 addEventListener("hashchange", route);
+$("topImport").onclick = () => { location.hash = "#io/import"; };
 
-/* compteurs du menu : sessions à ranger, cartes à corriger (un clic mène à la liste) */
+/* compteurs : sessions à ranger (menu Collection et onglet À ranger), cartes sans identifiant (onglet Toutes) */
 function navBadges() {
-  const set = (v, n, title, href) => { const a = document.querySelector(`.nav a[data-v="${v}"]`); if (!a) return; let b = a.querySelector(".n");
-    if (!n) { b?.remove(); return; } if (!b) { b = document.createElement("span"); b.className = "n hot"; a.append(b); }
-    b.textContent = n > 999 ? "999+" : n; b.title = title; b.dataset.href = href || ""; };
   const done = doneSessions(), left = S.sessions.filter((x) => !done.has(x.id)).length;
   const fix = S.items.filter((i) => ISSUES.noid.test(i)).length;
-  set("sessions", left, _t("pc.ranger2", left, (left) > 1 ? "sessions" : "session"));
-  set("collection", fix, _t("pc.sansIdentifiantCardmarketClicPour", fix, (fix) > 1 ? _t("pc.motCartePl") : _t("pc.motCarte")), "#collection?issue=noid&view=table");
+  const a = document.querySelector('.nav a[data-v="collection"]');
+  if (a) { let b = a.querySelector(".n"); if (!left) b?.remove(); else { if (!b) { b = document.createElement("span"); b.className = "n hot"; a.append(b); }
+    b.textContent = left > 999 ? "999+" : left; b.title = _t("pc.ranger2", left, left > 1 ? "sessions" : "session"); b.dataset.href = "#sessions"; } }
+  const tab = (k, n, title) => { const e = document.querySelector(`#grpTabs [data-cnt="${k}"]`); if (!e) return; e.hidden = !n; e.textContent = n > 999 ? "999+" : n; e.title = title || ""; };
+  tab("sessions", left, _t("pc.ranger2", left, left > 1 ? "sessions" : "session"));
+  tab("collection", fix, _t("pc.sansIdentifiantCardmarketClicPour", fix, fix > 1 ? _t("pc.motCartePl") : _t("pc.motCarte")));
 }
 onChange(navBadges); onChange(() => { if (!$("view-compta").hidden) renderCompta(); if (!$("view-ventes").hidden) renderVentes(); if (!$("view-home").hidden) renderHome(); });
 document.querySelector(".nav").addEventListener("click", (e) => { const b = e.target.closest(".n[data-href]"); if (b?.dataset.href) { e.preventDefault(); location.hash = b.dataset.href; } });

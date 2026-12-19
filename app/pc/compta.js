@@ -20,7 +20,7 @@ async function majCompte(data) {
   const { data: r, error } = await sb.auth.updateUser({ data });
   if (error) return toast(_t("pc.reglageNonEnregistre") + esc(error.message));
   if (r?.user) S.user = r.user;
-  $("navCompta").hidden = !isPro();
+  if (location.hash.startsWith("#reglages")) dispatchEvent(new HashChangeEvent("hashchange"));   // onglet Comptabilité de « Chiffres »
   renderCompte(); toast(_t("pc.reglageEnregistre"));
 }
 

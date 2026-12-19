@@ -826,7 +826,7 @@ export default {
   "html.mesCartes": "Mes cartes",
   "html.maCollection": "Ma collection",
   "html.toutesTesCartes": "Toutes tes cartes",
-  "html.miseEnVente": "Mise en vente",
+  "html.miseEnVente": "À vendre · En vente",
   "html.mesListes": "Mes listes",
   "html.sessionsEtHistorique": "Sessions et historique",
   "html.mesPhotos": "Mes photos",
@@ -1307,5 +1307,11 @@ export default {
   "core.histFait": "Annulé : {0} carte(s) remises comme avant ✓",
   "core.histErreur": "Annulation impossible : {0}",
   "core.histIndispo": "Historique indisponible : {0}",
-  "html.histSous": "Annuler une action, ici ou sur l'ordinateur"
+  "html.histSous": "Annuler une action, ici ou sur l'ordinateur",
+  "html.sessionsDeScan": "Sessions de scan",
+  "html.tesListesDeScan": "Tes listes de scan",
+  "html.annulerUneAction": "Annuler une action",
+  "html.grpCompteLangue": "Compte et langue",
+  "html.grpScan": "Scan",
+  "html.grpRangement": "Rangement"
 };

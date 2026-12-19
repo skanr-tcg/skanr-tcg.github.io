@@ -3866,7 +3866,7 @@ function setOpen(k) {
   const v = $("view-settings"), panel = k && v.querySelector(`section.panel[data-set="${k}"]`);
   v.classList.toggle("set-open", !!panel);
   v.querySelectorAll("section.panel").forEach((p) => p.classList.toggle("on", p === panel));
-  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || _t("app.reglages"); if (k === "loc") renderLocSettings(); if (k === "hist") renderHistApp(); }
+  if (panel) { $("setBackTitle").textContent = v.querySelector(`.set-row[data-set="${k}"] b`)?.textContent || (k === "hist" ? _t("core.histTitre") : _t("app.reglages")); if (k === "loc") renderLocSettings(); if (k === "hist") renderHistApp(); }
   else $("setSubAccount").textContent = user ? ($("accTitle").textContent || _t("app.compte")) + " · " + ($("homeSyncTxt").textContent === _t("app.sansCompte") ? _t("app.connecte2") : _t("app.synchronise3")) : _t("app.pasConnecteTesCartesRestent");
   v.scrollTop = 0;
 }
@@ -5015,6 +5015,7 @@ const VIEWS = ["auth", "home", "scan", "list", "settings", "photos", "card", "or
 let view = null;
 /** keepList: back to the list as it was (from a product page), not to the 3-button "Liste" page. */
 function showView(v, keepList = false) {
+  if (v === "home") setTimeout(caleAccueil, 0);
   if (hubLeaving) { clearTimeout(hubLeaving); hubLeaving = 0; $("view-home").classList.remove("leaving"); }
   view = v;
   if (v !== "card") cardPg = null;
@@ -5075,10 +5076,16 @@ document.querySelector("#view-home .hub-head .logo")?.addEventListener("click", 
   box.onclick = () => box.remove(); document.body.appendChild(box);
 });
 /* Home hub: the bands slide back to their side, then the chosen page fades in. */
+/* bandeau d'accueil fixe (style.css) : le contenu de l'accueil commence juste sous lui (--home-head) */
+function caleAccueil() {
+  const h = document.querySelector("#view-home .hub-head"), main = document.querySelector("main");
+  if (h?.offsetHeight && main) document.documentElement.style.setProperty("--home-head", (h.offsetHeight - (parseFloat(getComputedStyle(main).paddingTop) || 0) + 12) + "px");
+}
+{ const h = document.querySelector("#view-home .hub-head"); if (h) new ResizeObserver(caleAccueil).observe(h); addEventListener("resize", caleAccueil); setTimeout(caleAccueil, 300); setTimeout(caleAccueil, 1500); }
 var hubLeaving = 0; // var: showView may run before this line
 $("view-home").addEventListener("click", (e) => {
   const b = e.target.closest("[data-go]"); if (!b || hubLeaving) return;
-  const go = () => { $("view-home").classList.remove("leaving"); hubLeaving = 0; showView(b.dataset.go); if (b.dataset.mode) setListMode(b.dataset.mode); if (b.hasAttribute("data-sale-hub")) openSaleHub(); };
+  const go = () => { $("view-home").classList.remove("leaving"); hubLeaving = 0; showView(b.dataset.go); if (b.dataset.set) setOpen(b.dataset.set); if (b.dataset.mode) setListMode(b.dataset.mode); if (b.hasAttribute("data-sale-hub")) openSaleHub(); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }
   $("view-home").classList.add("leaving"); hubLeaving = setTimeout(go, 560);
 });

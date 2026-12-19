@@ -1208,5 +1208,17 @@ export default {
   "pc.envoiExtensionEchec": "L'extension n'a pas pris le CSV : {0}",
   "pc.stockDeLExtension": "Prendre le dernier stock lu par l'extension",
   "pc.stockDeLExtensionAide": "Export du stock fait par l'extension sur Cardmarket ({0}, {1} lignes), sans fichier.",
-  "pc.stockExtensionAucun": "L'extension n'a encore lu aucun stock : sur Cardmarket › Stock, lance « Exporter le stock » de l'extension."
+  "pc.stockExtensionAucun": "L'extension n'a encore lu aucun stock : sur Cardmarket › Stock, lance « Exporter le stock » de l'extension.",
+  "pc.navVendre": "Vendre",
+  "pc.navChiffres": "Chiffres",
+  "pc.ongToutes": "Toutes",
+  "pc.ongARanger": "À ranger",
+  "pc.ongAMettreEnVente": "À mettre en vente",
+  "pc.ongBilanDesVentes": "Bilan des ventes",
+  "pc.ongCompteLangue": "Compte et langue",
+  "pc.ongPrix": "Prix",
+  "pc.ongRangement": "Rangement",
+  "pc.ongConnexions": "Connexions",
+  "pc.topHistTitre": "Historique : annuler une action",
+  "pc.majStockCardmarket": "Mettre à jour mon stock Cardmarket"
 };

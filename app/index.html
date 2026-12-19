@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=122">
+<link rel="stylesheet" href="style.css?v=124">
 <link rel="stylesheet" href="theme-skanr.css?v=16">
 </head>
 <body>
@@ -125,8 +125,9 @@
     <div class="home-sec" data-i18n="html.mesCartes">Mes cartes</div>
     <div class="home-grid">
       <button class="tile b-coll" type="button" data-go="list" data-mode="collection"><svg class="fan" viewBox="0 0 34 30"><use href="#i-fan"/></svg><span class="tile-n" id="homeCollN">0</span><span class="tile-t"><strong data-i18n="html.maCollection">Ma collection</strong><span id="homeCollSub" data-i18n="html.toutesTesCartes">Toutes tes cartes</span></span></button>
-      <button class="tile b-sale" type="button" data-go="list" data-sale-hub><svg class="ico"><use href="#i-tag"/></svg><span class="tile-n" id="homeSaleN">0</span><span class="tile-t"><strong data-i18n="html.miseEnVente">Mise en vente</strong><span id="homeSaleSub">eBay · Cardmarket · Vinted</span></span></button>
-      <button class="tile b-lists" type="button" data-go="list"><svg class="ico"><use href="#i-stack"/></svg><span class="tile-n" id="homeListN">0</span><span class="tile-t"><strong data-i18n="html.mesListes">Mes listes</strong><span id="homeListSub" data-i18n="html.sessionsEtHistorique">Sessions et historique</span></span></button>
+      <button class="tile b-sale" type="button" data-go="list" data-sale-hub><svg class="ico"><use href="#i-tag"/></svg><span class="tile-n" id="homeSaleN">0</span><span class="tile-t"><strong data-i18n="html.miseEnVente">À vendre · En vente</strong><span id="homeSaleSub">eBay · Cardmarket · Vinted</span></span></button>
+      <button class="tile b-lists" type="button" data-go="list"><svg class="ico"><use href="#i-stack"/></svg><span class="tile-n" id="homeListN">0</span><span class="tile-t"><strong data-i18n="html.sessionsDeScan">Sessions de scan</strong><span id="homeListSub" data-i18n="html.tesListesDeScan">Tes listes de scan</span></span></button>
+      <button class="tile b-hist" type="button" data-go="settings" data-set="hist"><svg class="ico"><use href="#i-clock"/></svg><span class="tile-n"></span><span class="tile-t"><strong data-i18n="core.histTitre">Historique</strong><span data-i18n="html.annulerUneAction">Annuler une action</span></span></button>
       <button class="tile b-photos" type="button" data-go="photos"><svg class="ico"><use href="#i-camera"/></svg><span class="tile-n" id="homePhotoN">0</span><span class="tile-t"><strong data-i18n="html.mesPhotos">Mes photos</strong><span id="homePhotoSub" data-i18n="html.pourTesAnnonces">Pour tes annonces</span></span></button>
     </div>
     <div class="home-sec" data-i18n="html.outils">Outils</div>
@@ -286,7 +287,7 @@
             <span class="band-num" id="hubCollN">0<small></small></span>
           </button>
           <div class="hub-grid">
-            <button class="tile b-sale" data-sale-hub type="button"><span class="tile-n" id="hubSaleN">0</span><span class="tile-t"><strong data-i18n="html.miseEnVente">Mise en vente</strong>
+            <button class="tile b-sale" data-sale-hub type="button"><span class="tile-n" id="hubSaleN">0</span><span class="tile-t"><strong data-i18n="html.miseEnVente">À vendre · En vente</strong>
               <span class="pf-counts"><i><img src="icons/brands/cardmarket.png" alt="Cardmarket" width="14" height="14"><b data-pfn="cm">0</b></i><i><svg class="ebay-logo" viewBox="0 0 60 24" aria-label="eBay"><use href="#logo-ebay"/></svg><b data-pfn="eb">0</b></i><i><img src="icons/brands/vinted.png" alt="Vinted" width="14" height="14"><b data-pfn="vt">0</b></i></span></span></button>
             <button class="tile b-tidy" data-tidy-hub type="button"><span class="tile-n" id="hubTidyN">0</span><span class="tile-t"><strong data-i18n="html.ranger2">À ranger</strong><span id="hubTidySub" data-i18n="html.classerEtSansEmplacement">À classer et sans emplacement</span></span></button>
           </div>
@@ -294,7 +295,7 @@
           <div class="hub-ses" id="hubSes"></div>
         </div>
       </div>
-      <div class="list-back sale-back"><button class="btn small icon-only" data-sale-back type="button" aria-label="Retour aux listes" title="Retour" data-i18n-attr="aria-label:html.retourAuxListes;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" data-i18n="html.miseEnVente">Mise en vente</span></div>
+      <div class="list-back sale-back"><button class="btn small icon-only" data-sale-back type="button" aria-label="Retour aux listes" title="Retour" data-i18n-attr="aria-label:html.retourAuxListes;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" data-i18n="html.miseEnVente">À vendre · En vente</span></div>
       <button class="band hub-band pf-band" data-sale-pf="eb" type="button" style="--bc:#0064d2"><span class="pf-lw"><svg class="ebay-logo" viewBox="0 0 60 24" aria-label="eBay"><use href="#logo-ebay"/></svg></span><span class="band-txt"><strong>eBay</strong><span data-pf-sub="eb"></span></span></button>
       <button class="band r hub-band pf-band" data-sale-pf="cm" type="button" style="--bc:#1d5fc9"><span class="pf-lw"><img src="icons/brands/cardmarket.png" alt="" width="34" height="34"></span><span class="band-txt"><strong>Cardmarket</strong><span data-pf-sub="cm"></span></span></button>
       <button class="band hub-band pf-band" data-sale-pf="vt" type="button" style="--bc:#09b1ba"><span class="pf-lw"><img src="icons/brands/vinted.png" alt="" width="34" height="34"></span><span class="band-txt"><strong>Vinted</strong><span data-pf-sub="vt"></span></span></button>
@@ -456,13 +457,15 @@
   <section id="view-settings" class="view" hidden>
     <h1 class="page-title" data-i18n="html.reglages">Réglages</h1>
     <nav class="set-hub" id="setHub" aria-label="Rubriques des réglages" data-i18n-attr="aria-label:html.rubriquesDesReglages">
+      <div class="set-group" data-i18n="html.grpCompteLangue">Compte et langue</div>
       <button class="set-row" type="button" data-set="account"><svg class="ico"><use href="#i-cloud"/></svg><span><b data-i18n="html.compte">Compte</b><small id="setSubAccount" data-i18n="html.connexionSynchronisation">Connexion, synchronisation</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="new"><svg class="ico"><use href="#i-plus"/></svg><span><b data-i18n="html.nouvellesCartes">Nouvelles cartes</b><small data-i18n="html.etatLangueEtEditionPar">État, langue et édition par défaut</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="offline"><svg class="ico"><use href="#i-download"/></svg><span><b data-i18n="html.jeuxHorsConnexion">Jeux hors connexion</b><small data-i18n="html.basesGardeesSurLeTelephone">Bases gardées sur le téléphone</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="loc"><svg class="ico"><use href="#i-box"/></svg><span><b data-i18n="html.emplacements">Emplacements</b><small data-i18n="html.classeursBoitesEtCodesDes">Classeurs, boîtes et codes des commentaires</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="scan"><svg class="ico"><use href="#i-scan"/></svg><span><b data-i18n="html.scanEtExport">Scan et export</b><small data-i18n="html.pepiteSonsPrixPhotosDiagnostic">Pépite, sons, prix, photos, diagnostic</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
-      <button class="set-row" type="button" data-set="hist"><svg class="ico"><use href="#i-clock"/></svg><span><b data-i18n="core.histTitre">Historique</b><small data-i18n="html.histSous">Annuler une action, ici ou sur l'ordinateur</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
       <label class="set-row set-lang"><svg class="ico"><use href="#i-globe"/></svg><span><b>Langue · Language</b><small data-i18n="html.langueDeInterface">Langue de l'interface</small></span><select id="setUiLang" aria-label="Langue · Language"><option value="fr">Français</option><option value="en">English</option></select></label>
+      <div class="set-group" data-i18n="html.grpScan">Scan</div>
+      <button class="set-row" type="button" data-set="new"><svg class="ico"><use href="#i-plus"/></svg><span><b data-i18n="html.nouvellesCartes">Nouvelles cartes</b><small data-i18n="html.etatLangueEtEditionPar">État, langue et édition par défaut</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="scan"><svg class="ico"><use href="#i-scan"/></svg><span><b data-i18n="html.scanEtExport">Scan et export</b><small data-i18n="html.pepiteSonsPrixPhotosDiagnostic">Pépite, sons, prix, photos, diagnostic</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <button class="set-row" type="button" data-set="offline"><svg class="ico"><use href="#i-download"/></svg><span><b data-i18n="html.jeuxHorsConnexion">Jeux hors connexion</b><small data-i18n="html.basesGardeesSurLeTelephone">Bases gardées sur le téléphone</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
+      <div class="set-group" data-i18n="html.grpRangement">Rangement</div>
+      <button class="set-row" type="button" data-set="loc"><svg class="ico"><use href="#i-box"/></svg><span><b data-i18n="html.emplacements">Emplacements</b><small data-i18n="html.classeursBoitesEtCodesDes">Classeurs, boîtes et codes des commentaires</small></span><svg class="ico go"><use href="#i-chev"/></svg></button>
     </nav>
     <div class="list-back set-back" id="setBack"><button class="btn small icon-only" type="button" id="setBackBtn" aria-label="Retour aux réglages" title="Retour" data-i18n-attr="aria-label:html.retourAuxReglages;title:html.retour"><svg class="ico"><use href="#i-back"/></svg></button><span class="list-back-title" id="setBackTitle" data-i18n="html.reglages">Réglages</span></div>
 
@@ -706,7 +709,7 @@
 
 <script src="vendor/ort/ort.min.js"></script>
 <script src="vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=165"></script>
+<script type="module" src="app.js?v=169"></script>
   <div class="notif-pop" id="notifPop" hidden><div class="notif-box" role="dialog" aria-modal="true" aria-labelledby="notifTitle">
     <div class="notif-hd"><b id="notifTitle" data-i18n="html.notifications">Notifications</b><button class="notif-close" id="notifClose" type="button" aria-label="Fermer les notifications" data-i18n-attr="aria-label:html.fermerLesNotifications"><svg class="ico"><use href="#i-x"/></svg></button></div>
     <div class="notif-body" id="notifList"></div>

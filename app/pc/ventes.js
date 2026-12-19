@@ -101,7 +101,7 @@ function saleTab() {
   const all = onSale(), d = doubles(), list = all.filter((i) => pf === "all" || i.status === pf).sort((a, b) => (cote(b) ?? 0) - (cote(a) ?? 0));
   const n = (k) => all.filter((i) => i.status === k).reduce((a, i) => a + i.qty, 0), v = (k) => all.filter((i) => i.status === k).reduce((a, i) => a + (i.price ?? cote(i) ?? 0) * i.qty, 0);
   const shown = list.slice(0, 200);
-  return `<p class="faint" style="font-size:12px;margin:12px 0 -6px">${_t("pc.montantsAuPrixDemandeMon")}</p><div class="pfcards">${["cm", "ebay", "vinted", "avendre"].map((k) => `<button class="pfc${pf === k ? " on" : ""}" data-pf="${k}">${logo(k)}<span><b>${n(k).toLocaleString(LOCALE)}</b><small>${PF[k]} · ${eur(v(k))}</small></span></button>`).join("")}
+  return `<div style="display:flex;justify-content:flex-end;margin:10px 0 -4px"><a class="btn sm" href="#io/import?mode=stock">${_t("pc.majStockCardmarket")}</a></div><p class="faint" style="font-size:12px;margin:12px 0 -6px">${_t("pc.montantsAuPrixDemandeMon")}</p><div class="pfcards">${["cm", "ebay", "vinted", "avendre"].map((k) => `<button class="pfc${pf === k ? " on" : ""}" data-pf="${k}">${logo(k)}<span><b>${n(k).toLocaleString(LOCALE)}</b><small>${PF[k]} · ${eur(v(k))}</small></span></button>`).join("")}
       <button class="pfc${pf === "all" ? " on" : ""}" data-pf="all"><span>${_t("pc.tout2", all.reduce((a, i) => a + i.qty, 0).toLocaleString(LOCALE), eur(all.reduce((a, i) => a + (i.price ?? cote(i) ?? 0) * i.qty, 0)))}</span></button></div>
     ${ebayBar()}
     ${d.length ? `<div class="issuebar"><i>!</i><div>${_t("pc.antiDoubleVenteCarteEn", d.length, d.length > 1 ? "s" : "", d.slice(0, 4).map((l) => `${esc(l[0].name)} (${l.map((i) => PF[i.status]).join(" + ")})`).join(" · "), d.length > 4 ? "…" : "")}</div></div>` : ""}
@@ -303,7 +303,8 @@ export function renderVentes() {
   else if (tab === "ship") shipPoll();   // revenu sur l'onglet : la relecture régulière reprend
 }
 /** à l'ouverture de la page : relit la relève et note seul ce qui est sûr */
-export async function openVentes() {
+export async function openVentes(t) {
+  if (["ship", "sale", "bilan"].includes(t)) tab = t;   // onglet choisi dans le menu (Vendre / Chiffres)
   relLoaded = false; renderVentes();
   sellerReady().then((s) => { EB.st = s; if (tab === "sale") renderVentes(); }).catch(() => { EB.st = { connected: false }; });
   ebayRelSales();

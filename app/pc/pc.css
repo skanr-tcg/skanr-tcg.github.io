@@ -728,3 +728,20 @@ mark{background:rgba(47,211,255,.25);color:var(--ink);padding:0 1px}
 /* --- Historique (historique.js) --- */
 #view-historique .hrow.hdone{opacity:.55}
 #view-historique .box{margin-top:12px}
+
+/* --- navigation à 5 menus (pc.js › GROUPES) : onglets du menu, Importer et Historique en haut --- */
+/* onglet actif : trait fin biseauté (choix du 2026-12-19, à la place de la mâchoire) */
+.status-tabs button.on::after,.games button.on::before{-webkit-mask:none;mask:none;height:3px;bottom:0;background:var(--o);clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.grp-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 18px;flex-wrap:wrap}
+.grp-tabs[hidden]{display:none}
+.grp-tabs a{position:relative;display:flex;align-items:center;gap:8px;padding:12px 16px 11px;font:800 italic 15px var(--ft);text-transform:uppercase;color:var(--muted);text-decoration:none}
+.grp-tabs a:hover,.grp-tabs a.on{color:var(--ink)}
+.grp-tabs a.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;background:var(--o);clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.grp-tabs .n{font:700 11px var(--f);font-style:normal;background:var(--o);color:#03141c;padding:1px 6px}
+.grp-tabs .n[hidden]{display:none}
+#vTabs,#ioTabs{display:none!important}
+.top .ibtn{width:36px;height:36px;display:grid;place-items:center;border:1.5px solid var(--line-2);color:var(--muted)}
+.top .ibtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.top .ibtn:hover,.top .ibtn.on{color:var(--o);border-color:var(--o)}
+#view-reglages[data-grp="compte"] .sec2[data-grp]:not([data-grp="compte"]),#view-reglages[data-grp="prix"] .sec2[data-grp]:not([data-grp="prix"]),
+#view-reglages[data-grp="rangement"] .sec2[data-grp]:not([data-grp="rangement"]),#view-reglages[data-grp="connexions"] .sec2[data-grp]:not([data-grp="connexions"]){display:none}

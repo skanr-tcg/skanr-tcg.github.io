@@ -77,13 +77,8 @@
     <nav class="nav">
       <a href="#home" data-v="home" data-i18n="pc.accueil"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Accueil</a>
       <a href="#collection" data-v="collection" data-i18n="pc.collection"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="5" rx="1"/></svg>Collection</a>
-      <a href="#io/export" data-v="io" data-i18n="pc.importExport"><svg viewBox="0 0 24 24"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Import / Export</a>
-      <a href="#ventes" data-v="ventes" data-i18n="pc.ventes"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Ventes</a>
-      <a href="#photos" data-v="photos" data-i18n="pc.photos"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Photos</a>
-      <a href="#compta" data-v="compta" id="navCompta" hidden data-i18n="pc.comptabilite"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8"/></svg>Comptabilité</a>
-      <a href="#listes" data-v="listes" data-i18n="pc.listes"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>Listes</a>
-      <a href="#historique" data-v="historique" data-i18n="core.histTitre"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Historique</a>
-      <a href="#sessions" data-v="sessions" data-i18n="pc.sessionsDeScan"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 6h4M9 11h6M9 15h6"/></svg>Sessions de scan</a>
+      <a href="#io/export" data-v="vendre" data-i18n="pc.navVendre"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Vendre</a>
+      <a href="#ventes/bilan" data-v="chiffres" data-i18n="pc.navChiffres"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Chiffres</a>
       <a href="#reglages" data-v="reglages" data-i18n="pc.reglages"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Réglages</a>
     </nav>
     <div class="side-foot"><span id="syncTxt" data-i18n="pc.connexion2">Connexion…</span> · <button class="lnk" id="reload" title="Tout relire depuis le serveur" data-i18n-attr="title:pc.toutRelireDepuisLeServeur">↻</button> · <button class="lnk" id="keysBtn" title="Raccourcis clavier (?)" data-i18n-attr="title:pc.raccourcisClavier2">⌨</button></div>
@@ -92,10 +87,13 @@
     <header class="top">
       <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" placeholder="Nom, code de set, extension…" data-i18n-attr="placeholder:pc.nomCodeDeSetExtension"><span class="kbd">Ctrl K</span></label>
       <div class="games" id="games"></div>
+      <button class="btn ghost sm" id="topImport" data-i18n="pc.importer">Importer</button>
+      <a class="ibtn" id="topHist" href="#historique" title="Historique : annuler une action" data-i18n-attr="title:pc.topHistTitre"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></a>
       <div class="who"><span id="who"></span><button class="btn ghost sm" id="logout" data-i18n="pc.seDeconnecter">Se déconnecter</button></div>
     </header>
     <div class="loadbar" id="loadbar" hidden></div>
     <div class="content" id="content">
+      <div class="grp-tabs" id="grpTabs" hidden></div>
 
       <!-- ===== Accueil ===== -->
       <section id="view-home" hidden><div id="homeBody"></div></section>
@@ -166,11 +164,11 @@
       <!-- ===== Réglages ===== -->
       <section id="view-reglages" hidden>
         <div class="head"><h1 data-i18n="pc.reglages">Réglages</h1><small class="faint" id="rgSaved" style="margin-left:auto"></small></div>
-        <section class="sec2"><h2 data-i18n="pc.compte">Compte</h2><div id="rgCompte"></div></section>
-        <section class="sec2"><h2>Langue · Language</h2><p data-i18n="pc.langueDuSiteEtAppli">Langue du site et de l'appli, gardée dans ton compte.</p><select id="rgLang" class="tsel" aria-label="Langue · Language"><option value="fr">Français</option><option value="en">English</option></select></section>
-        <section class="sec2"><h2 data-i18n="pc.prixReleves">Prix relevés</h2><p data-i18n="pc.lePrixAfficheParAppli">Le prix affiché par l'appli au scan vient de la dernière lecture de la fiche Cardmarket. Tant que ce site est ouvert (avec un onglet Cardmarket connecté), l'extension relit une à une les cartes de ta collection dont le prix a plus de 48 h, en commençant par celles en vente : seulement dans les 20 min qui suivent une page Cardmarket que tu as ouverte, une fiche toutes les 25 à 45 s, jamais pendant l'Auto-Pricing, pause au moindre contrôle anti-robot.</p>
+        <section class="sec2" data-grp="compte"><h2 data-i18n="pc.compte">Compte</h2><div id="rgCompte"></div></section>
+        <section class="sec2" data-grp="compte"><h2>Langue · Language</h2><p data-i18n="pc.langueDuSiteEtAppli">Langue du site et de l'appli, gardée dans ton compte.</p><select id="rgLang" class="tsel" aria-label="Langue · Language"><option value="fr">Français</option><option value="en">English</option></select></section>
+        <section class="sec2" data-grp="prix"><h2 data-i18n="pc.prixReleves">Prix relevés</h2><p data-i18n="pc.lePrixAfficheParAppli">Le prix affiché par l'appli au scan vient de la dernière lecture de la fiche Cardmarket. Tant que ce site est ouvert (avec un onglet Cardmarket connecté), l'extension relit une à une les cartes de ta collection dont le prix a plus de 48 h, en commençant par celles en vente : seulement dans les 20 min qui suivent une page Cardmarket que tu as ouverte, une fiche toutes les 25 à 45 s, jamais pendant l'Auto-Pricing, pause au moindre contrôle anti-robot.</p>
           <div id="rgPrixBody"></div></section>
-        <section class="sec2"><h2 data-i18n="pc.emplacements">Emplacements</h2><p data-i18n="pc.tesBoitesClasseursEtRacks">Tes boîtes, classeurs et racks : proposés dans la fiche de chaque carte, les filtres et la vue Classeur. Le préfixe d'un classeur est celui de tes commentaires Cardmarket (CM5 → pages CM5-01, CM5-02…). Glisse une ligne pour changer l'ordre.</p>
+        <section class="sec2" data-grp="rangement"><h2 data-i18n="pc.emplacements">Emplacements</h2><p data-i18n="pc.tesBoitesClasseursEtRacks">Tes boîtes, classeurs et racks : proposés dans la fiche de chaque carte, les filtres et la vue Classeur. Le préfixe d'un classeur est celui de tes commentaires Cardmarket (CM5 → pages CM5-01, CM5-02…). Glisse une ligne pour changer l'ordre.</p>
           <div class="rgdet" id="rgDet" hidden></div>
           <div class="locs" id="rgLocs"></div>
           <div class="ctl" style="margin-top:10px"><button class="btn ghost sm" id="rgAdd" data-i18n="pc.ajouterUnEmplacement">+ Ajouter un emplacement</button><button class="btn primary sm" id="lblBtn" data-i18n="pc.imprimerDesEtiquettes">Imprimer des étiquettes</button></div>
@@ -190,14 +188,14 @@
             <div class="ctl" style="margin-top:10px"><span id="lbSum" class="faint" style="font-size:12.5px"></span><span style="flex:1"></span><button class="btn ghost sm" id="lbClose" data-i18n="pc.fermer">Fermer</button><button class="btn primary sm" id="lbPrint" data-i18n="pc.imprimer">Imprimer</button></div>
           </div>
         </section>
-        <section class="sec2"><h2 data-i18n="pc.prix2">Prix</h2><p data-i18n="pc.laRegleDePrixBase|pc.etSertChaqueExportAuto">La règle de prix (base, pourcentage, arrondi, minimum par rareté) se règle dans <a href="#io/export" data-i18n="pc.export">Export</a> et sert à chaque export. L'Auto-Pricing de l'extension SkanR garde ses propres réglages.</p></section>
-        <section class="sec2"><h2>eBay</h2><p data-i18n="pc.relieTonCompteVendeurEbay">Relie ton compte vendeur eBay pour publier des annonces et suivre tes ventes depuis SkanR. Tu donnes ton accord sur eBay : SkanR ne voit jamais ton mot de passe, et tu peux délier le compte à tout moment.</p>
+        <section class="sec2" data-grp="prix"><h2 data-i18n="pc.prix2">Prix</h2><p data-i18n="pc.laRegleDePrixBase|pc.etSertChaqueExportAuto">La règle de prix (base, pourcentage, arrondi, minimum par rareté) se règle dans <a href="#io/export" data-i18n="pc.export">Export</a> et sert à chaque export. L'Auto-Pricing de l'extension SkanR garde ses propres réglages.</p></section>
+        <section class="sec2" data-grp="connexions"><h2>eBay</h2><p data-i18n="pc.relieTonCompteVendeurEbay">Relie ton compte vendeur eBay pour publier des annonces et suivre tes ventes depuis SkanR. Tu donnes ton accord sur eBay : SkanR ne voit jamais ton mot de passe, et tu peux délier le compte à tout moment.</p>
           <div id="rgEbay"></div></section>
-        <section class="sec2"><h2 data-i18n="pc.alertesDeCommandes">Alertes de commandes</h2><p data-i18n="pc.quandExtensionReleveUneNouvelle">Quand l'extension relève une nouvelle commande payée sur Cardmarket, SkanR te prévient : notification de l'ordinateur et, si tu veux, message sur ton salon Discord. Le site doit être ouvert (même en arrière-plan) ; le nom de l'acheteur n'est jamais envoyé.</p>
+        <section class="sec2" data-grp="connexions"><h2 data-i18n="pc.alertesDeCommandes">Alertes de commandes</h2><p data-i18n="pc.quandExtensionReleveUneNouvelle">Quand l'extension relève une nouvelle commande payée sur Cardmarket, SkanR te prévient : notification de l'ordinateur et, si tu veux, message sur ton salon Discord. Le site doit être ouvert (même en arrière-plan) ; le nom de l'acheteur n'est jamais envoyé.</p>
           <div id="rgAlert"></div></section>
-        <section class="sec2"><h2 data-i18n="pc.appliSurTonTelephone">L'appli sur ton téléphone</h2><p data-i18n="pc.leMemeCompteTesScans">Le même compte : tes scans arrivent ici, tes photos aussi.</p>
+        <section class="sec2" data-grp="connexions"><h2 data-i18n="pc.appliSurTonTelephone">L'appli sur ton téléphone</h2><p data-i18n="pc.leMemeCompteTesScans">Le même compte : tes scans arrivent ici, tes photos aussi.</p>
           <a class="lqr in" href="../" title="Ouvrir l'appli SkanR" data-i18n-attr="title:pc.ouvrirAppliSkanr"><img src="../icons/qr-appli.svg" alt="QR code de l'appli SkanR" width="104" height="104" data-i18n-attr="alt:pc.qrCodeDeAppliSkanr"><span><b data-i18n="pc.scanneCeCodeAvecTon">Scanne ce code avec ton téléphone</b><small data-i18n-html="pc.ouOuvreSkanrTcgGithub">ou ouvre <u>skanr-tcg.github.io</u> dans Safari ou Chrome, puis « Sur l'écran d'accueil » pour l'installer.</small></span></a></section>
-        <section class="sec2"><h2 data-i18n="pc.liensDePartage">Liens de partage</h2><p data-i18n="pc.lesLiensEnLectureSeule">Les liens en lecture seule que tu as créés (Collection › Partager, ou une liste). Chacun montre une copie figée des cartes ; supprime-le pour qu'il ne s'ouvre plus.</p>
+        <section class="sec2" data-grp="connexions"><h2 data-i18n="pc.liensDePartage">Liens de partage</h2><p data-i18n="pc.lesLiensEnLectureSeule">Les liens en lecture seule que tu as créés (Collection › Partager, ou une liste). Chacun montre une copie figée des cartes ; supprime-le pour qu'il ne s'ouvre plus.</p>
           <div id="rgShares"></div></section>
       </section>
     </div>
