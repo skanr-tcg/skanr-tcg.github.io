@@ -91,6 +91,18 @@ export function startCollectionPoll() {
   clearTimeout(pollT); pollT = setTimeout(pollItems, POLL);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollItems(); });   // onglet revenu : tout de suite
 }
+/* base d'un jeu qui n'a pas pu se charger (réseau) : sans elle, ni images ni cotes → nouvel essai toutes les 20 s, puis réaffichage */
+let retryT = null;
+function retryMissingBases() {
+  const miss = [...new Set(S.items.map((i) => i.game))].filter((g) => GAMES[g] && !dataFor(g));
+  if (!miss.length || retryT) return;
+  retryT = setTimeout(async () => {
+    retryT = null;
+    const got = await Promise.all(miss.map((g) => loadGame(g).then(() => 1, () => 0)));
+    if (got.some(Boolean)) { VER.clear(); changed(); }
+    retryMissingBases();
+  }, 20000);
+}
 export function loadAll({ full = false } = {}) { return loadingP || (loadingP = doLoad(full).finally(() => { loadingP = null; })); }
 async function doLoad(full) {
   setSync(_t("pc.chargement")); $("loadbar").hidden = false;
@@ -111,6 +123,7 @@ async function doLoad(full) {
   const [{ data: locs }, { data: ss }] = await side;
   S.locations = locs || []; S.sessions = ss || [];
   await Promise.all([...new Set(S.items.map((i) => i.game))].map((g) => loadGame(g).catch(() => null)));
+  retryMissingBases();
   $("loadbar").hidden = true; setSync(_t("pc.synchronise", new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })));
   changed();
 }

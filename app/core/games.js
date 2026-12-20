@@ -31,14 +31,24 @@ const DB = {}, loading = {};
 /** Charge la base d'un jeu une seule fois (promesse partagée). */
 export function loadGame(g) {
   if (!GAMES[g]) return Promise.resolve(null);
+  if (DB[g]) return Promise.resolve(DB[g]);
+  // base lourde (Yu-Gi-Oh ~5 Mo) : une coupure ou une lecture interrompue ne doit pas laisser la page sans images ni cotes
+  // jusqu'au prochain rechargement → 3 essais, puis l'échec n'est pas gardé (l'appel suivant réessaie)
   if (!loading[g]) loading[g] = (async () => {
-    let r = await fetch(new URL("data/" + GAMES[g].file, ROOT)).catch(() => null);
-    if (!r?.ok && !ONLINE) r = await fetch("https://skanr-tcg.github.io/data/" + GAMES[g].file).catch(() => null);   // en local sans bases
-    if (!r?.ok) throw new Error(`Base ${GAMES[g].name} indisponible`);
-    const D = await r.json();
-    for (const l of Object.values(D.prints || {})) for (const e of l) e[2] = fixRar(e[2]);
-    return (DB[g] = D);
-  })();
+    let err;
+    for (let k = 0; k < 3; k++) {
+      if (k) await new Promise((ok) => setTimeout(ok, 1500 * k));
+      try {
+        let r = await fetch(new URL("data/" + GAMES[g].file, ROOT)).catch(() => null);
+        if (!r?.ok && !ONLINE) r = await fetch("https://skanr-tcg.github.io/data/" + GAMES[g].file).catch(() => null);   // en local sans bases
+        if (!r?.ok) throw new Error(`Base ${GAMES[g].name} indisponible`);
+        const D = await r.json();
+        for (const l of Object.values(D.prints || {})) for (const e of l) e[2] = fixRar(e[2]);
+        return (DB[g] = D);
+      } catch (e) { err = e; }
+    }
+    throw err;
+  })().catch((e) => { delete loading[g]; throw e; });
   return loading[g];
 }
 export const dataFor = (g) => DB[g] || null;
