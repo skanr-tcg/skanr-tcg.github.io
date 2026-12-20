@@ -78,7 +78,7 @@ export async function renderSessions() {
   if (!cur || !SES.some((s) => s.id === cur)) cur = SES[0]?.id || null;
   list(); detail(); tick();
   // bases des jeux des sessions qui ne sont pas encore dans la collection (ex. Magic) : chargées puis la page se redessine
-  const need = [...new Set(SES.flatMap((s) => (s.items || []).map((it) => it?.game).filter(Boolean)))].filter((g) => GAMES[g] && !dataFor(g));
+  const need = [...new Set(SES.flatMap((s) => rowsOf(s).map((r) => r.game)))].filter((g) => GAMES[g] && !dataFor(g));   // jeu absent = Yu-Gi-Oh (comme fromSession)
   if (need.length) { await Promise.all(need.map((g) => loadGame(g).catch(() => null))); list(); detail(true); }
 }
 
