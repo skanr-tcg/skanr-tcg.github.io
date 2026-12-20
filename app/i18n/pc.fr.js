@@ -353,6 +353,8 @@ export default {
   "pc.powerseller": "Powerseller",
   "pc.lectureImpossible": "lecture impossible",
   "pc.pasDeLecture": "<i></i>Pas de lecture",
+  "pc.lirePrixCardmarket": "Lire les prix Cardmarket",
+  "pc.encartALaDemande": "Les offres sont lues sur Cardmarket seulement quand tu cliques (une demande par carte).",
   "pc.lectureDeLaFicheCardmarket": "<i></i>Lecture de la fiche Cardmarket…",
   "pc.plancherMinimumOffresEtatEt": "{0}, plancher {1}, minimum {2} offres{3} · état {4} et mieux{5}",
   "pc.ajouteLaFin": "« {0} » ajouté à la fin",

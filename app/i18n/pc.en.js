@@ -354,6 +354,8 @@ export default {
   "pc.powerseller": "Powerseller",
   "pc.lectureImpossible": "can't read",
   "pc.pasDeLecture": "<i></i>Not read",
+  "pc.lirePrixCardmarket": "Read Cardmarket prices",
+  "pc.encartALaDemande": "Offers are read from Cardmarket only when you click (one request per card).",
   "pc.lectureDeLaFicheCardmarket": "<i></i>Reading the Cardmarket page…",
   "pc.plancherMinimumOffresEtatEt": "{0}, floor {1}, minimum {2} offers{3} · condition {4} and better{5}",
   "pc.ajouteLaFin": "“{0}” added at the end",

@@ -1,9 +1,10 @@
 import { _t, LOCALE } from "../i18n/i18n.js?v=1";
 /* SkanR sur ordinateur — encart de prix « Auto-Pricing » de la fiche carte (maquette app/web/maquette-encart-prix.html).
-   À l'ouverture de la fiche : l'extension lit la fiche Cardmarket filtrée (langue, 1re édition, foil, non signée), dans
+   Sur ton clic (« Lire les prix Cardmarket », jamais à l'ouverture de la fiche ni en passant d'une carte à l'autre :
+   erreur 1015 de Cloudflare le 2026-12-20, trop de demandes) : l'extension lit la fiche Cardmarket filtrée (langue, 1re édition, foil, non signée), dans
    un onglet Cardmarket déjà ouvert ; on applique les règles de l'Auto-Pricing de l'extension (core/prix.js), on montre
    les offres et la grille par état, et on garde le relevé (chiffres seulement) dans prix_releves pour l'appli mobile.
-   Une lecture par fiche ouverte ; l'extension garde la même fiche 10 min. */
+   Une lecture par clic ; une carte déjà lue se réaffiche sans nouvelle demande ; l'extension garde la même fiche 10 min. */
 import { GAMES, onCardmarket } from "../core/games.js";
 import { cmIdOf } from "../core/csv.js";
 import { autoPricing, grilleEtats, descRegle, offresPartagees, ageTexte, ETATS, CM_LANG_ID, REGLES_DEFAUT } from "../core/prix.js";
@@ -32,10 +33,10 @@ export async function saveReleve(it, lang, rep) {
     at: new Date(rep.at || Date.now()).toISOString(), offres: offresPartagees(rep.offres), user_id: S.user.id }).then(() => {}, () => {});
 }
 
-export const encartHtml = (it) => onCardmarket(it.game) && cmIdOf(it) ? `<div class="apx" id="apBox" data-id="${esc(it.id)}"><div class="aph"><h4>Auto-Pricing</h4><span class="live wait">${_t("pc.lectureDeLaFicheCardmarket")}</span></div></div>` : "";
+export const encartHtml = (it) => onCardmarket(it.game) && cmIdOf(it) ? `<div class="apx" id="apBox" data-id="${esc(it.id)}"><div class="aph"><h4>Auto-Pricing</h4></div></div>` : "";
 
 /** Lit la fiche (et la fiche anglaise si « + anglais ») puis dessine l'encart. */
-export async function remplirEncart(it, { relire = false } = {}) {
+export async function remplirEncart(it, { relire = false, lire = false } = {}) {
   const box = document.getElementById("apBox"); if (!box || box.dataset.id !== it.id) return;
   const t = ++jeton, o = opts(), g = GAMES[it.game]?.cm || "YuGiOh", lang = it.lang || "French";
   const q = { jeu: g, id: String(cmIdOf(it)), premiere: firstEd(it), foil: !!it.foil, relire };
@@ -43,6 +44,8 @@ export async function remplirEncart(it, { relire = false } = {}) {
   const cle = JSON.stringify([q.jeu, q.id, q.premiere, q.foil, lang, o.anglais]);
   const m = !relire && MEMO.get(cle);
   if (m) return dessiner(it, m.rep, m.en);
+  if (!lire && !relire) return dessinerAttente(it);   // pas de clic : aucune demande à Cardmarket
+  box.innerHTML = `<div class="aph"><h4>Auto-Pricing</h4><span class="live wait">${_t("pc.lectureDeLaFicheCardmarket")}</span></div>`;
   const rep = await ficheOffres({ ...q, langue: String(CM_LANG_ID[lang] || 2) });
   let en = null;
   if (rep.ok && o.anglais && lang !== "English") en = await ficheOffres({ ...q, langue: "1" });
@@ -52,6 +55,13 @@ export async function remplirEncart(it, { relire = false } = {}) {
   if (!rep.cache) { saveReleve(it, lang, rep); if (en?.ok && !en.cache) saveReleve(it, "English", en); }
   saveRegles(rep.regles);
   dessiner(it, rep, en?.ok ? en : null);
+}
+
+function dessinerAttente(it) {
+  const box = document.getElementById("apBox");
+  box.innerHTML = `<div class="aph"><h4>Auto-Pricing</h4><button class="refresh" data-ap="lire">${_t("pc.lirePrixCardmarket")}</button></div>
+    <p class="apmsg">${_t("pc.encartALaDemande")}</p>`;
+  lier(it);
 }
 
 function dessinerErreur(it, rep) {
@@ -89,7 +99,8 @@ function lier(it) {
   const box = document.getElementById("apBox"); if (!box) return;
   box.onclick = (e) => {
     const b = e.target.closest("[data-ap],[data-tog]"); if (!b) return;
-    if (b.dataset.tog) { const o = opts(); o[b.dataset.tog] = !o[b.dataset.tog]; if (b.dataset.tog === "sousPro" && o.sousPro) o.proSeul = false; if (b.dataset.tog === "proSeul" && o.proSeul) o.sousPro = false; setOpts(o); remplirEncart(it); return; }
+    if (b.dataset.tog) { const o = opts(); o[b.dataset.tog] = !o[b.dataset.tog]; if (b.dataset.tog === "sousPro" && o.sousPro) o.proSeul = false; if (b.dataset.tog === "proSeul" && o.proSeul) o.sousPro = false; setOpts(o); remplirEncart(it, { lire: true }); return; }
+    if (b.dataset.ap === "lire") { remplirEncart(it, { lire: true }); return; }
     if (b.dataset.ap === "relire") { box.querySelector(".live")?.classList.add("wait"); remplirEncart(it, { relire: true }); return; }
     if (b.dataset.ap === "mettre") { const v = (+b.dataset.c / 100); patch(it, { price: v }); const f = document.querySelector('#dBody [data-k="price"]'); if (f) f.value = v.toFixed(2); toast(_t("pc.prixMis", eur(v))); }
   };

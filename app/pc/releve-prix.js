@@ -83,8 +83,13 @@ export function dessiner() {
 }
 
 // Une seule boucle pour tout le navigateur : les autres onglets SkanR attendent le verrou (repris si l'onglet se ferme).
+// COUPÉE le 2026-12-20 : avec elle, toi et un ami avez eu l'erreur 1015 de Cloudflare (trop de demandes) sur Cardmarket.
+// Les prix se lisent seulement à la demande (encart de la fiche carte). Pour la remettre : RELECTURE_AUTO = true, et
+// enlever le refus de msg.auto dans releve-fond.js (extension).
+const RELECTURE_AUTO = false;
 export function startRelevePrix() {
   const lancer = () => { chef = true; planifier(60e3); return new Promise(() => {}); };   // verrou gardé tant que l'onglet vit
-  if (navigator.locks) { E.etat = _t("pc.enAttente"); navigator.locks.request("skanr-releve-prix", lancer); } else lancer();
+  if (!RELECTURE_AUTO) E.etat = _t("pc.desactivee");
+  else if (navigator.locks) { E.etat = _t("pc.enAttente"); navigator.locks.request("skanr-releve-prix", lancer); } else lancer();
   setInterval(() => { const el = document.getElementById("rgPrixBody"); if (el?.offsetParent && !el.contains(document.activeElement)) dessiner(); }, 5000);
 }
