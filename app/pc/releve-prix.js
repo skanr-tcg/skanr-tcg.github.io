@@ -3,8 +3,10 @@ import { _t, LOCALE } from "../i18n/i18n.js?v=1";
    Tant que le site est ouvert, il fait relire par l'extension, une à une, les cartes de la collection dont le relevé
    manque ou a plus de 48 h : d'abord celles en vente, puis les plus récemment ajoutées. Même lecture que l'encart de la
    fiche carte (une fiche Cardmarket filtrée, dans l'onglet Cardmarket déjà ouvert, avec ta session).
-   Prudence : une fiche toutes les 25 à 45 s, plafond par jour (réglable), rien pendant que l'Auto-Pricing ou une page
-   de stock tourne, pause de 35 min au premier contrôle anti-robot. Réglage et état : page Réglages, « Prix relevés ». */
+   Prudence (erreur 1015 de Cloudflare le 2026-12-20 : trop de demandes depuis ton adresse) : une seule boucle même avec
+   plusieurs onglets SkanR ouverts, une fiche toutes les 2 à 3 min, plafond par jour (réglable), rien pendant que tu
+   navigues sur Cardmarket ni pendant l'Auto-Pricing ou une page de stock, arrêt de 6 h au premier refus de Cardmarket.
+   Réglage et état : page Réglages, « Prix relevés ». */
 import { S, sb, esc } from "./store.js";
 import { cmIdOf } from "../core/csv.js";
 import { GAMES, onCardmarket } from "../core/games.js";
@@ -12,17 +14,17 @@ import { CM_LANG_ID } from "../core/prix.js";
 import { ficheOffres } from "./releve.js";
 import { saveReleve, firstEd } from "./encart-prix.js";
 
-const CLE = "pc-releve-prix", AGE_MAX = 48 * 3600e3, PAUSE = [25000, 45000];
+const CLE = "pc-releve-prix", AGE_MAX = 48 * 3600e3, PAUSE = [120e3, 180e3], PAUSE_REFUS = 6 * 3600e3;
 const VENTE = new Set(["cm", "avendre", "ebay", "vinted"]);
-export const reglage = () => { try { return { actif: true, parJour: 300, ...JSON.parse(localStorage.getItem(CLE) || "{}") }; } catch { return { actif: true, parJour: 300 }; } };
+export const reglage = () => { try { return { actif: true, parJour: 120, ...JSON.parse(localStorage.getItem(CLE) || "{}") }; } catch { return { actif: true, parJour: 120 }; } };
 export const setReglage = (r) => { localStorage.setItem(CLE, JSON.stringify({ ...reglage(), ...r })); planifier(1000); dessiner(); };
 const jour = () => new Date().toISOString().slice(0, 10);
 const faits = () => { try { const o = JSON.parse(localStorage.getItem(CLE + "-jour") || "{}"); return o.j === jour() ? o.n : 0; } catch { return 0; } };
 const compter = () => localStorage.setItem(CLE + "-jour", JSON.stringify({ j: jour(), n: faits() + 1 }));
 
 const E = { file: [], construiteA: 0, aJour: 0, total: 0, etat: _t("pc.enAttente"), dernier: "", prochaine: 0 };
-let minuteur = null;
-const planifier = (ms) => { clearTimeout(minuteur); E.prochaine = Date.now() + ms; minuteur = setTimeout(tour, ms); };
+let minuteur = null, chef = false;   // chef : cet onglet tient le verrou (seul à relire)
+const planifier = (ms) => { if (!chef) return; clearTimeout(minuteur); E.prochaine = Date.now() + ms; minuteur = setTimeout(tour, ms); };
 const cle = (it) => [it.game, cmIdOf(it), it.lang || "French", firstEd(it), !!it.foil].join("|");
 
 /** Cartes à relire : collection (pas vendues), avec identifiant Cardmarket ; relevé absent ou de plus de 48 h. */
@@ -62,7 +64,8 @@ async function tour() {
     }
     E.file.unshift(it);   // pas lue : on la reprendra
     E.etat = _t("pc.enPause", rep.message || _t("pc.lectureImpossible"));
-    return planifier(rep.raison === "controle" || rep.raison === "pause" ? 35 * 60e3 : rep.raison === "occupe" ? 3 * 60e3 : rep.raison === "inactif" ? 2 * 60e3 : rep.raison === "introuvable" || rep.raison === "pas-fiche" ? (E.file.shift(), 30e3) : 5 * 60e3);
+    if (rep.raison === "controle" || rep.raison === "pause") return planifier(Math.max(rep.jusqua ? rep.jusqua - Date.now() : 0, rep.raison === "controle" ? PAUSE_REFUS : 35 * 60e3));
+    return planifier(rep.raison === "occupe" || rep.raison === "navigation" ? 3 * 60e3 : rep.raison === "inactif" ? 2 * 60e3 : rep.raison === "introuvable" || rep.raison === "pas-fiche" ? (E.file.shift(), 30e3) : 5 * 60e3);
   } catch (e) { E.etat = "erreur : " + (e.message || e); planifier(10 * 60e3); }
   finally { dessiner(); }
 }
@@ -76,7 +79,12 @@ export function dessiner() {
       <span class="faint">${_t("pc.aujourdHuiJourCartesReste", faits(), E.aJour, E.total || "—", E.file.length)}</span></div>
     <p class="faint">${_t("pc.etat2", esc(E.etat), E.dernier ? _t("pc.derniere", esc(E.dernier)) : "", r.actif && E.prochaine ? _t("pc.prochaineDans", s) : "")}</p>`;
   el.querySelector("#rpActif").onchange = (e) => setReglage({ actif: e.target.checked });
-  el.querySelector("#rpJour").onchange = (e) => setReglage({ parJour: Math.max(20, Math.min(2000, +e.target.value || 300)) });
+  el.querySelector("#rpJour").onchange = (e) => setReglage({ parJour: Math.max(20, Math.min(2000, +e.target.value || 120)) });
 }
 
-export function startRelevePrix() { planifier(60e3); setInterval(() => { const el = document.getElementById("rgPrixBody"); if (el?.offsetParent && !el.contains(document.activeElement)) dessiner(); }, 5000); }
+// Une seule boucle pour tout le navigateur : les autres onglets SkanR attendent le verrou (repris si l'onglet se ferme).
+export function startRelevePrix() {
+  const lancer = () => { chef = true; planifier(60e3); return new Promise(() => {}); };   // verrou gardé tant que l'onglet vit
+  if (navigator.locks) { E.etat = _t("pc.enAttente"); navigator.locks.request("skanr-releve-prix", lancer); } else lancer();
+  setInterval(() => { const el = document.getElementById("rgPrixBody"); if (el?.offsetParent && !el.contains(document.activeElement)) dessiner(); }, 5000);
+}
