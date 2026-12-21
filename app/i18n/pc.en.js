@@ -1319,6 +1319,7 @@ export default {
   "pc.iaRgIndispo": "List unavailable: {0}",
   "pc.iaConnecter": "Connect your AI",
   "pc.iaConnecterAide": "Connect Claude or ChatGPT to your collection: guide and examples",
+  "pc.iaVoirGuide": "Claude, ChatGPT · see the guide",
   "pc.iaEx": "Usage examples",
   "pc.iaExAide": "Typical conversations. Cards and prices are made up for the example.",
   "pc.iaToi": "You",

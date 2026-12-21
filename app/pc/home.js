@@ -14,7 +14,7 @@ const extBanner = () => extensionFound()
   : `<a class="extban" href="extension.html"><img src="../icons/icon-192.png" alt=""><span>${_t("pc.extensionSkanrPourCardmarketInstaller")}</span></a>`;
 
 /** à côté : relier son IA à SkanR (guide et exemples, page publique) */
-const iaBanner = () => `<a class="extban" href="ia.html" title="${_t("pc.iaConnecterAide")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span><b>${_t("pc.iaConnecter")}</b><small>Claude, ChatGPT</small></span></a>`;
+const iaBanner = () => `<a class="extban${extensionFound() ? " on" : ""}" href="ia.html" title="${_t("pc.iaConnecterAide")}"><img src="../icons/claude.svg" alt=""><span><b>${_t("pc.iaConnecter")}</b><small>${_t("pc.iaVoirGuide")}</small></span></a>`;
 
 const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", pj: "pokemon-jp.png", mg: "magic.svg" };
 let moveTab = "up";
