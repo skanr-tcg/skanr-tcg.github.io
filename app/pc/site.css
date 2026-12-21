@@ -691,6 +691,7 @@ tr.pick td.qty{font:800 15px var(--ft);font-style:italic}
 .extban{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 7px;background:linear-gradient(100deg,rgba(47,211,255,.16),rgba(31,111,255,.08));border:1px solid rgba(47,211,255,.35);color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s}
 .extban:hover{border-color:var(--o);transform:translateY(-1px)}
 .extban img{width:38px;height:38px;border-radius:9px}
+.extban svg{width:38px;height:38px;padding:7px;fill:none;stroke:var(--o);stroke-width:1.7;stroke-linejoin:round}
 .extban span{display:flex;flex-direction:column;line-height:1.25}
 .extban b{font-size:13px}
 .extban small{font-size:12px;color:var(--o);font-weight:700}

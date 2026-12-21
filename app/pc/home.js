@@ -13,6 +13,9 @@ const extBanner = () => extensionFound()
   ? `<a class="extban on" href="extension.html" title="${_t("pc.guideDeExtensionSkanr")}"><img src="../icons/icon-192.png" alt=""><span>${_t("pc.extensionSkanrInstalleeVoirLe")}</span></a>`
   : `<a class="extban" href="extension.html"><img src="../icons/icon-192.png" alt=""><span>${_t("pc.extensionSkanrPourCardmarketInstaller")}</span></a>`;
 
+/** à côté : relier son IA à SkanR (guide et exemples, page publique) */
+const iaBanner = () => `<a class="extban" href="ia.html" title="${_t("pc.iaConnecterAide")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span><b>${_t("pc.iaConnecter")}</b><small>Claude, ChatGPT</small></span></a>`;
+
 const ICON = { ygo: "yugioh.png", op: "onepiece.png", rb: "riftbound.svg", nm: "mythos.png", pk: "pokemon.png", pj: "pokemon-jp.png", mg: "magic.svg" };
 let moveTab = "up";
 
@@ -205,7 +208,7 @@ export function renderHome() {
   const name = (S.user?.email || "").split("@")[0];
   $("homeBody").innerHTML = `
     <div class="head"><div><h1>${_t("pc.tableauDeBord")}</h1><div class="hello">${_t("pc.bonjour", esc(name), new Date().toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" }))}</div></div>
-      <div class="acts" style="margin-left:auto;display:flex;gap:10px;align-items:center">${extBanner()}
+      <div class="acts" style="margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${extBanner()}${iaBanner()}
         ${editing ? `<button class="btn" data-dash="reset" title="${_t("pc.revenirAuxBlocsDeDepart")}">${_t("pc.parDefaut")}</button><button class="btn primary" data-dash="done">${_t("pc.terminer")}</button>`
           : `<button class="btn" data-dash="edit" title="${_t("pc.deplacerRetirerOuAjouterDes")}">${_t("pc.personnaliser")}</button>`}
         <a class="btn export" href="#io/export" style="text-decoration:none">${_t("pc.exporterCsvCardmarket")}</a></div></div>
