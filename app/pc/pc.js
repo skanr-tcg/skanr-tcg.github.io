@@ -17,6 +17,7 @@ import { renderCompta, renderCompte, isPro } from "./compta.js";
 import { openHistorique } from "./historique.js";
 import { startAlerts, mountAlertes, renderAlertes, titleBadge } from "./alertes.js";
 import { renderShares, mountShares } from "./partage.js";
+import { renderIa } from "./ia.js";   // Réglages › Connexions › Ton IA
 import "./langue.js";   // langue du site (FR / EN)
 import "./annonce.js";   // « Préparer une annonce » (fiche carte)
 
@@ -52,7 +53,7 @@ function route() {
   $("view-reglages").dataset.grp = v === "reglages" ? sub : "";
   grpTabs(g, cle);
   document.title = _t("pc.skanr") + { home: _t("pc.accueil"), ventes: _t("pc.ventes"), listes: _t("pc.listes"), photos: _t("pc.photos"), io: _t("pc.importExport"), reglages: _t("pc.reglages"), compta: _t("pc.comptabilite"), historique: _t("core.histTitre"), sessions: _t("pc.sessionsDeScan"), collection: _t("pc.maCollection") }[v]; titleBadge();
-  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); renderCompte(); } else if (v === "compta") renderCompta(); else if (v === "historique") openHistorique(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(sub); else { fromQuery(qs); renderCollection(); }
+  if (v === "io") openIO(rest.join("/"), qs); else if (v === "reglages") { renderReglages(); renderAlertes(); renderShares(); renderIa(); renderCompte(); } else if (v === "compta") renderCompta(); else if (v === "historique") openHistorique(); else if (v === "sessions") renderSessions(); else if (v === "home") openHome(); else if (v === "listes") renderListes(); else if (v === "photos") renderPhotos(); else if (v === "ventes") openVentes(sub); else { fromQuery(qs); renderCollection(); }
   renderGames();
   const c = $("content"); c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
 }

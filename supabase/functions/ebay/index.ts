@@ -96,6 +96,8 @@ async function siteUser(req: Request): Promise<string | null> {
   if (!jwt) return null;
   const r = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, { headers: { apikey: env("SUPABASE_ANON_KEY"), authorization: `Bearer ${jwt}` } });
   if (!r.ok) return null;
+  // jeton d'une IA reliée au compte (connecteur « skanr », il porte un client_id) : jamais d'accès à eBay
+  try { const p = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); if (JSON.parse(atob(p + "=".repeat((4 - p.length % 4) % 4))).client_id) return null; } catch { return null; }
   return (await r.json()).id || null;
 }
 

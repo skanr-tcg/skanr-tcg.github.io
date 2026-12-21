@@ -11,7 +11,7 @@ export const LANG = pick();
 export const LOCALE = LANG === "fr" ? "fr-FR" : "en-GB";
 document.documentElement.lang = LANG;
 
-const V = "?v=4";
+const V = "?v=5";
 const base = new URL(".", import.meta.url).href;
 const load = (name) => import(base + name + V).then((m) => m.default).catch(() => ({}));
 const packs = {};
